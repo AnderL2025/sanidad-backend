@@ -8,4 +8,6 @@ export const envValidationSchema = Joi.object({
   DB_USERNAME: Joi.string().required(),
   DB_PASSWORD: Joi.string().required(),
   DB_NAME: Joi.string().required(),
+  // Debe ser el MISMO JWT_SECRET que usa backend-login (quien firma los tokens).
+  JWT_SECRET: Joi.string().min(8).required(),
 });

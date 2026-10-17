@@ -1,0 +1,167 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
+import { Planta } from '../plantas/entities/planta.entity';
+import { Lote } from '../lotes/entities/lote.entity';
+import { Usuario } from '../usuarios/entities/usuario.entity';
+import { Tarea, EstadoTarea } from '../actividades/entities/tarea.entity';
+import { Registro, EstadoRegistro } from '../actividades/entities/registro.entity';
+import { TipoTarea, EstadoTipoTarea } from '../actividades/entities/tipo-tarea.entity';
+import { CatalogoService } from '../catalogo/catalogo.service';
+import { CreateAfectacionEnfermedadDto } from './dto/create-afectacion-enfermedad.dto';
+import { TIPO_TAREA_INSPECCION_ENFERMEDAD } from './afectaciones.constants';
+
+export interface AfectacionEnfermedad {
+  tareaId: number;
+  registroId: number;
+  loteId: number;
+  plantaId: number | null;
+  codigoPlanta: string | null;
+  enfermedadId: string | null;
+  enfermedad: string | null;
+  fechaDeteccion: string | null;
+  observacion: string | null;
+  usuarioId: number;
+  estadoRegistro: string;
+}
+
+@Injectable()
+export class AfectacionesEnfermedadService {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly catalogo: CatalogoService,
+    @InjectRepository(Planta) private readonly plantaRepo: Repository<Planta>,
+    @InjectRepository(Lote) private readonly loteRepo: Repository<Lote>,
+    @InjectRepository(Usuario) private readonly usuarioRepo: Repository<Usuario>,
+    @InjectRepository(TipoTarea) private readonly tipoTareaRepo: Repository<TipoTarea>,
+    @InjectRepository(Registro) private readonly registroRepo: Repository<Registro>,
+  ) {}
+
+  async registrar(dto: CreateAfectacionEnfermedadDto & { usuarioId: number }) {
+    this.validarFecha(dto.fechaDeteccion);
+
+    // La enfermedad se valida contra la TABLA fito_enfermedades (catálogo editable)
+    const enfermedad = await this.catalogo.buscarEnfermedadActivaPorCodigo(dto.enfermedadId);
+    if (!enfermedad) {
+      const validas = (await this.catalogo.listarCodigosEnfermedadesActivas()).map((e) => e.codigo).join(', ');
+      throw new BadRequestException(`Enfermedad "${dto.enfermedadId}" no existe o está inactiva en el catálogo. Válidas: ${validas}`);
+    }
+
+    const planta = await this.plantaRepo.findOne({ where: { id: dto.plantaId } });
+    if (!planta) throw new NotFoundException(`Planta ${dto.plantaId} no encontrada`);
+    if (planta.loteId !== dto.loteId) {
+      throw new BadRequestException(
+        `La planta ${dto.plantaId} no pertenece al lote ${dto.loteId} (pertenece al lote ${planta.loteId})`,
+      );
+    }
+
+    const usuario = await this.usuarioRepo.findOne({ where: { id: dto.usuarioId } });
+    if (!usuario || !usuario.activo) {
+      throw new BadRequestException(`Usuario ${dto.usuarioId} no existe o está inactivo`);
+    }
+
+    const tipo = await this.tipoTareaRepo.findOne({
+      where: { nombreTarea: TIPO_TAREA_INSPECCION_ENFERMEDAD, estado: EstadoTipoTarea.ACTIVO },
+    });
+    if (!tipo) {
+      throw new ConflictException(
+        `No existe el tipo de tarea "${TIPO_TAREA_INSPECCION_ENFERMEDAD}" en tipos_tarea. Debe crearse (y coordinarse con el equipo) antes de registrar.`,
+      );
+    }
+
+    const { tarea, registro } = await this.dataSource.transaction(async (manager) => {
+      const nuevaTarea = await manager.save(
+        manager.create(Tarea, {
+          loteId: dto.loteId,
+          plantaId: dto.plantaId,
+          usuarioId: dto.usuarioId,
+          tipoTareaId: tipo.id,
+          fechaInicio: dto.fechaDeteccion,
+          fechaFin: dto.fechaDeteccion,
+          estado: EstadoTarea.FINALIZADA,
+          observacion: dto.observacion.slice(0, 200),
+        }),
+      );
+      const nuevoRegistro = await manager.save(
+        manager.create(Registro, {
+          tareaId: nuevaTarea.id,
+          texto1: enfermedad.codigo,
+          fecha1: dto.fechaDeteccion,
+          descripcion: dto.observacion,
+          estado: EstadoRegistro.REGISTRADO,
+        }),
+      );
+      return { tarea: nuevaTarea, registro: nuevoRegistro };
+    });
+
+    return {
+      mensaje: 'Afectación por enfermedad registrada correctamente',
+      data: {
+        tareaId: tarea.id,
+        registroId: registro.id,
+        loteId: dto.loteId,
+        plantaId: dto.plantaId,
+        codigoPlanta: planta.codigoPlanta,
+        enfermedadId: enfermedad.codigo,
+        enfermedad: enfermedad.nombreComun,
+        fechaDeteccion: dto.fechaDeteccion,
+        observacion: dto.observacion,
+        usuarioId: dto.usuarioId,
+      },
+    };
+  }
+
+  async listarPorPlanta(plantaId: number): Promise<AfectacionEnfermedad[]> {
+    const planta = await this.plantaRepo.findOne({ where: { id: plantaId } });
+    if (!planta) throw new NotFoundException(`Planta ${plantaId} no encontrada`);
+    return this.consultar('tarea.plantaId = :id', { id: plantaId });
+  }
+
+  async listarPorLote(loteId: number): Promise<AfectacionEnfermedad[]> {
+    const lote = await this.loteRepo.findOne({ where: { id: loteId } });
+    if (!lote) throw new NotFoundException(`Lote ${loteId} no encontrado`);
+    return this.consultar('tarea.loteId = :id', { id: loteId });
+  }
+
+  private async consultar(condicion: string, params: Record<string, number>): Promise<AfectacionEnfermedad[]> {
+    const registros = await this.registroRepo
+      .createQueryBuilder('registro')
+      .innerJoinAndSelect('registro.tarea', 'tarea')
+      .innerJoinAndSelect('tarea.tipoTarea', 'tipo')
+      .leftJoinAndSelect('tarea.planta', 'planta')
+      .where('tipo.nombreTarea = :tipo', { tipo: TIPO_TAREA_INSPECCION_ENFERMEDAD })
+      .andWhere(condicion, params)
+      .andWhere('registro.estado != :anulado', { anulado: EstadoRegistro.ANULADO })
+      .orderBy('registro.fecha1', 'DESC')
+      .addOrderBy('registro.id', 'DESC')
+      .getMany();
+
+    const catalogo = await this.catalogo.nombresEnfermedades();
+
+    return registros.map((r) => ({
+      tareaId: r.tarea.id,
+      registroId: r.id,
+      loteId: r.tarea.loteId,
+      plantaId: r.tarea.plantaId,
+      codigoPlanta: r.tarea.planta?.codigoPlanta ?? null,
+      enfermedadId: r.texto1,
+      enfermedad: r.texto1 ? (catalogo.get(r.texto1) ?? null) : null,
+      fechaDeteccion: r.fecha1,
+      observacion: r.descripcion,
+      usuarioId: r.tarea.usuarioId,
+      estadoRegistro: String(r.estado),
+    }));
+  }
+
+  private validarFecha(fecha: string): void {
+    const d = new Date(`${fecha}T00:00:00Z`);
+    if (isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== fecha) {
+      throw new BadRequestException(`fechaDeteccion "${fecha}" no es una fecha válida`);
+    }
+    const hoy = new Date();
+    const hoyStr = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+    if (fecha > hoyStr) {
+      throw new BadRequestException('fechaDeteccion no puede ser una fecha futura');
+    }
+  }
+}

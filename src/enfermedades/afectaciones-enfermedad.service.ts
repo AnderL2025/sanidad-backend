@@ -69,6 +69,35 @@ export class AfectacionesEnfermedadService {
       );
     }
 
+    // Idempotencia (sincronización offline): si la app reenvía un registro que ya llegó
+    // (mismo usuario, planta, enfermedad y fecha), se devuelve el existente sin duplicar.
+    const previo = await this.registroRepo
+      .createQueryBuilder('registro')
+      .innerJoinAndSelect('registro.tarea', 'tarea')
+      .where('tarea.tipoTareaId = :tipo', { tipo: tipo.id })
+      .andWhere('tarea.plantaId = :planta AND tarea.usuarioId = :usuario', { planta: dto.plantaId, usuario: dto.usuarioId })
+      .andWhere('registro.texto1 = :cod AND registro.fecha1 = :fecha', { cod: enfermedad.codigo, fecha: dto.fechaDeteccion })
+      .andWhere('registro.estado != :anulado', { anulado: EstadoRegistro.ANULADO })
+      .getOne();
+    if (previo) {
+      return {
+        mensaje: 'La afectación ya estaba registrada (no se duplicó)',
+        duplicado: true,
+        data: {
+          tareaId: previo.tareaId,
+          registroId: previo.id,
+          loteId: dto.loteId,
+          plantaId: dto.plantaId,
+          codigoPlanta: planta.codigoPlanta,
+          enfermedadId: enfermedad.codigo,
+          enfermedad: enfermedad.nombreComun,
+          fechaDeteccion: dto.fechaDeteccion,
+          observacion: previo.descripcion,
+          usuarioId: dto.usuarioId,
+        },
+      };
+    }
+
     const { tarea, registro } = await this.dataSource.transaction(async (manager) => {
       const nuevaTarea = await manager.save(
         manager.create(Tarea, {

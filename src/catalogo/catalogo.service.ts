@@ -9,6 +9,23 @@ import { PlagasService } from '../plagas/plagas.service';
 const slug = (s: string) =>
   s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+/** Recorta textos y convierte "" en null (campo vacío = sin dato). */
+function limpiar(dto: Record<string, any>): Record<string, any> {
+  const o: Record<string, any> = {};
+  for (const [k, v] of Object.entries(dto)) {
+    if (v === undefined) continue;
+    if (typeof v === 'string') {
+      const t = v.trim();
+      o[k] = t === '' ? null : t;
+    } else if (Array.isArray(v) && v.every((x) => typeof x === 'string')) {
+      o[k] = [...new Set(v.map((x: string) => x.trim()).filter((x: string) => x !== ''))];
+    } else {
+      o[k] = v;
+    }
+  }
+  return o;
+}
+
 const NOMBRE: Record<TipoFito, string> = { ENFERMEDAD: 'Enfermedad', PLAGA: 'Plaga', TRATAMIENTO: 'Tratamiento' };
 
 @Injectable()
@@ -52,8 +69,18 @@ export class CatalogoService implements OnModuleInit {
     }
   }
 
-  listar(tipo: TipoFito, incluirInactivos = false) {
-    return this.repo.find({ where: incluirInactivos ? { tipo } : { tipo, estado: 'ACTIVO' }, order: { nombreComun: 'ASC' } });
+  /** Lista ordenada por nombre. [q] filtra por nombre común/científico; [limite] acota (máx. 200). */
+  listar(tipo: TipoFito, incluirInactivos = false, q?: string, limite?: number) {
+    const qb = this.repo.createQueryBuilder('f').where('f.tipo = :tipo', { tipo });
+    if (!incluirInactivos) qb.andWhere("f.estado = 'ACTIVO'");
+    const texto = q?.trim();
+    if (texto) {
+      const patron = `%${texto.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      qb.andWhere('(f.nombreComun ILIKE :q OR f.nombreCientifico ILIKE :q)', { q: patron });
+    }
+    qb.orderBy('f.nombreComun', 'ASC');
+    if (limite && limite > 0) qb.take(Math.min(limite, 200));
+    return qb.getMany();
   }
 
   async obtener(tipo: TipoFito, id: number) {
@@ -79,12 +106,41 @@ export class CatalogoService implements OnModuleInit {
     );
   }
 
+  /** Valida referencias para que un dato inválido dé 400 y no un error 500 de la BD. */
+  private async validarReferencias(tipo: TipoFito, d: Record<string, any>) {
+    if (tipo !== 'TRATAMIENTO') {
+      delete d.relacionados; // solo los tratamientos se vinculan a enfermedades/plagas
+      delete d.productoId;
+      return;
+    }
+    if (Array.isArray(d.relacionados) && d.relacionados.length) {
+      const ids = [...new Set(d.relacionados as number[])];
+      const n = await this.repo
+        .createQueryBuilder('f')
+        .where('f.id IN (:...ids)', { ids })
+        .andWhere("f.tipo IN ('ENFERMEDAD','PLAGA')")
+        .getCount();
+      if (n !== ids.length) throw new BadRequestException('relacionados incluye enfermedades/plagas que no existen');
+      d.relacionados = ids;
+    }
+    if (d.productoId != null) {
+      const r = await this.repo.manager.query('SELECT 1 FROM productos WHERE id = $1', [d.productoId]);
+      if (!r.length) throw new BadRequestException(`El producto ${d.productoId} no existe`);
+    }
+  }
+
   async crear(tipo: TipoFito, dto: FichaDto, usuarioId: number) {
-    if (!dto.nombreComun?.trim()) throw new BadRequestException('nombreComun es obligatorio');
-    const codigo = dto.codigo?.trim() || slug(dto.nombreComun);
-    if (await this.repo.findOne({ where: { tipo, codigo } })) throw new ConflictException(`Ya existe ${NOMBRE[tipo]} con código "${codigo}"`);
+    const d = limpiar(dto);
+    if (!d.nombreComun) throw new BadRequestException('nombreComun es obligatorio');
+    const codigo: string = d.codigo ? slug(d.codigo) : slug(d.nombreComun);
+    if (!codigo) throw new BadRequestException('El nombre debe contener letras o números');
+    if (await this.repo.findOne({ where: { tipo, codigo } })) {
+      throw new ConflictException(`Ya existe ${NOMBRE[tipo]} con código "${codigo}" (puede estar desactivado: restáuralo en lugar de crearlo)`);
+    }
+    await this.validarReferencias(tipo, d);
+    delete d.id;
     return this.repo.manager.transaction(async (m) => {
-      const f = await m.save(m.create(FitoCatalogo, { ...dto, tipo, codigo }));
+      const f = await m.save(m.create(FitoCatalogo, { ...d, tipo, codigo, estado: d.estado ?? 'ACTIVO' }));
       await this.auditar(m, usuarioId, 'INSERT', f.id, `Alta de ${NOMBRE[tipo].toLowerCase()} en catálogo: ${f.nombreComun}`);
       return f;
     });
@@ -92,9 +148,16 @@ export class CatalogoService implements OnModuleInit {
 
   async editar(tipo: TipoFito, id: number, dto: FichaDto, usuarioId: number) {
     const f = await this.obtener(tipo, id);
-    if (dto.codigo && dto.codigo !== f.codigo && (await this.repo.findOne({ where: { tipo, codigo: dto.codigo } })))
-      throw new ConflictException(`Ya existe ${NOMBRE[tipo]} con código "${dto.codigo}"`);
-    Object.assign(f, dto);
+    const d = limpiar(dto);
+    // El código identifica la ficha en los registros históricos: no se cambia.
+    if (d.codigo && d.codigo !== f.codigo) {
+      throw new BadRequestException('El código no se puede modificar porque los registros históricos lo usan');
+    }
+    delete d.codigo;
+    delete d.id;
+    if ('nombreComun' in d && !d.nombreComun) throw new BadRequestException('nombreComun no puede quedar vacío');
+    await this.validarReferencias(tipo, d);
+    Object.assign(f, d);
     return this.repo.manager.transaction(async (m) => {
       const g = await m.save(f);
       await this.auditar(m, usuarioId, 'UPDATE', g.id, `Edición de ${NOMBRE[tipo].toLowerCase()} en catálogo: ${g.nombreComun}`);
@@ -104,12 +167,24 @@ export class CatalogoService implements OnModuleInit {
 
   async desactivar(tipo: TipoFito, id: number, usuarioId: number) {
     const f = await this.obtener(tipo, id);
+    if (f.estado === 'INACTIVO') return { mensaje: `${NOMBRE[tipo]} ya estaba desactivado/a` };
     f.estado = 'INACTIVO';
     await this.repo.manager.transaction(async (m) => {
       await m.save(f);
       await this.auditar(m, usuarioId, 'UPDATE', f.id, `Desactivación de ${NOMBRE[tipo].toLowerCase()} en catálogo: ${f.nombreComun}`);
     });
     return { mensaje: `${NOMBRE[tipo]} desactivado/a` };
+  }
+
+  async restaurar(tipo: TipoFito, id: number, usuarioId: number) {
+    const f = await this.obtener(tipo, id);
+    if (f.estado === 'ACTIVO') return f;
+    f.estado = 'ACTIVO';
+    return this.repo.manager.transaction(async (m) => {
+      const g = await m.save(f);
+      await this.auditar(m, usuarioId, 'UPDATE', g.id, `Reactivación de ${NOMBRE[tipo].toLowerCase()} en catálogo: ${g.nombreComun}`);
+      return g;
+    });
   }
 
   // ---- usados por Registrar Afectación (misma firma que antes) ----

@@ -1,4 +1,4 @@
-import { Body, Controller, NotFoundException, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, HttpCode, NotFoundException, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { JwtGuard } from '../auth/guards/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/guards/roles.decorator';
@@ -22,8 +22,13 @@ export class CatalogoController {
 
   // ruta = enfermedades | plagas | tratamientos
   @Get(':ruta')
-  listar(@Param('ruta') ruta: string, @Query('inactivos') i?: string) {
-    return this.s.listar(this.tipo(ruta), i === 'true');
+  listar(
+    @Param('ruta') ruta: string,
+    @Query('inactivos') i?: string,
+    @Query('q') q?: string,
+    @Query('limite') limite?: string,
+  ) {
+    return this.s.listar(this.tipo(ruta), i === 'true', q, limite ? parseInt(limite, 10) || undefined : undefined);
   }
 
   @Get(':ruta/:id')
@@ -49,6 +54,13 @@ export class CatalogoController {
   @Roles(...EDITORES)
   editar(@Param('ruta') ruta: string, @Param('id', ParseIntPipe) id: number, @Body() dto: FichaDto, @Req() r: any) {
     return this.s.editar(this.tipo(ruta), id, dto, r.user.sub);
+  }
+
+  @Post(':ruta/:id/restaurar')
+  @HttpCode(200)
+  @Roles(...EDITORES)
+  restaurar(@Param('ruta') ruta: string, @Param('id', ParseIntPipe) id: number, @Req() r: any) {
+    return this.s.restaurar(this.tipo(ruta), id, r.user.sub);
   }
 
   @Delete(':ruta/:id')

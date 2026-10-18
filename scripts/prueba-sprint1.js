@@ -43,7 +43,7 @@ const chk = (n, c, x) => { c ? ok++ : fail++; console.log((c ? 'PASS ' : 'FAIL '
 (async () => {
   await new Promise(r => setTimeout(r, 2500));
   const e = (await call('GET', '/catalogo/enfermedades', T.est)).j[1].codigo;
-  const b = { loteId: 2, plantaId: 3, enfermedadId: e, fechaDeteccion: '2026-10-1' + (Date.now()%9), observacion: 'Prueba offline ' + Date.now() };
+  const b = { loteId: 2, plantaId: 3, enfermedadId: e, fechaDeteccion: new Date(Date.now() - (1 + Math.floor(Math.random() * 360)) * 86400000).toISOString().slice(0, 10), observacion: 'Prueba offline ' + Date.now() };
   const a1 = await call('POST', '/afectaciones/enfermedades', T.est, b);
   const a2 = await call('POST', '/afectaciones/enfermedades', T.est, b);
   chk('1er envío crea', a1.s === 201 && !a1.j.duplicado, a1);

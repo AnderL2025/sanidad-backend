@@ -14,7 +14,9 @@ export class RolesGuard implements CanActivate {
     if (!rolesRequeridos || rolesRequeridos.length === 0) return true;
 
     const { user } = context.switchToHttp().getRequest();
-    if (!user || !rolesRequeridos.includes(user.rol)) {
+    // Compara sin importar mayúsculas/espacios (el login puede enviar "Docente" o "DOCENTE").
+    const norm = (r: unknown) => String(r ?? '').trim().toUpperCase();
+    if (!user || !rolesRequeridos.map(norm).includes(norm(user.rol))) {
       throw new ForbiddenException('No tienes permisos para realizar esta acción');
     }
     return true;

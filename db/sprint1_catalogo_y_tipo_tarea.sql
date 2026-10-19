@@ -28,3 +28,11 @@ CREATE INDEX IF NOT EXISTS idx_fito_tipo_estado ON fito_catalogo (tipo, estado);
 INSERT INTO tipos_tarea (nombre_tarea, descripcion, estado)
 SELECT 'Inspección de enfermedad', 'Afectación por enfermedad detectada en campo (módulo Sanidad)', 'ACTIVO'
 WHERE NOT EXISTS (SELECT 1 FROM tipos_tarea WHERE nombre_tarea = 'Inspección de enfermedad');
+
+-- Parámetros de sanidad definidos por docente/administrador (p. ej. días de reinspección).
+CREATE TABLE IF NOT EXISTS fito_configuracion (
+  clave          VARCHAR(60) PRIMARY KEY,
+  valor          VARCHAR(200) NOT NULL,
+  usuario_id     INTEGER REFERENCES usuarios(id),
+  actualizado_en TIMESTAMP NOT NULL DEFAULT now()
+);

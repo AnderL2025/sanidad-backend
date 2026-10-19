@@ -1,22 +1,13 @@
-import { BadRequestException, Injectable, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
 const CLAVE = 'reinspeccion_dias';
 const POR_DEFECTO = 7;
 
-/** Parámetros del módulo de sanidad que define el docente/administrador (tabla fito_configuracion). */
+/** Parámetros del módulo de sanidad que define el docente/administrador. La tabla fito_configuracion se crea con db/sprint1_catalogo_y_tipo_tarea.sql (no se crea sola). */
 @Injectable()
-export class ConfiguracionService implements OnModuleInit {
+export class ConfiguracionService {
   constructor(private readonly ds: DataSource) {}
-
-  async onModuleInit() {
-    await this.ds.query(`CREATE TABLE IF NOT EXISTS fito_configuracion (
-      clave VARCHAR(60) PRIMARY KEY,
-      valor VARCHAR(200) NOT NULL,
-      usuario_id INTEGER REFERENCES usuarios(id),
-      actualizado_en TIMESTAMP NOT NULL DEFAULT now()
-    )`);
-  }
 
   async reinspeccion() {
     const f = await this.ds.query(

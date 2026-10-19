@@ -74,36 +74,24 @@ export class AfectacionesEnfermedadService {
       );
     }
 
-    // Idempotencia (sincronización offline): si la app reenvía un registro que ya llegó
-    // (mismo usuario, planta, enfermedad y fecha), se devuelve el existente sin duplicar.
-    const previo = await this.registroRepo
-      .createQueryBuilder('registro')
-      .innerJoinAndSelect('registro.tarea', 'tarea')
-      .where('tarea.tipoTareaId = :tipo', { tipo: tipo.id })
-      .andWhere('tarea.plantaId = :planta AND tarea.usuarioId = :usuario', { planta: dto.plantaId, usuario: dto.usuarioId })
-      .andWhere('registro.texto1 = :cod AND registro.fecha1 = :fecha', { cod: enfermedad.codigo, fecha: dto.fechaDeteccion })
-      .andWhere('registro.estado != :anulado', { anulado: EstadoRegistro.ANULADO })
-      .getOne();
-    if (previo) {
-      return {
-        mensaje: 'La afectación ya estaba registrada (no se duplicó)',
-        duplicado: true,
-        data: {
-          tareaId: previo.tareaId,
-          registroId: previo.id,
-          loteId: dto.loteId,
-          plantaId: dto.plantaId,
-          codigoPlanta: planta.codigoPlanta,
-          enfermedadId: enfermedad.codigo,
-          enfermedad: enfermedad.nombreComun,
-          fechaDeteccion: dto.fechaDeteccion,
-          observacion: previo.descripcion,
-          usuarioId: dto.usuarioId,
-        },
-      };
-    }
+    // Un mismo evento (planta + enfermedad + fecha) se registra una sola vez, sin importar quién lo
+    // reporte. La verificación y el alta van juntas en una transacción con un candado, para que dos
+    // envíos simultáneos tampoco creen duplicados.
+    const resultado = await this.dataSource.transaction(async (manager): Promise<{ previo: Registro } | { tarea: Tarea; registro: Registro }> => {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        `afectacion:${dto.plantaId}:${enfermedad.codigo}:${dto.fechaDeteccion}`,
+      ]);
+      const previo = await manager
+        .createQueryBuilder(Registro, 'registro')
+        .innerJoinAndSelect('registro.tarea', 'tarea')
+        .leftJoinAndSelect('tarea.usuario', 'usuario')
+        .where('tarea.tipoTareaId = :tipo', { tipo: tipo.id })
+        .andWhere('tarea.plantaId = :planta', { planta: dto.plantaId })
+        .andWhere('registro.texto1 = :cod AND registro.fecha1 = :fecha', { cod: enfermedad.codigo, fecha: dto.fechaDeteccion })
+        .andWhere('registro.estado != :anulado', { anulado: EstadoRegistro.ANULADO })
+        .getOne();
+      if (previo) return { previo };
 
-    const { tarea, registro } = await this.dataSource.transaction(async (manager) => {
       const nuevaTarea = await manager.save(
         manager.create(Tarea, {
           loteId: dto.loteId,
@@ -127,6 +115,36 @@ export class AfectacionesEnfermedadService {
       );
       return { tarea: nuevaTarea, registro: nuevoRegistro };
     });
+
+    if ('previo' in resultado) {
+      const previo: Registro = resultado.previo;
+      if (previo.tarea.usuarioId !== dto.usuarioId) {
+        // Otro usuario ya reportó este mismo evento: no se duplica y se le dice quién lo registró.
+        const u = previo.tarea.usuario;
+        const quien = u ? `${u.nombres ?? ''} ${u.apellidos ?? ''}`.trim() : `el usuario ${previo.tarea.usuarioId}`;
+        throw new ConflictException(
+          `Ya existe un registro de ${enfermedad.nombreComun} en la planta ${planta.codigoPlanta} con fecha ${dto.fechaDeteccion}, registrado por ${quien}.`,
+        );
+      }
+      // Mismo usuario reenviando (sincronización offline): se devuelve el existente.
+      return {
+        mensaje: 'La afectación ya estaba registrada (no se duplicó)',
+        duplicado: true,
+        data: {
+          tareaId: previo.tareaId,
+          registroId: previo.id,
+          loteId: dto.loteId,
+          plantaId: dto.plantaId,
+          codigoPlanta: planta.codigoPlanta,
+          enfermedadId: enfermedad.codigo,
+          enfermedad: enfermedad.nombreComun,
+          fechaDeteccion: dto.fechaDeteccion,
+          observacion: previo.descripcion,
+          usuarioId: dto.usuarioId,
+        },
+      };
+    }
+    const { tarea, registro } = resultado;
 
     return {
       mensaje: 'Afectación por enfermedad registrada correctamente',

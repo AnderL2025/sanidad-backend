@@ -43,6 +43,7 @@ const chk = (n, c, x) => { c ? ok++ : fail++; console.log((c ? 'PASS ' : 'FAIL '
 (async () => {
   await new Promise(r => setTimeout(r, 2500));
   const e = (await call('GET', '/catalogo/enfermedades', T.est)).j[1].codigo;
+  const estadoAntes = (await call('GET', '/lotes/2/plantas', T.est)).j.data.find(x => x.id === 3).estadoPlanta;
   const b = { loteId: 2, plantaId: 3, enfermedadId: e, fechaDeteccion: new Date(Date.now() - (1 + Math.floor(Math.random() * 360)) * 86400000).toISOString().slice(0, 10), observacion: 'Prueba offline ' + Date.now() };
   const a1 = await call('POST', '/afectaciones/enfermedades', T.est, b);
   const a2 = await call('POST', '/afectaciones/enfermedades', T.est, b);
@@ -50,5 +51,25 @@ const chk = (n, c, x) => { c ? ok++ : fail++; console.log((c ? 'PASS ' : 'FAIL '
   chk('reenvío no duplica', a2.j && a2.j.duplicado === true && a2.j.data.registroId === a1.j.data.registroId, a2);
   const h = await call('GET', '/plantas/3/enfermedades', T.est);
   chk('solo 1 en historial', h.j.filter(x => x.observacion === b.observacion).length === 1, h);
+  // Otro usuario reportando el mismo evento (planta + enfermedad + fecha): 409, sin duplicar.
+  const a3 = await call('POST', '/afectaciones/enfermedades', T.doc, { ...b, observacion: 'Otro usuario, mismo evento' });
+  chk('otro usuario, mismo evento -> 409', a3.s === 409 && /ya existe un registro/i.test(JSON.stringify(a3.j)), a3);
+  // Dos envíos simultáneos del mismo evento: queda uno solo.
+  const f2 = new Date(Date.now() - (400 + Math.floor(Math.random() * 300)) * 86400000).toISOString().slice(0, 10);
+  const b2 = { ...b, fechaDeteccion: f2, observacion: 'Simultáneo ' + Date.now() };
+  const [p1, p2] = await Promise.all([call('POST', '/afectaciones/enfermedades', T.est, b2), call('POST', '/afectaciones/enfermedades', T.doc, b2)]);
+  const h2 = await call('GET', '/plantas/3/enfermedades', T.est);
+  chk('envíos simultáneos -> un solo registro', h2.j.filter(x => x.fechaDeteccion === f2 && x.enfermedadId === e).length === 1 && [p1.s, p2.s].sort().join() === '201,409', { p1: p1.s, p2: p2.s });
+  // Misma enfermedad en otra fecha SÍ es un evento nuevo (la enfermedad puede reaparecer).
+  const f3 = new Date(Date.now() - (700 + Math.floor(Math.random() * 300)) * 86400000).toISOString().slice(0, 10);
+  const a4 = await call('POST', '/afectaciones/enfermedades', T.est, { ...b, fechaDeteccion: f3, observacion: 'Reaparece ' + Date.now() });
+  chk('misma enfermedad en otra fecha -> evento nuevo', a4.s === 201 && !a4.j.duplicado, a4);
+  // Otra enfermedad en la misma planta y fecha: permitido (una planta puede tener varias).
+  const e2 = (await call('GET', '/catalogo/enfermedades', T.est)).j[2].codigo;
+  const a5 = await call('POST', '/afectaciones/enfermedades', T.est, { ...b, enfermedadId: e2, observacion: 'Otra enfermedad ' + Date.now() });
+  chk('otra enfermedad, misma planta y fecha -> permitido', a5.s === 201, a5);
+  // Registrar no toca el estado general de la planta.
+  const pl = await call('GET', '/lotes/2/plantas', T.est);
+  chk('registrar no cambia el estado general de la planta', pl.j.data.find(x => x.id === 3).estadoPlanta === estadoAntes, pl);
   console.log(`\nTOTAL ${ok} PASS / ${fail} FAIL`);
 })();

@@ -5,6 +5,7 @@ import { Lote } from './entities/lote.entity';
 import { CreateLoteDto } from './dto/create-lote.dto';
 import { UpdateLoteDto } from './dto/update-lote.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
+import { TIPO_TAREA_INSPECCION_ENFERMEDAD } from '../enfermedades/afectaciones.constants';
 
 @Injectable()
 export class LotesService {
@@ -30,7 +31,34 @@ export class LotesService {
       take: pagination.limit,
       order: { id: 'ASC' },
     });
-    return { data, total };
+    // Resumen por lote para la lista de la app (una sola consulta por métrica).
+    const ids = data.map((l) => l.id);
+    const plantas: any[] = ids.length
+      ? await this.loteRepository.manager.query(
+          `SELECT lote_id, COUNT(*)::int AS total, COUNT(*) FILTER (WHERE estado_planta = 'ENFERMA')::int AS enfermas
+             FROM plantas WHERE lote_id = ANY($1) GROUP BY lote_id`,
+          [ids],
+        )
+      : [];
+    const regs: any[] = ids.length
+      ? await this.loteRepository.manager.query(
+          `SELECT t.lote_id, COUNT(*)::int AS total, MAX(r.fecha_1)::text AS ultima
+             FROM registros r JOIN tareas t ON t.id = r.tarea_id JOIN tipos_tarea tt ON tt.id = t.tipo_tarea_id
+            WHERE tt.nombre_tarea = $2 AND r.estado <> 'ANULADO' AND t.lote_id = ANY($1) GROUP BY t.lote_id`,
+          [ids, TIPO_TAREA_INSPECCION_ENFERMEDAD],
+        )
+      : [];
+    const out = data.map((l) => {
+      const p = plantas.find((x) => x.lote_id === l.id);
+      const g = regs.find((x) => x.lote_id === l.id);
+      return Object.assign(l, {
+        totalPlantas: p?.total ?? 0,
+        plantasEnfermas: p?.enfermas ?? 0,
+        totalRegistros: g?.total ?? 0,
+        ultimoRegistro: g?.ultima ?? null,
+      });
+    });
+    return { data: out, total };
   }
 
   async findOne(id: number): Promise<Lote> {

@@ -23,6 +23,11 @@ export interface AfectacionEnfermedad {
   observacion: string | null;
   usuarioId: number;
   estadoRegistro: string;
+  codigoLote: string | null;
+  nombreLote: string | null;
+  nombreCientifico: string | null;
+  nivelImportancia: string | null;
+  registradoPor: string | null;
 }
 
 @Injectable()
@@ -158,6 +163,8 @@ export class AfectacionesEnfermedadService {
       .innerJoinAndSelect('registro.tarea', 'tarea')
       .innerJoinAndSelect('tarea.tipoTarea', 'tipo')
       .leftJoinAndSelect('tarea.planta', 'planta')
+      .leftJoinAndSelect('tarea.lote', 'lote')
+      .leftJoinAndSelect('tarea.usuario', 'usuario')
       .where('tipo.nombreTarea = :tipo', { tipo: TIPO_TAREA_INSPECCION_ENFERMEDAD })
       .andWhere(condicion, params)
       .andWhere('registro.estado != :anulado', { anulado: EstadoRegistro.ANULADO })
@@ -165,7 +172,7 @@ export class AfectacionesEnfermedadService {
       .addOrderBy('registro.id', 'DESC')
       .getMany();
 
-    const catalogo = await this.catalogo.nombresEnfermedades();
+    const catalogo = await this.catalogo.fichasEnfermedades();
 
     return registros.map((r) => ({
       tareaId: r.tarea.id,
@@ -174,7 +181,12 @@ export class AfectacionesEnfermedadService {
       plantaId: r.tarea.plantaId,
       codigoPlanta: r.tarea.planta?.codigoPlanta ?? null,
       enfermedadId: r.texto1,
-      enfermedad: r.texto1 ? (catalogo.get(r.texto1) ?? r.texto1) : null,
+      enfermedad: r.texto1 ? (catalogo.get(r.texto1)?.nombreComun ?? r.texto1) : null,
+      nombreCientifico: r.texto1 ? (catalogo.get(r.texto1)?.nombreCientifico ?? null) : null,
+      nivelImportancia: r.texto1 ? (catalogo.get(r.texto1)?.nivelImportancia ?? null) : null,
+      codigoLote: r.tarea.lote?.codigoLote ?? null,
+      nombreLote: r.tarea.lote?.nombreLote ?? null,
+      registradoPor: r.tarea.usuario ? `${r.tarea.usuario.nombres ?? ''} ${r.tarea.usuario.apellidos ?? ''}`.trim() || null : null,
       fechaDeteccion: r.fecha1,
       observacion: r.descripcion,
       usuarioId: r.tarea.usuarioId,

@@ -99,7 +99,7 @@ export class CatalogoService implements OnModuleInit {
   }
 
   /** Deja constancia en la tabla compartida 'auditoria' (quién, qué, cuándo). */
-  private async auditar(manager: EntityManager, usuarioId: number, accion: 'INSERT' | 'UPDATE' | 'DELETE', registroId: number, descripcion: string) {
+  private async auditar(manager: EntityManager, usuarioId: number, accion: 'INSERT' | 'UPDATE', registroId: number, descripcion: string) {
     await manager.query(
       `INSERT INTO auditoria (usuario_id, tabla_afectada, accion, registro_id, descripcion) VALUES ($1, 'fito_catalogo', $2, $3, $4)`,
       [usuarioId, accion, registroId, descripcion.slice(0, 500)],
@@ -134,14 +134,23 @@ export class CatalogoService implements OnModuleInit {
     if (!d.nombreComun) throw new BadRequestException('nombreComun es obligatorio');
     const codigo: string = d.codigo ? slug(d.codigo) : slug(d.nombreComun);
     if (!codigo) throw new BadRequestException('El nombre debe contener letras o números');
-    if (await this.repo.findOne({ where: { tipo, codigo } })) {
+    const existente = await this.repo.findOne({ where: { tipo, codigo } });
+    if (existente && existente.estado === 'ACTIVO') {
       throw new ConflictException(`Ya existe ${NOMBRE[tipo]} con código "${codigo}"`);
     }
     await this.validarReferencias(tipo, d);
     delete d.id;
     return this.repo.manager.transaction(async (m) => {
-      const f = await m.save(m.create(FitoCatalogo, { ...d, tipo, codigo, estado: d.estado ?? 'ACTIVO' }));
-      await this.auditar(m, usuarioId, 'INSERT', f.id, `Alta de ${NOMBRE[tipo].toLowerCase()} en catálogo: ${f.nombreComun}`);
+      // Si había una ficha eliminada con el mismo código, se reutiliza (reactivada con los datos nuevos).
+      const base = existente ?? m.create(FitoCatalogo, { tipo, codigo });
+      if (existente) {
+        // Ficha reutilizada: lo que no se envíe ahora no conserva datos de la versión eliminada.
+        for (const k of ['nombreCientifico', 'clasificacion', 'nivelImportancia', 'descripcion', 'ingredienteActivo', 'dosis', 'modoUso'] as const) (base as any)[k] = null;
+        base.sintomas = []; base.organosAfectados = []; base.condicionesFavorables = []; base.relacionados = [];
+      }
+      Object.assign(base, d, { tipo, codigo, estado: 'ACTIVO' });
+      const f = await m.save(base);
+      await this.auditar(m, usuarioId, existente ? 'UPDATE' : 'INSERT', f.id, `Alta de ${NOMBRE[tipo].toLowerCase()} en catálogo: ${f.nombreComun}`);
       return f;
     });
   }
@@ -165,16 +174,17 @@ export class CatalogoService implements OnModuleInit {
     });
   }
 
-  /** Elimina la ficha de la BD (borrado real). Quita su referencia de los tratamientos vinculados. */
+  /**
+   * "Eliminar": la ficha queda INACTIVA en la BD (no se borra la fila) y deja de mostrarse
+   * en la app. Así el historial de registros que la usan nunca pierde su referencia.
+   */
   async eliminar(tipo: TipoFito, id: number, usuarioId: number) {
     const f = await this.obtener(tipo, id);
+    if (f.estado === 'INACTIVO') return { mensaje: `${NOMBRE[tipo]} ya estaba eliminado/a`, id };
+    f.estado = 'INACTIVO';
     await this.repo.manager.transaction(async (m) => {
-      await m.query(
-        `UPDATE fito_catalogo SET relacionados = array_remove(relacionados, $1) WHERE $1 = ANY(relacionados)`,
-        [id],
-      );
-      await m.delete(FitoCatalogo, { id, tipo });
-      await this.auditar(m, usuarioId, 'DELETE', id, `Eliminación de ${NOMBRE[tipo].toLowerCase()} del catálogo: ${f.nombreComun} (${f.codigo})`);
+      await m.save(f);
+      await this.auditar(m, usuarioId, 'UPDATE', f.id, `Eliminación (inactivación) de ${NOMBRE[tipo].toLowerCase()} del catálogo: ${f.nombreComun}`);
     });
     return { mensaje: `${NOMBRE[tipo]} eliminado/a`, id };
   }
@@ -186,8 +196,12 @@ export class CatalogoService implements OnModuleInit {
   listarCodigosEnfermedadesActivas() {
     return this.repo.find({ where: { tipo: 'ENFERMEDAD', estado: 'ACTIVO' }, select: { codigo: true, nombreComun: true } });
   }
-  async nombresEnfermedades(): Promise<Map<string, string>> {
-    const all = await this.repo.find({ where: { tipo: 'ENFERMEDAD' }, select: { codigo: true, nombreComun: true } });
-    return new Map(all.map((e) => [e.codigo, e.nombreComun]));
+  /** Datos de todas las enfermedades (activas o no) por código, para armar el historial. */
+  async fichasEnfermedades(): Promise<Map<string, { nombreComun: string; nombreCientifico: string | null; nivelImportancia: string | null }>> {
+    const all = await this.repo.find({
+      where: { tipo: 'ENFERMEDAD' },
+      select: { codigo: true, nombreComun: true, nombreCientifico: true, nivelImportancia: true },
+    });
+    return new Map(all.map((e) => [e.codigo, { nombreComun: e.nombreComun, nombreCientifico: e.nombreCientifico ?? null, nivelImportancia: e.nivelImportancia ?? null }]));
   }
 }

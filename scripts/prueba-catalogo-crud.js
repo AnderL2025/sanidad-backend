@@ -1,5 +1,5 @@
 // Prueba del CRUD del catálogo. Uso: JWT_SECRET=<el de tu .env> node scripts/prueba-catalogo-crud.js
-// Crea y luego desactiva fichas de prueba (no borra filas).
+// Crea y luego elimina (borrado real) sus fichas de prueba.
 const jwt = require('jsonwebtoken');
 const B = process.env.API || 'http://localhost:3000/api/v1';
 const tok = (sub, rol) => jwt.sign({ sub, cedula: '1', correo: 'x@y.z', nombres: 'N', apellidos: 'A', rol }, process.env.JWT_SECRET, { expiresIn: '1h' });
@@ -29,17 +29,16 @@ const chk = (n, c, x) => { c ? ok++ : fail++; console.log((c ? 'PASS ' : 'FAIL '
   r = await call('GET', '/catalogo/enfermedades?q=%25', T.est); chk('q con % no rompe ni lista todo', r.s === 200 && r.j.length === 0, r);
   r = await call('GET', '/catalogo/enfermedades?limite=2', T.est); chk('limite=2', r.s === 200 && r.j.length === 2, r);
   r = await call('DELETE', '/catalogo/enfermedades/' + e.id, T.est); chk('estudiante no elimina -> 403', r.s === 403, r);
-  r = await call('DELETE', '/catalogo/enfermedades/' + e.id, T.doc); chk('docente desactiva', r.s === 200, r);
-  r = await call('DELETE', '/catalogo/enfermedades/' + e.id, T.doc); chk('desactivar dos veces es idempotente', r.s === 200 && /ya estaba/.test(r.j.mensaje), r);
-  r = await call('GET', '/catalogo/enfermedades', T.est); chk('inactiva no sale en la lista', !r.j.some(x => x.id === e.id), r);
-  r = await call('GET', '/catalogo/enfermedades?inactivos=true', T.doc); chk('inactivos=true la incluye', r.j.some(x => x.id === e.id && x.estado === 'INACTIVO'), r);
-  r = await call('POST', '/catalogo/enfermedades', T.doc, { nombreComun: 'Mildiu ' + u }); chk('crear duplicado de inactiva -> 409 con pista', r.s === 409 && /restáuralo/.test(JSON.stringify(r.j)), r);
-  r = await call('POST', `/catalogo/enfermedades/${e.id}/restaurar`, T.est); chk('estudiante no restaura -> 403', r.s === 403, r);
-  r = await call('POST', `/catalogo/enfermedades/${e.id}/restaurar`, T.doc); chk('docente restaura', r.s === 200 && r.j.estado === 'ACTIVO', r);
-  r = await call('GET', '/catalogo/enfermedades', T.est); chk('restaurada vuelve a la lista', r.j.some(x => x.id === e.id), r);
+  r = await call('DELETE', '/catalogo/enfermedades/' + e.id, T.doc); chk('docente elimina (borrado real)', r.s === 200, r);
+  r = await call('GET', '/catalogo/enfermedades/' + e.id, T.est); chk('la ficha ya no existe -> 404', r.s === 404, r);
+  r = await call('DELETE', '/catalogo/enfermedades/' + e.id, T.doc); chk('eliminar otra vez -> 404', r.s === 404, r);
+  r = await call('GET', '/catalogo/enfermedades?inactivos=true', T.doc); chk('no aparece ni con inactivos=true', !r.j.some(x => x.id === e.id), r);
+  r = await call('GET', '/catalogo/tratamientos/' + t.id, T.est); chk('el tratamiento vinculado ya no referencia la eliminada', r.s === 200 && !r.j.relacionados.includes(e.id), r);
+  r = await call('POST', '/catalogo/enfermedades', T.doc, { nombreComun: 'Mildiu ' + u }); chk('se puede volver a crear con el mismo nombre', r.s === 201, r);
+  const e2 = r.j;
   r = await call('GET', '/catalogo/enfermedades/999999', T.est); chk('ficha inexistente -> 404', r.s === 404, r);
   r = await call('GET', '/catalogo/cosas', T.est); chk('ruta desconocida -> 404', r.s === 404, r);
-  // limpieza lógica
-  await call('DELETE', '/catalogo/tratamientos/' + t.id, T.doc); await call('DELETE', '/catalogo/enfermedades/' + e.id, T.doc);
+  // limpieza
+  await call('DELETE', '/catalogo/tratamientos/' + t.id, T.doc); await call('DELETE', '/catalogo/enfermedades/' + e2.id, T.doc);
   console.log(`\nCRUD ${ok} PASS / ${fail} FAIL`);
 })();

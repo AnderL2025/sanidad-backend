@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, NotFoundException, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, NotFoundException, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { JwtGuard } from '../auth/guards/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/guards/roles.decorator';
@@ -56,16 +56,9 @@ export class CatalogoController {
     return this.s.editar(this.tipo(ruta), id, dto, r.user.sub);
   }
 
-  @Post(':ruta/:id/restaurar')
-  @HttpCode(200)
-  @Roles(...EDITORES)
-  restaurar(@Param('ruta') ruta: string, @Param('id', ParseIntPipe) id: number, @Req() r: any) {
-    return this.s.restaurar(this.tipo(ruta), id, r.user.sub);
-  }
-
   @Delete(':ruta/:id')
   @Roles(...EDITORES)
-  desactivar(@Param('ruta') ruta: string, @Param('id', ParseIntPipe) id: number, @Req() r: any) {
-    return this.s.desactivar(this.tipo(ruta), id, r.user.sub);
+  eliminar(@Param('ruta') ruta: string, @Param('id', ParseIntPipe) id: number, @Req() r: any) {
+    return this.s.eliminar(this.tipo(ruta), id, r.user.sub);
   }
 }

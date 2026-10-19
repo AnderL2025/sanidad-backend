@@ -99,7 +99,7 @@ export class CatalogoService implements OnModuleInit {
   }
 
   /** Deja constancia en la tabla compartida 'auditoria' (quién, qué, cuándo). */
-  private async auditar(manager: EntityManager, usuarioId: number, accion: 'INSERT' | 'UPDATE', registroId: number, descripcion: string) {
+  private async auditar(manager: EntityManager, usuarioId: number, accion: 'INSERT' | 'UPDATE' | 'DELETE', registroId: number, descripcion: string) {
     await manager.query(
       `INSERT INTO auditoria (usuario_id, tabla_afectada, accion, registro_id, descripcion) VALUES ($1, 'fito_catalogo', $2, $3, $4)`,
       [usuarioId, accion, registroId, descripcion.slice(0, 500)],
@@ -135,7 +135,7 @@ export class CatalogoService implements OnModuleInit {
     const codigo: string = d.codigo ? slug(d.codigo) : slug(d.nombreComun);
     if (!codigo) throw new BadRequestException('El nombre debe contener letras o números');
     if (await this.repo.findOne({ where: { tipo, codigo } })) {
-      throw new ConflictException(`Ya existe ${NOMBRE[tipo]} con código "${codigo}" (puede estar desactivado: restáuralo en lugar de crearlo)`);
+      throw new ConflictException(`Ya existe ${NOMBRE[tipo]} con código "${codigo}"`);
     }
     await this.validarReferencias(tipo, d);
     delete d.id;
@@ -165,26 +165,18 @@ export class CatalogoService implements OnModuleInit {
     });
   }
 
-  async desactivar(tipo: TipoFito, id: number, usuarioId: number) {
+  /** Elimina la ficha de la BD (borrado real). Quita su referencia de los tratamientos vinculados. */
+  async eliminar(tipo: TipoFito, id: number, usuarioId: number) {
     const f = await this.obtener(tipo, id);
-    if (f.estado === 'INACTIVO') return { mensaje: `${NOMBRE[tipo]} ya estaba desactivado/a` };
-    f.estado = 'INACTIVO';
     await this.repo.manager.transaction(async (m) => {
-      await m.save(f);
-      await this.auditar(m, usuarioId, 'UPDATE', f.id, `Desactivación de ${NOMBRE[tipo].toLowerCase()} en catálogo: ${f.nombreComun}`);
+      await m.query(
+        `UPDATE fito_catalogo SET relacionados = array_remove(relacionados, $1) WHERE $1 = ANY(relacionados)`,
+        [id],
+      );
+      await m.delete(FitoCatalogo, { id, tipo });
+      await this.auditar(m, usuarioId, 'DELETE', id, `Eliminación de ${NOMBRE[tipo].toLowerCase()} del catálogo: ${f.nombreComun} (${f.codigo})`);
     });
-    return { mensaje: `${NOMBRE[tipo]} desactivado/a` };
-  }
-
-  async restaurar(tipo: TipoFito, id: number, usuarioId: number) {
-    const f = await this.obtener(tipo, id);
-    if (f.estado === 'ACTIVO') return f;
-    f.estado = 'ACTIVO';
-    return this.repo.manager.transaction(async (m) => {
-      const g = await m.save(f);
-      await this.auditar(m, usuarioId, 'UPDATE', g.id, `Reactivación de ${NOMBRE[tipo].toLowerCase()} en catálogo: ${g.nombreComun}`);
-      return g;
-    });
+    return { mensaje: `${NOMBRE[tipo]} eliminado/a`, id };
   }
 
   // ---- usados por Registrar Afectación (misma firma que antes) ----

@@ -174,7 +174,7 @@ export class AfectacionesEnfermedadService {
       plantaId: r.tarea.plantaId,
       codigoPlanta: r.tarea.planta?.codigoPlanta ?? null,
       enfermedadId: r.texto1,
-      enfermedad: r.texto1 ? (catalogo.get(r.texto1) ?? null) : null,
+      enfermedad: r.texto1 ? (catalogo.get(r.texto1) ?? r.texto1) : null,
       fechaDeteccion: r.fecha1,
       observacion: r.descripcion,
       usuarioId: r.tarea.usuarioId,

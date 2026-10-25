@@ -5,7 +5,7 @@ import { Planta, EstadoPlanta } from './entities/planta.entity';
 import { CreatePlantaDto } from './dto/create-planta.dto';
 import { UpdatePlantaDto } from './dto/update-planta.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
-import { TIPO_TAREA_INSPECCION_ENFERMEDAD } from '../enfermedades/afectaciones.constants';
+import { TIPO_TAREA_INSPECCION_ENFERMEDAD, TIPO_TAREA_INSPECCION_PLAGA } from '../afectaciones/afectaciones.constants';
 
 @Injectable()
 export class PlantasService {
@@ -35,15 +35,16 @@ export class PlantasService {
     const ids = data.map((p) => p.id);
     const regs: any[] = ids.length
       ? await this.plantaRepository.manager.query(
-          `SELECT t.planta_id, COUNT(*)::int AS total, MAX(r.fecha_1)::text AS ultima
+          `SELECT t.planta_id, COUNT(*) FILTER (WHERE tt.nombre_tarea = $2)::int AS total, MAX(r.fecha_1) FILTER (WHERE tt.nombre_tarea = $2)::text AS ultima,
+                  COUNT(*) FILTER (WHERE tt.nombre_tarea = $3)::int AS total_plagas, MAX(r.fecha_1) FILTER (WHERE tt.nombre_tarea = $3)::text AS ultima_plaga
              FROM registros r JOIN tareas t ON t.id = r.tarea_id JOIN tipos_tarea tt ON tt.id = t.tipo_tarea_id
-            WHERE tt.nombre_tarea = $2 AND r.estado <> 'ANULADO' AND t.planta_id = ANY($1) GROUP BY t.planta_id`,
-          [ids, TIPO_TAREA_INSPECCION_ENFERMEDAD],
+            WHERE tt.nombre_tarea IN ($2, $3) AND r.estado <> 'ANULADO' AND t.planta_id = ANY($1) GROUP BY t.planta_id`,
+          [ids, TIPO_TAREA_INSPECCION_ENFERMEDAD, TIPO_TAREA_INSPECCION_PLAGA],
         )
       : [];
     const out = data.map((p) => {
       const g = regs.find((x) => x.planta_id === p.id);
-      return Object.assign(p, { totalRegistros: g?.total ?? 0, ultimoRegistro: g?.ultima ?? null });
+      return Object.assign(p, { totalRegistros: g?.total ?? 0, ultimoRegistro: g?.ultima ?? null, totalPlagas: g?.total_plagas ?? 0, ultimaPlaga: g?.ultima_plaga ?? null });
     });
     return { data: out, total };
   }

@@ -189,17 +189,17 @@ export class CatalogoService implements OnModuleInit {
     return { mensaje: `${NOMBRE[tipo]} eliminado/a`, id };
   }
 
-  // ---- usados por Registrar Afectación (misma firma que antes) ----
-  buscarEnfermedadActivaPorCodigo(codigo: string) {
-    return this.repo.findOne({ where: { tipo: 'ENFERMEDAD', codigo, estado: 'ACTIVO' } });
+  // ---- usados por el registro de afectaciones (enfermedades y plagas comparten la lógica) ----
+  buscarActivoPorCodigo(tipo: TipoFito, codigo: string) {
+    return this.repo.findOne({ where: { tipo, codigo, estado: 'ACTIVO' } });
   }
-  listarCodigosEnfermedadesActivas() {
-    return this.repo.find({ where: { tipo: 'ENFERMEDAD', estado: 'ACTIVO' }, select: { codigo: true, nombreComun: true } });
+  listarCodigosActivos(tipo: TipoFito) {
+    return this.repo.find({ where: { tipo, estado: 'ACTIVO' }, select: { codigo: true, nombreComun: true } });
   }
-  /** Datos de todas las enfermedades (activas o no) por código, para armar el historial. */
-  async fichasEnfermedades(): Promise<Map<string, { nombreComun: string; nombreCientifico: string | null; nivelImportancia: string | null }>> {
+  /** Datos de todas las fichas del tipo (activas o no) por código, para armar el historial. */
+  async fichasPorTipo(tipo: TipoFito): Promise<Map<string, { nombreComun: string; nombreCientifico: string | null; nivelImportancia: string | null }>> {
     const all = await this.repo.find({
-      where: { tipo: 'ENFERMEDAD' },
+      where: { tipo },
       select: { codigo: true, nombreComun: true, nombreCientifico: true, nivelImportancia: true },
     });
     return new Map(all.map((e) => [e.codigo, { nombreComun: e.nombreComun, nombreCientifico: e.nombreCientifico ?? null, nivelImportancia: e.nivelImportancia ?? null }]));

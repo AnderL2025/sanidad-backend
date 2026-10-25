@@ -8,17 +8,25 @@ import { Tarea, EstadoTarea } from '../actividades/entities/tarea.entity';
 import { Registro, EstadoRegistro } from '../actividades/entities/registro.entity';
 import { TipoTarea, EstadoTipoTarea } from '../actividades/entities/tipo-tarea.entity';
 import { CatalogoService } from '../catalogo/catalogo.service';
-import { CreateAfectacionEnfermedadDto } from './dto/create-afectacion-enfermedad.dto';
-import { TIPO_TAREA_INSPECCION_ENFERMEDAD } from './afectaciones.constants';
+import { CONFIG_AFECTACION, TipoAfectacion } from './afectaciones.constants';
 
-export interface AfectacionEnfermedad {
+/** Datos ya normalizados que necesita el servicio (los DTO de enfermedad y plaga se convierten a esto). */
+export interface NuevaAfectacion {
+  loteId: number;
+  plantaId: number;
+  codigo: string;
+  fechaDeteccion: string;
+  observacion: string;
+  usuarioId: number;
+}
+
+export interface Afectacion {
+  [clave: string]: unknown;
   tareaId: number;
   registroId: number;
   loteId: number;
   plantaId: number | null;
   codigoPlanta: string | null;
-  enfermedadId: string | null;
-  enfermedad: string | null;
   fechaDeteccion: string | null;
   observacion: string | null;
   usuarioId: number;
@@ -31,7 +39,7 @@ export interface AfectacionEnfermedad {
 }
 
 @Injectable()
-export class AfectacionesEnfermedadService {
+export class AfectacionesService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly catalogo: CatalogoService,
@@ -42,14 +50,15 @@ export class AfectacionesEnfermedadService {
     @InjectRepository(Registro) private readonly registroRepo: Repository<Registro>,
   ) {}
 
-  async registrar(dto: CreateAfectacionEnfermedadDto & { usuarioId: number }) {
+  async registrar(tipoAfectacion: TipoAfectacion, dto: NuevaAfectacion) {
+    const cfg = CONFIG_AFECTACION[tipoAfectacion];
     this.validarFecha(dto.fechaDeteccion);
 
-    // La enfermedad se valida contra la TABLA fito_enfermedades (catálogo editable)
-    const enfermedad = await this.catalogo.buscarEnfermedadActivaPorCodigo(dto.enfermedadId);
+    // La ficha se valida contra el catálogo editable (fito_catalogo)
+    const enfermedad = await this.catalogo.buscarActivoPorCodigo(tipoAfectacion, dto.codigo);
     if (!enfermedad) {
-      const validas = (await this.catalogo.listarCodigosEnfermedadesActivas()).map((e) => e.codigo).join(', ');
-      throw new BadRequestException(`Enfermedad "${dto.enfermedadId}" no existe o está inactiva en el catálogo. Válidas: ${validas}`);
+      const validas = (await this.catalogo.listarCodigosActivos(tipoAfectacion)).map((e) => e.codigo).join(', ');
+      throw new BadRequestException(`${cfg.etiqueta[0].toUpperCase()}${cfg.etiqueta.slice(1)} "${dto.codigo}" no existe o está inactiva en el catálogo. Válidas: ${validas}`);
     }
 
     const planta = await this.plantaRepo.findOne({ where: { id: dto.plantaId } });
@@ -66,20 +75,20 @@ export class AfectacionesEnfermedadService {
     }
 
     const tipo = await this.tipoTareaRepo.findOne({
-      where: { nombreTarea: TIPO_TAREA_INSPECCION_ENFERMEDAD, estado: EstadoTipoTarea.ACTIVO },
+      where: { nombreTarea: cfg.tipoTarea, estado: EstadoTipoTarea.ACTIVO },
     });
     if (!tipo) {
       throw new ConflictException(
-        `No existe el tipo de tarea "${TIPO_TAREA_INSPECCION_ENFERMEDAD}" en tipos_tarea. Debe crearse (y coordinarse con el equipo) antes de registrar.`,
+        `No existe el tipo de tarea "${cfg.tipoTarea}" en tipos_tarea. Debe crearse (y coordinarse con el equipo) antes de registrar.`,
       );
     }
 
-    // Un mismo evento (planta + enfermedad + fecha) se registra una sola vez, sin importar quién lo
+    // Un mismo evento (planta + enfermedad/plaga + fecha) se registra una sola vez, sin importar quién lo
     // reporte. La verificación y el alta van juntas en una transacción con un candado, para que dos
     // envíos simultáneos tampoco creen duplicados.
     const resultado = await this.dataSource.transaction(async (manager): Promise<{ previo: Registro } | { tarea: Tarea; registro: Registro }> => {
       await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
-        `afectacion:${dto.plantaId}:${enfermedad.codigo}:${dto.fechaDeteccion}`,
+        `afectacion:${tipo.id}:${dto.plantaId}:${enfermedad.codigo}:${dto.fechaDeteccion}`,
       ]);
       const previo = await manager
         .createQueryBuilder(Registro, 'registro')
@@ -136,8 +145,8 @@ export class AfectacionesEnfermedadService {
           loteId: dto.loteId,
           plantaId: dto.plantaId,
           codigoPlanta: planta.codigoPlanta,
-          enfermedadId: enfermedad.codigo,
-          enfermedad: enfermedad.nombreComun,
+          [cfg.claveId]: enfermedad.codigo,
+          [cfg.claveNombre]: enfermedad.nombreComun,
           fechaDeteccion: dto.fechaDeteccion,
           observacion: previo.descripcion,
           usuarioId: dto.usuarioId,
@@ -147,15 +156,15 @@ export class AfectacionesEnfermedadService {
     const { tarea, registro } = resultado;
 
     return {
-      mensaje: 'Afectación por enfermedad registrada correctamente',
+      mensaje: `Afectación por ${cfg.etiqueta} registrada correctamente`,
       data: {
         tareaId: tarea.id,
         registroId: registro.id,
         loteId: dto.loteId,
         plantaId: dto.plantaId,
         codigoPlanta: planta.codigoPlanta,
-        enfermedadId: enfermedad.codigo,
-        enfermedad: enfermedad.nombreComun,
+        [cfg.claveId]: enfermedad.codigo,
+        [cfg.claveNombre]: enfermedad.nombreComun,
         fechaDeteccion: dto.fechaDeteccion,
         observacion: dto.observacion,
         usuarioId: dto.usuarioId,
@@ -163,19 +172,20 @@ export class AfectacionesEnfermedadService {
     };
   }
 
-  async listarPorPlanta(plantaId: number): Promise<AfectacionEnfermedad[]> {
+  async listarPorPlanta(tipoAfectacion: TipoAfectacion, plantaId: number): Promise<Afectacion[]> {
     const planta = await this.plantaRepo.findOne({ where: { id: plantaId } });
     if (!planta) throw new NotFoundException(`Planta ${plantaId} no encontrada`);
-    return this.consultar('tarea.plantaId = :id', { id: plantaId });
+    return this.consultar(tipoAfectacion, 'tarea.plantaId = :id', { id: plantaId });
   }
 
-  async listarPorLote(loteId: number): Promise<AfectacionEnfermedad[]> {
+  async listarPorLote(tipoAfectacion: TipoAfectacion, loteId: number): Promise<Afectacion[]> {
     const lote = await this.loteRepo.findOne({ where: { id: loteId } });
     if (!lote) throw new NotFoundException(`Lote ${loteId} no encontrado`);
-    return this.consultar('tarea.loteId = :id', { id: loteId });
+    return this.consultar(tipoAfectacion, 'tarea.loteId = :id', { id: loteId });
   }
 
-  private async consultar(condicion: string, params: Record<string, number>): Promise<AfectacionEnfermedad[]> {
+  private async consultar(tipoAfectacion: TipoAfectacion, condicion: string, params: Record<string, number>): Promise<Afectacion[]> {
+    const cfg = CONFIG_AFECTACION[tipoAfectacion];
     const registros = await this.registroRepo
       .createQueryBuilder('registro')
       .innerJoinAndSelect('registro.tarea', 'tarea')
@@ -183,14 +193,14 @@ export class AfectacionesEnfermedadService {
       .leftJoinAndSelect('tarea.planta', 'planta')
       .leftJoinAndSelect('tarea.lote', 'lote')
       .leftJoinAndSelect('tarea.usuario', 'usuario')
-      .where('tipo.nombreTarea = :tipo', { tipo: TIPO_TAREA_INSPECCION_ENFERMEDAD })
+      .where('tipo.nombreTarea = :tipo', { tipo: cfg.tipoTarea })
       .andWhere(condicion, params)
       .andWhere('registro.estado != :anulado', { anulado: EstadoRegistro.ANULADO })
       .orderBy('registro.fecha1', 'DESC')
       .addOrderBy('registro.id', 'DESC')
       .getMany();
 
-    const catalogo = await this.catalogo.fichasEnfermedades();
+    const catalogo = await this.catalogo.fichasPorTipo(tipoAfectacion);
 
     return registros.map((r) => ({
       tareaId: r.tarea.id,
@@ -198,8 +208,8 @@ export class AfectacionesEnfermedadService {
       loteId: r.tarea.loteId,
       plantaId: r.tarea.plantaId,
       codigoPlanta: r.tarea.planta?.codigoPlanta ?? null,
-      enfermedadId: r.texto1,
-      enfermedad: r.texto1 ? (catalogo.get(r.texto1)?.nombreComun ?? r.texto1) : null,
+      [cfg.claveId]: r.texto1,
+      [cfg.claveNombre]: r.texto1 ? (catalogo.get(r.texto1)?.nombreComun ?? r.texto1) : null,
       nombreCientifico: r.texto1 ? (catalogo.get(r.texto1)?.nombreCientifico ?? null) : null,
       nivelImportancia: r.texto1 ? (catalogo.get(r.texto1)?.nivelImportancia ?? null) : null,
       codigoLote: r.tarea.lote?.codigoLote ?? null,

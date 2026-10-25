@@ -17,6 +17,7 @@ import { UsuariosModule } from './usuarios/usuarios.module';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
 import { CatalogoModule } from './catalogo/catalogo.module';
+import { AfectacionesModule } from './afectaciones/afectaciones.module';
 import { ConfiguracionModule } from './configuracion/configuracion.module';
 
 @Module({
@@ -55,6 +56,7 @@ import { ConfiguracionModule } from './configuracion/configuracion.module';
     AuthModule,
     CatalogoModule,
     ConfiguracionModule,
+    AfectacionesModule,
   ],
 })
 export class AppModule {}

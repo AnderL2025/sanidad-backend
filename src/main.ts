@@ -24,7 +24,7 @@ async function bootstrap() {
   app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
   app.setGlobalPrefix('api/v1');
 
-  const port = process.env.PORT || 3000;
+  const port = process.env.PORT || 3007;
   await app.listen(port, '0.0.0.0');
   Logger.log(`API corriendo en puerto ${port}`, 'Bootstrap');
 }

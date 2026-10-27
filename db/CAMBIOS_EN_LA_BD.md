@@ -1,46 +1,23 @@
-# Cambios del módulo Sanidad en la base de datos
+# Qué tablas usa el módulo Sanidad (contrato final con el ERP)
 
-Resumen para el equipo. Todo es **aditivo**: no se modificó ninguna columna ni tabla existente.
+Sanidad escribe **solo en su bitácora**; todo lo demás es del ERP y se lee.
 
-## 1. Tablas nuevas (2)
-
-| Tabla | Para qué sirve | Quién la escribe |
+| Tabla / vista | Quién la escribe | Uso en Sanidad |
 |---|---|---|
-| `fito_catalogo` | Catálogo fitosanitario editable: enfermedades, plagas y tratamientos (`tipo` = ENFERMEDAD / PLAGA / TRATAMIENTO). Borrado lógico con `estado` ACTIVO/INACTIVO. Clave única `(tipo, codigo)`. | Módulo Sanidad (docente/administrador) |
-| `fito_configuracion` | Parámetros de sanidad (`clave`/`valor`), p. ej. los días sugeridos de reinspección. | Módulo Sanidad (docente/administrador) |
+| `fito_catalogo` | Sanidad (docente/administrador) | Fichas de enfermedades, plagas y tratamientos. `insumo_id` (FK a `insumos`) enlaza un tratamiento con su insumo. |
+| `fito_afectaciones` | Sanidad | Bitácora: un evento por fila (`DETECCION`, `TRATAMIENTO`, `SEGUIMIENTO`). No se borra: se anula (`estado = 'ANULADO'`). |
+| `v_fito_afectaciones_estado` | (vista) | Estado de cada afectación: `ABIERTA`, `EN_SEGUIMIENTO`, `RESUELTA`, `ANULADA`. Es lo que lee el ERP. |
+| `auditoria` | Sanidad y ERP | Se inserta una fila por alta/validación/anulación (`tabla_afectada = 'fito_afectaciones'`). No se usa `auditoria.tarea_id`. |
+| `lotes`, `plantas`, `tareas`, `tipos_tarea`, `insumos`, `usuarios`… | ERP | Solo lectura (la app los pide a la API del ERP; el backend los consulta para validar). |
 
-## 2. Filas nuevas en tablas compartidas
+La tabla `fito_configuracion` y la lógica de días de reinspección **ya no existen** en Sanidad: el ERP decide las fechas (`reinspeccion_dias`) y crea las tareas.
 
-- **`tipos_tarea`**: `Inspección de enfermedad` e `Inspección de plaga`. Sin estas filas el registro de afectaciones responde error.
-- **`auditoria`**: se insertan filas con `tabla_afectada = 'fito_catalogo'` o `'fito_configuracion'` cuando se crea, edita o elimina una ficha o se cambia un parámetro.
+## Cómo aplicar
 
-## 3. Tablas existentes que usamos (solo insertamos/leemos filas)
+- La base `guanabana_prueba` que entregó el ERP **ya trae todo aplicado**.
+- Si tu BD no tiene `fito_afectaciones`, ejecuta `db/contrato_sanidad.sql` (copia fiel del script del ERP, idempotente).
+- Columna propia (no es del contrato, no afecta al ERP): `fito_afectaciones.id_cliente uuid` con índice único parcial. El backend la crea solo al arrancar (`ADD COLUMN IF NOT EXISTS`); sirve para no duplicar registros al reintentar o sincronizar sin conexión.
 
-Una afectación (enfermedad o plaga detectada en una planta) se guarda con la estructura que ya existe:
+## Pruebas
 
-- `tareas`: `lote_id`, `planta_id`, `usuario_id` (quien registra), `tipo_tarea_id` (Inspección de enfermedad/plaga), `fecha_inicio` y `fecha_fin` (fecha de detección), `estado` = FINALIZADA, `observacion`.
-- `registros` (1 por tarea): `texto_1` = código de la ficha del catálogo, `fecha_1` = fecha de detección, `descripcion` = observación, `estado` = REGISTRADO (VALIDADO / ANULADO los gestiona quien valida).
-
-Regla de duplicados: no se repite el mismo evento (misma planta + misma enfermedad/plaga + misma fecha). Una planta **sí** puede tener varias enfermedades y varias plagas.
-
-Solo se **leen**: `plantas`, `lotes`, `usuarios`, `sensores`, `lecturas`.
-
-## 4. Lo que NO hacemos
-
-- No cambiamos `plantas.estado_planta` al registrar una afectación (el estado general y el historial son independientes).
-- No creamos ni modificamos sensores, lecturas ni usuarios.
-
-## 5. Cómo aplicarlo (scripts idempotentes, se pueden repetir)
-
-```bash
-psql -U <usuario> -d <base> -f db/sprint1_catalogo_y_tipo_tarea.sql   # tablas + 'Inspección de enfermedad'
-psql -U <usuario> -d <base> -f db/sprint2_tipos_tarea.sql             # 'Inspección de plaga'
-```
-
-## 6. Dónde ver el código
-
-Repositorios de Sanidad, rama `claude/catalogo-crud`:
-- Backend: https://github.com/AnderL2025/sanidad-backend
-- App: https://github.com/AnderL2025/sanidad-app
-
-Pruebas automáticas del servidor en `scripts/` (`prueba-*.js`).
+`DB_PASSWORD=... ./scripts/correr-pruebas.sh` clona `guanabana_prueba` a una BD desechable, levanta unos simuladores de login/ERP (`scripts/mock-servicios.js`) y el backend, y corre `scripts/prueba-contrato.js`. No modifica tu base.

@@ -1,8 +1,10 @@
-import { Controller, Post, Body } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards } from '@nestjs/common';
+import { SesionGuard } from '../auth/guards/sesion.guard';
 import { ChatbotService } from './chatbot.service';
 import { PreguntaDto } from './dto/pregunta.dto';
 
 @Controller('chatbot')
+@UseGuards(SesionGuard)
 export class ChatbotController {
   constructor(private readonly chatbotService: ChatbotService) {}
 

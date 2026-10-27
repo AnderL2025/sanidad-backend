@@ -3,8 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { FitoCatalogo, TipoFito } from './entities/fito.entities';
 import { FichaDto } from './dto/catalogo.dto';
-import { EnfermedadesService } from '../enfermedades/enfermedades.service';
-import { PlagasService } from '../plagas/plagas.service';
+import { ENFERMEDADES } from './seed/enfermedades.seed';
+import { PLAGAS } from './seed/plagas.seed';
 
 const slug = (s: string) =>
   s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -38,8 +38,8 @@ export class CatalogoService implements OnModuleInit {
   async onModuleInit() {
     try {
       if ((await this.repo.count()) > 0) return;
-      const enfs = new EnfermedadesService().findAll();
-      const plagas = new PlagasService().findAll();
+      const enfs = ENFERMEDADES;
+      const plagas = PLAGAS;
       const ficha = (tipo: TipoFito, x: any) =>
         this.repo.create({
           tipo, codigo: x.id, nombreComun: x.nombreComun, nombreCientifico: x.nombreCientifico,
@@ -110,7 +110,7 @@ export class CatalogoService implements OnModuleInit {
   private async validarReferencias(tipo: TipoFito, d: Record<string, any>) {
     if (tipo !== 'TRATAMIENTO') {
       delete d.relacionados; // solo los tratamientos se vinculan a enfermedades/plagas
-      delete d.productoId;
+      delete d.insumoId;
       return;
     }
     if (Array.isArray(d.relacionados) && d.relacionados.length) {
@@ -123,9 +123,9 @@ export class CatalogoService implements OnModuleInit {
       if (n !== ids.length) throw new BadRequestException('relacionados incluye enfermedades/plagas que no existen');
       d.relacionados = ids;
     }
-    if (d.productoId != null) {
-      const r = await this.repo.manager.query('SELECT 1 FROM productos WHERE id = $1', [d.productoId]);
-      if (!r.length) throw new BadRequestException(`El producto ${d.productoId} no existe`);
+    if (d.insumoId != null) {
+      const r = await this.repo.manager.query('SELECT 1 FROM insumos WHERE id = $1', [d.insumoId]);
+      if (!r.length) throw new BadRequestException(`El insumo ${d.insumoId} no existe`);
     }
   }
 

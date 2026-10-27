@@ -1,5 +1,5 @@
 import { Body, Controller, NotFoundException, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
-import { JwtGuard } from '../auth/guards/jwt.guard';
+import { SesionGuard } from '../auth/guards/sesion.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/guards/roles.decorator';
 import { CatalogoService } from './catalogo.service';
@@ -10,7 +10,7 @@ const EDITORES = ['ADMINISTRADOR', 'DOCENTE'];
 
 /** Lectura: cualquier usuario autenticado. Alta/edición/baja: solo ADMINISTRADOR y DOCENTE. */
 @Controller('catalogo')
-@UseGuards(JwtGuard, RolesGuard)
+@UseGuards(SesionGuard, RolesGuard)
 export class CatalogoController {
   constructor(private readonly s: CatalogoService) {}
 
@@ -47,18 +47,18 @@ export class CatalogoController {
   @Post(':ruta')
   @Roles(...EDITORES)
   crear(@Param('ruta') ruta: string, @Body() dto: FichaDto, @Req() r: any) {
-    return this.s.crear(this.tipo(ruta), dto, r.user.sub);
+    return this.s.crear(this.tipo(ruta), dto, r.user.id);
   }
 
   @Patch(':ruta/:id')
   @Roles(...EDITORES)
   editar(@Param('ruta') ruta: string, @Param('id', ParseIntPipe) id: number, @Body() dto: FichaDto, @Req() r: any) {
-    return this.s.editar(this.tipo(ruta), id, dto, r.user.sub);
+    return this.s.editar(this.tipo(ruta), id, dto, r.user.id);
   }
 
   @Delete(':ruta/:id')
   @Roles(...EDITORES)
   eliminar(@Param('ruta') ruta: string, @Param('id', ParseIntPipe) id: number, @Req() r: any) {
-    return this.s.eliminar(this.tipo(ruta), id, r.user.sub);
+    return this.s.eliminar(this.tipo(ruta), id, r.user.id);
   }
 }

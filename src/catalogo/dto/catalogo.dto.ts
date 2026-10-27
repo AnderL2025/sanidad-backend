@@ -15,7 +15,7 @@ export class FichaDto {
   @IsOptional() @IsString() @Length(0, 200) ingredienteActivo?: string;
   @IsOptional() @IsString() @Length(0, 200) dosis?: string;
   @IsOptional() @IsString() @MaxLength(4000) modoUso?: string;
-  @IsOptional() @IsInt() @Min(1) productoId?: number;
+  @IsOptional() @IsInt() @Min(1) insumoId?: number;
   @IsOptional() @IsArray() @ArrayMaxSize(100) @IsInt({ each: true }) relacionados?: number[];
   @IsOptional() @IsString() imagenUrl?: string;
   @IsOptional() @IsIn(['ACTIVO', 'INACTIVO']) estado?: 'ACTIVO' | 'INACTIVO';

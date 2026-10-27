@@ -1,65 +1,30 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { LotesService } from '../lotes/lotes.service';
-import { SensoresService } from '../sensores/sensores.service';
-import { ActividadesService } from '../actividades/actividades.service';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { AfectacionesService } from '../afectaciones/afectaciones.service';
 import { ContextoLoteDto } from './dto/contexto-lote.dto';
 
 @Injectable()
 export class FitosanitarioService {
   constructor(
-    private readonly lotesService: LotesService,
-    private readonly sensoresService: SensoresService,
-    private readonly actividadesService: ActividadesService,
+    @InjectDataSource() private readonly ds: DataSource,
+    private readonly afectaciones: AfectacionesService,
   ) {}
 
   /**
-   * Arma el contexto operativo completo de un lote: identidad del lote,
-   * condiciones ambientales actuales y actividades recientes.
-   *
-   * Este es el ÚNICO punto de la aplicación que combina las tres fuentes
-   * operativas antes de entregarlas al chatbot. El chatbot NUNCA consulta
-   * PostgreSQL directamente (1_IDENTIDAD.md); recibe este objeto ya armado
-   * y lo combina con la Base de Conocimientos (KB) vía RAG para responder.
-   *
-   * Este método NO interpreta ni diagnostica nada — solo recopila datos
-   * crudos. La interpretación técnica (¿esto es riesgo de antracnosis?)
-   * es responsabilidad exclusiva del chatbot usando la KB (11_RESTRICCIONES.md).
+   * Contexto operativo de un lote para el chatbot: identidad del lote y su bitácora fitosanitaria.
+   * Solo recopila datos; no interpreta ni diagnostica (11_RESTRICCIONES.md). Los sensores ya no
+   * forman parte de Sanidad (los gestiona otro módulo del ERP).
    */
-  async obtenerContexto(loteId: number, limiteActividades = 10): Promise<ContextoLoteDto> {
-    const lote = await this.lotesService.findOne(loteId);
-    if (!lote) {
-      throw new NotFoundException(`Lote ${loteId} no encontrado`);
-    }
-
-    const [condiciones, actividades] = await Promise.all([
-      this.sensoresService.condicionesActualesPorLote(loteId),
-      this.actividadesService.contextoRecienteParaChatbot(loteId, limiteActividades),
-    ]);
-
+  async obtenerContexto(loteId: number, limite = 10): Promise<ContextoLoteDto> {
+    const r = await this.ds.query('SELECT id, codigo_lote, nombre_lote, estado FROM lotes WHERE id = $1', [loteId]);
+    if (!r.length) throw new NotFoundException(`Lote ${loteId} no encontrado`);
+    const lista = await this.afectaciones.listar({ lote_id: loteId, limite });
     return {
-      lote: {
-        id: lote.id,
-        codigoLote: lote.codigoLote,
-        nombreLote: lote.nombreLote,
-        ubicacion: lote.ubicacion ?? null,
-        estado: String(lote.estado),
-      },
-      condicionesAmbientales: condiciones.map((c) => ({
-        sensorId: c.sensorId,
-        tipo: c.tipo,
-        unidad: c.unidad,
-        umbralMin: c.umbralMin,
-        umbralMax: c.umbralMax,
-        ultimoValor: c.ultimoValor,
-        fechaLectura: c.fechaLectura,
-      })),
-      actividadesRecientes: actividades.map((tarea) => ({
-        id: tarea.id,
-        tipoTarea: tarea.tipoTarea?.nombreTarea ?? null,
-        fechaInicio: tarea.fechaInicio ?? null,
-        fechaFin: tarea.fechaFin ?? null,
-        estado: String(tarea.estado),
-        observacion: tarea.observacion ?? null,
+      lote: { id: r[0].id, codigoLote: r[0].codigo_lote, nombreLote: r[0].nombre_lote, estado: String(r[0].estado) },
+      afectaciones: lista.map((a: any) => ({
+        id: a.id, planta: a.codigo_planta, tipo: a.tipo, nombre: a.nombre, severidad: a.severidad, estado: a.estado,
+        fechaDeteccion: a.fecha_deteccion, tratamientos: a.tratamientos, ultimoResultado: a.ultimo_resultado,
       })),
       generadoEn: new Date(),
     };

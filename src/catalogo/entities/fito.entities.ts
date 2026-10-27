@@ -19,7 +19,7 @@ export class FitoCatalogo {
   @Column({ name: 'ingrediente_activo', type: 'varchar', length: 200, nullable: true }) ingredienteActivo: string | null;
   @Column({ type: 'varchar', length: 200, nullable: true }) dosis: string | null;
   @Column({ name: 'modo_uso', type: 'text', nullable: true }) modoUso: string | null;
-  @Column({ name: 'producto_id', type: 'int', nullable: true }) productoId: number | null;
+  @Column({ name: 'insumo_id', type: 'int', nullable: true }) insumoId: number | null;
   @Column({ type: 'int', array: true, default: () => "'{}'" }) relacionados: number[];
   @Column({ name: 'imagen_url', type: 'text', nullable: true }) imagenUrl: string | null;
   @Column({ type: 'varchar', length: 10, default: 'ACTIVO' }) estado: EstadoFito;

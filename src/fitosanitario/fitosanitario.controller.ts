@@ -1,15 +1,14 @@
-import { Controller, Get, Param, Query, ParseIntPipe, DefaultValuePipe } from '@nestjs/common';
+import { Controller, DefaultValuePipe, Get, Param, ParseIntPipe, Query, UseGuards } from '@nestjs/common';
+import { SesionGuard } from '../auth/guards/sesion.guard';
 import { FitosanitarioService } from './fitosanitario.service';
 
-@Controller('lotes')
+@Controller('fitosanitario')
+@UseGuards(SesionGuard)
 export class FitosanitarioController {
-  constructor(private readonly fitosanitarioService: FitosanitarioService) {}
+  constructor(private readonly s: FitosanitarioService) {}
 
-  @Get(':id/contexto')
-  obtenerContexto(
-    @Param('id', ParseIntPipe) id: number,
-    @Query('limite', new DefaultValuePipe(10), ParseIntPipe) limite: number,
-  ) {
-    return this.fitosanitarioService.obtenerContexto(id, limite);
+  @Get('lotes/:id/contexto')
+  contexto(@Param('id', ParseIntPipe) id: number, @Query('limite', new DefaultValuePipe(10), ParseIntPipe) limite: number) {
+    return this.s.obtenerContexto(id, limite);
   }
 }

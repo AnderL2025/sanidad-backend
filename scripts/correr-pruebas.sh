@@ -7,6 +7,7 @@ export DB_PASSWORD="${DB_PASSWORD:?define DB_PASSWORD}"
 BASE_DB="${BASE_DB:-guanabana_prueba}"; export DB_NAME="sanidad_prueba_tmp"
 export PGPASSWORD="$DB_PASSWORD" DB_HOST=localhost DB_PORT=5432 DB_USERNAME=postgres
 export PORT=3007 AUTH_URL=http://localhost:3101 ERP_URL=http://localhost:3106/agronomia
+if curl -s localhost:3007/api/v1/health >/dev/null 2>&1; then echo "El puerto 3007 ya está ocupado: cierra tu backend antes de correr las pruebas"; exit 1; fi
 psql -h localhost -U postgres -qc "DROP DATABASE IF EXISTS $DB_NAME WITH (FORCE)" -c "CREATE DATABASE $DB_NAME TEMPLATE $BASE_DB"
 node scripts/mock-servicios.js & MOCK=$!
 rm -rf dist && yarn -s build >/dev/null && node dist/main.js > /tmp/sanidad-prueba.log 2>&1 & API=$!

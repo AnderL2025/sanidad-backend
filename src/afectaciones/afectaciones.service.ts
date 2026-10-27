@@ -143,6 +143,24 @@ export class AfectacionesService {
     return this.listar({ planta_id: plantaId, lote_id: loteId, estado: ['ABIERTA', 'EN_SEGUIMIENTO'] });
   }
 
+  /** Conteos para las listas de la app (los lotes y plantas en sí los entrega el ERP). Excluye las anuladas. */
+  async resumen(loteId?: number) {
+    const base = `SELECT v.lote_id, v.planta_id, c.tipo, v.estado_afectacion AS estado, v.fecha_deteccion
+                    FROM v_fito_afectaciones_estado v JOIN fito_catalogo c ON c.id = v.catalogo_id
+                   WHERE v.estado_afectacion <> 'ANULADA'`;
+    const agg = (clave: string) => `
+      SELECT ${clave},
+             count(*) FILTER (WHERE tipo = 'ENFERMEDAD')::int AS enfermedades,
+             count(*) FILTER (WHERE tipo = 'PLAGA')::int AS plagas,
+             count(*) FILTER (WHERE estado IN ('ABIERTA','EN_SEGUIMIENTO'))::int AS activas,
+             max(fecha_deteccion) FILTER (WHERE tipo = 'ENFERMEDAD') AS ultima_enfermedad,
+             max(fecha_deteccion) FILTER (WHERE tipo = 'PLAGA') AS ultima_plaga
+        FROM (${base}) x GROUP BY ${clave}`;
+    const lotes = await this.ds.query(agg('lote_id'));
+    const plantas = loteId ? await this.ds.query(`${agg('planta_id')}`.replace(`FROM (${base})`, `FROM (${base} AND v.lote_id = $1)`), [loteId]) : [];
+    return { lotes, plantas };
+  }
+
   async detalle(afectacionId: number) {
     const filas = await this.ds.query(`${this.SELECT_AFECTACION} WHERE v.afectacion_id = $1`, [afectacionId]);
     if (!filas.length) throw new NotFoundException(`Afectación ${afectacionId} no encontrada`);

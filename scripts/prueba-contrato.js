@@ -145,6 +145,15 @@ const hace = (h) => new Date(Date.now() - h * 3600e3).toISOString();
     const r = await api('GET', `/fitosanitario/afectaciones/${det.id}`, EST);
     assert.deepEqual(r.d.eventos.map((e) => e.tipo_evento), ['TRATAMIENTO', 'SEGUIMIENTO', 'SEGUIMIENTO']);
   });
+  await t('resumen para las listas de la app (lotes y plantas)', async () => {
+    const r = await api('GET', '/fitosanitario/resumen?lote_id=1', EST);
+    assert.equal(r.s, 200);
+    const l1 = r.d.lotes.find((x) => x.lote_id === 1);
+    assert.ok(l1.enfermedades >= 1 && l1.plagas >= 1 && l1.activas >= 1);
+    const p9 = r.d.plantas.find((x) => x.planta_id === 9);
+    assert.equal(p9.enfermedades, 1);
+    assert.ok(r.d.plantas.every((x) => x.planta_id !== undefined));
+  });
   await t('contexto del lote para el chatbot', async () => {
     const r = await api('GET', '/fitosanitario/lotes/1/contexto', EST);
     assert.equal(r.s, 200); assert.equal(r.d.lote.codigoLote, 'T001-L1'); assert.ok(r.d.afectaciones.length > 0);

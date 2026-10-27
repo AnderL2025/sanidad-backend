@@ -48,6 +48,12 @@ export class AfectacionesController {
     });
   }
 
+  @Get('resumen')
+  @Permisos(...CONSULTAR)
+  resumen(@Query('lote_id') lote?: string) {
+    return this.s.resumen(lote ? parseInt(lote, 10) || undefined : undefined);
+  }
+
   // Declarada ANTES de :id para que "abiertas" no se confunda con un id.
   @Get('afectaciones-abiertas')
   @Permisos(...CONSULTAR)

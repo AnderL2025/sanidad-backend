@@ -1,0 +1,34 @@
+import { Controller, Get, Param, ParseIntPipe, UseGuards } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { SesionGuard } from '../auth/guards/sesion.guard';
+
+/**
+ * TEMPORAL — solo para probar la app mientras el ERP (puerto 3006) no está disponible.
+ * Lee lotes y plantas (de solo lectura) de las mismas tablas que usa el ERP, con el mismo formato.
+ * Para quitarlo: borrar esta carpeta y su línea en app.module.ts, y en la app poner
+ * LOTES_DE_SANIDAD=false (api_config.dart).
+ */
+@Controller('modo-prueba')
+@UseGuards(SesionGuard)
+export class ModoPruebaController {
+  constructor(@InjectDataSource() private readonly ds: DataSource) {}
+
+  @Get('lotes')
+  lotes() {
+    return this.ds.query(
+      `SELECT l.id, l.codigo_lote, l.nombre_lote, l.ubicacion, l.area_hectareas, l.estado,
+              (SELECT COUNT(*)::int FROM plantas p WHERE p.lote_id = l.id) AS total_plantas
+         FROM lotes l ORDER BY l.codigo_lote`,
+    );
+  }
+
+  @Get('lotes/:id/plantas')
+  plantas(@Param('id', ParseIntPipe) id: number) {
+    return this.ds.query(
+      `SELECT id, lote_id, codigo_planta, to_char(fecha_siembra, 'YYYY-MM-DD') AS fecha_siembra, estado_planta, fila, columna
+         FROM plantas WHERE lote_id = $1 ORDER BY codigo_planta`,
+      [id],
+    );
+  }
+}

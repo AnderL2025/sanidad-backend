@@ -9,6 +9,7 @@ import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
 import { CatalogoModule } from './catalogo/catalogo.module';
 import { AfectacionesModule } from './afectaciones/afectaciones.module';
+import { ModoPruebaModule } from './modo-prueba/modo-prueba.module'; // TEMPORAL
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { AfectacionesModule } from './afectaciones/afectaciones.module';
     AuthModule,
     CatalogoModule,
     AfectacionesModule,
+    ModoPruebaModule, // TEMPORAL: lotes/plantas sin ERP
   ],
 })
 export class AppModule {}

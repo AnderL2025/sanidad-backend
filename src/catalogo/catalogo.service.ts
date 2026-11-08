@@ -5,9 +5,7 @@ import { FitoCatalogo, TipoFito } from './entities/fito.entities';
 import { FichaDto } from './dto/catalogo.dto';
 import { ENFERMEDADES } from './seed/enfermedades.seed';
 import { PLAGAS } from './seed/plagas.seed';
-
-const slug = (s: string) =>
-  s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+import { IndiceFichas, faltantes, slug, tratamientosFaltantes } from './seed/sembrar';
 
 /** Recorta textos y convierte "" en null (campo vacío = sin dato). */
 function limpiar(dto: Record<string, any>): Record<string, any> {
@@ -34,38 +32,37 @@ export class CatalogoService implements OnModuleInit {
 
   constructor(@InjectRepository(FitoCatalogo) private readonly repo: Repository<FitoCatalogo>) {}
 
-  /** Carga inicial única con la KB validada. Después todo se edita desde la app. */
+  /**
+   * Carga por (tipo, codigo) las fichas de la KB validada que falten, en una sola transacción.
+   * No modifica las que ya están ni reactiva las inactivas: lo editado desde la app se respeta.
+   */
   async onModuleInit() {
     try {
-      if ((await this.repo.count()) > 0) return;
-      const enfs = ENFERMEDADES;
-      const plagas = PLAGAS;
-      const ficha = (tipo: TipoFito, x: any) =>
-        this.repo.create({
-          tipo, codigo: x.id, nombreComun: x.nombreComun, nombreCientifico: x.nombreCientifico,
-          clasificacion: x.clasificacion, nivelImportancia: x.nivelImportancia,
-          sintomas: x.sintomas, organosAfectados: x.organosAfectados, condicionesFavorables: x.condicionesFavorables,
-        });
-      const enfDb = await this.repo.save(enfs.map((e) => ficha('ENFERMEDAD', e)));
-      const plagaDb = await this.repo.save(plagas.map((p) => ficha('PLAGA', p)));
+      await this.repo.manager.transaction(async (m) => {
+        const repo = m.getRepository(FitoCatalogo);
+        const existentes = await repo.find({ select: { id: true, tipo: true, codigo: true, nombreComun: true } });
+        const indice = new IndiceFichas(existentes);
 
-      const trat = new Map<string, FitoCatalogo>();
-      const vincular = (nombres: string[], idRelacionado: number) => {
-        for (const n of nombres) {
-          let t = trat.get(n);
-          if (!t) {
-            t = this.repo.create({ tipo: 'TRATAMIENTO', codigo: slug(n), nombreComun: n, clasificacion: 'Producto fitosanitario', relacionados: [] });
-            trat.set(n, t);
-          }
-          t.relacionados.push(idRelacionado);
-        }
-      };
-      enfs.forEach((e) => vincular(e.productosAsociados, enfDb.find((x) => x.codigo === e.id)!.id));
-      plagas.forEach((p) => vincular(p.productosAsociados, plagaDb.find((x) => x.codigo === p.id)!.id));
-      await this.repo.save([...trat.values()]);
-      this.log.log(`Catálogo inicial cargado: ${enfDb.length} enfermedades, ${plagaDb.length} plagas, ${trat.size} tratamientos`);
+        const ficha = (tipo: TipoFito, x: (typeof ENFERMEDADES)[number] | (typeof PLAGAS)[number]) =>
+          repo.create({
+            tipo, codigo: x.id, nombreComun: x.nombreComun, nombreCientifico: x.nombreCientifico,
+            clasificacion: x.clasificacion, nivelImportancia: x.nivelImportancia,
+            sintomas: x.sintomas, organosAfectados: x.organosAfectados, condicionesFavorables: x.condicionesFavorables,
+          });
+        const enfs = await repo.save(faltantes('ENFERMEDAD', ENFERMEDADES, indice).map((e) => ficha('ENFERMEDAD', e)));
+        const plagas = await repo.save(faltantes('PLAGA', PLAGAS, indice).map((p) => ficha('PLAGA', p)));
+        [...enfs, ...plagas].forEach((f) => indice.agregar(f));
+
+        const trats = await repo.save(
+          tratamientosFaltantes([{ tipo: 'ENFERMEDAD', semillas: ENFERMEDADES }, { tipo: 'PLAGA', semillas: PLAGAS }], indice).map((t) =>
+            repo.create({ tipo: 'TRATAMIENTO', codigo: t.codigo, nombreComun: t.nombre, clasificacion: 'Producto fitosanitario', relacionados: t.relacionados }),
+          ),
+        );
+        const nuevas = enfs.length + plagas.length + trats.length;
+        this.log.log(`Catálogo: había ${existentes.length} fichas, se cargaron ${nuevas} (${enfs.length} enfermedades, ${plagas.length} plagas, ${trats.length} tratamientos); ahora hay ${existentes.length + nuevas}`);
+      });
     } catch (e) {
-      this.log.error(`No se pudo cargar el catálogo inicial (¿ejecutaste 01_catalogo_fitosanitario.sql?): ${(e as Error).message}`);
+      this.log.error(`No se pudo cargar el catálogo: ${(e as Error).message}`);
     }
   }
 

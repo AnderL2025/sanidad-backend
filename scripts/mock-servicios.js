@@ -1,8 +1,7 @@
 /**
- * Simula SOLO para pruebas locales los dos servicios del ERP de los que depende Sanidad:
- *   - backend-login  (puerto 3101): GET /auth/me
- *   - ERP agronómico (puerto 3106): GET /agronomia/tareas/:id
- * Lee los usuarios y tareas reales de la BD indicada. El "token" de prueba es  u<id_usuario>  (ej. u12).
+ * Simula SOLO para pruebas locales backend-login (puerto 3101): GET /auth/me.
+ * Lee los usuarios reales de la BD indicada. El "token" de prueba es  u<id_usuario>  (ej. u12).
+ * El ERP lo simula scripts/erp-simulado.js.
  * Uso:  DB_NAME=guanabana_prueba DB_PASSWORD=... node scripts/mock-servicios.js
  */
 const http = require('http');
@@ -36,20 +35,4 @@ http.createServer(async (req, res) => {
   } catch (e) { json(res, 500, { message: e.message }); }
 }).listen(3101);
 
-http.createServer(async (req, res) => {
-  try {
-    const u = await usuarioDe(req.headers.authorization);
-    if (!u) return json(res, 401, {});
-    const m = /^\/agronomia\/tareas\/(\d+)$/.exec(req.url);
-    if (!m) return json(res, 404, {});
-    const r = await db.query(
-      `SELECT t.id, t.estado, t.lote_id, t.planta_id, t.usuario_id, tt.nombre_tarea AS tipo, tt.app_registro
-         FROM tareas t JOIN tipos_tarea tt ON tt.id = t.tipo_tarea_id WHERE t.id = $1`, [m[1]]);
-    if (!r.rows.length) return json(res, 404, {});
-    const t = r.rows[0];
-    if (t.usuario_id !== u.id && !['DOCENTE', 'ADMINISTRADOR'].includes(u.rol)) return json(res, 403, {});
-    json(res, 200, t);
-  } catch (e) { json(res, 500, { message: e.message }); }
-}).listen(3106);
-
-db.connect().then(() => console.log('mock login :3101 · mock ERP :3106'));
+db.connect().then(() => console.log('mock login :3101'));

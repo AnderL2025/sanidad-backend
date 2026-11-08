@@ -22,10 +22,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
         ? exception.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
 
+    // Texto o lista de textos, igual que el ERP: la app lo muestra tal cual.
+    const cuerpo =
+      exception instanceof HttpException ? exception.getResponse() : null;
     const message =
-      exception instanceof HttpException
-        ? exception.getResponse()
-        : 'Error interno del servidor';
+      typeof cuerpo === 'string'
+        ? cuerpo
+        : ((cuerpo as { message?: string | string[] } | null)?.message ??
+          'Error interno del servidor');
 
     // Log completo solo en servidor, nunca se filtra al cliente
     this.logger.error(

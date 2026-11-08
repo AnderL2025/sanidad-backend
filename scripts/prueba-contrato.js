@@ -47,6 +47,16 @@ const hace = (h) => new Date(Date.now() - h * 3600e3).toISOString();
     const r = await api('GET', '/fitosanitario/catalogo?tipo=PLAGA', EST);
     assert.equal(r.s, 200); assert.ok(r.d.length >= 1 && r.d.every((x) => x.tipo === 'PLAGA'));
   });
+  await t('el catálogo tiene todas las fichas del seed, sin duplicar ni tocar las que ya existían', async () => {
+    const n = async (tipo) => +(await q("select count(*) c from fito_catalogo where tipo=$1", [tipo]))[0].c;
+    assert.equal(await n('ENFERMEDAD'), 7);
+    assert.equal(await n('PLAGA'), 10);
+    assert.equal(await n('TRATAMIENTO'), 5);
+    assert.equal(+(await q("select count(*) c from fito_catalogo where nombre_comun in ('Antracnosis','Perforador del fruto')"))[0].c, 2);
+    assert.equal((await q("select insumo_id from fito_catalogo where codigo='COBRE'"))[0].insumo_id, 4);
+    const [dif] = await q("select cardinality(relacionados) n from fito_catalogo where nombre_comun='Difenoconazol 250 EC'");
+    assert.equal(dif.n, 2);
+  });
   await t('estudiante no puede crear fichas (403)', async () =>
     assert.equal((await api('POST', '/catalogo/enfermedades', EST, { nombreComun: 'Prueba X' })).s, 403));
   await t('docente crea tratamiento con insumoId real', async () => {
@@ -152,6 +162,7 @@ const hace = (h) => new Date(Date.now() - h * 3600e3).toISOString();
     assert.ok(l1.enfermedades >= 1 && l1.plagas >= 1 && l1.activas >= 1);
     const p9 = r.d.plantas.find((x) => x.planta_id === 9);
     assert.equal(p9.enfermedades, 1);
+    assert.equal(p9.activas, p9.abiertas + p9.en_seguimiento);
     assert.ok(r.d.plantas.every((x) => x.planta_id !== undefined));
   });
   await t('contexto del lote para el chatbot', async () => {
@@ -185,6 +196,64 @@ const hace = (h) => new Date(Date.now() - h * 3600e3).toISOString();
   await t('quedó auditoría de altas y anulaciones', async () => {
     const [{ c }] = await q("select count(*)::int c from auditoria where tabla_afectada='fito_afectaciones' and descripcion like '%nulación%'");
     assert.ok(c >= 2);
+  });
+
+  console.log('\nPrueba de aceptación del compañero (tarea 56, planta F03C04, afectación 4)');
+  const ERP = (process.env.ERP_URL || 'http://localhost:3106/agronomia');
+  const erp = async (method, path, tok, body) => {
+    const r = await fetch(ERP + path, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${tok}` }, body: body ? JSON.stringify(body) : undefined });
+    return { s: r.status, d: await r.json().catch(() => null) };
+  };
+  await t('mis-tareas muestra el tratamiento con su planta y su insumo', async () => {
+    const r = await erp('GET', '/mis-tareas', EST);
+    const tar = r.d.find((x) => x.id === 56);
+    assert.equal(tar.app_registro, 'SANIDAD');
+    assert.equal(tar.plantas[0].id, 16);
+    assert.equal(tar.insumos[0].insumo_id, 5);
+  });
+  await t('registrar TRATAMIENTO, gasto y finalizar deja la afectación EN_SEGUIMIENTO', async () => {
+    const r = await api('POST', '/fitosanitario/afectaciones/4/tratamientos', EST, { tarea_id: 56, insumo_id: 5, dosis: 2.5, dosis_unidad: 'g/L', fecha: ahora() });
+    assert.equal(r.s, 201); assert.equal(r.d.estado, 'EN_SEGUIMIENTO');
+    assert.equal((await erp('POST', '/tareas/56/insumos', EST, { insumo_id: 5, cantidad_usada: 0.2 })).s, 201);
+    assert.equal((await erp('PATCH', '/tareas/56/estado', EST, { estado: 'FINALIZADA', fecha_finalizacion: ahora() })).s, 200);
+    assert.equal((await erp('GET', '/mis-tareas', EST)).d.find((x) => x.id === 56).estado, 'FINALIZADA');
+  });
+  await t('el stock simulado bajó y la tabla real insumos no se tocó', async () => {
+    const i = (await erp('GET', '/insumos', EST)).d.find((x) => x.id === 5);
+    assert.equal(i.stock_actual, 1.3);
+    assert.equal(+(await q('select stock_actual s from insumos where id=5'))[0].s, 1.5);
+  });
+  await t('SEGUIMIENTO CONTROLADA la deja RESUELTA y ya no admite eventos', async () => {
+    const r = await api('POST', '/fitosanitario/afectaciones/4/seguimientos', EST, { tarea_id: 39, resultado: 'CONTROLADA', fecha: ahora() });
+    assert.equal(r.d.estado, 'RESUELTA');
+    const [{ estado_afectacion: v }] = await q('select estado_afectacion from v_fito_afectaciones_estado where afectacion_id=4');
+    assert.equal(v, 'RESUELTA');
+    assert.equal((await api('POST', '/fitosanitario/afectaciones/4/seguimientos', EST, { tarea_id: 39, resultado: 'MEJORO', fecha: ahora() })).s, 409);
+  });
+  await t('la base rechaza un SEGUIMIENTO de otra planta o sin resultado', async () => {
+    const ins = (planta, resultado) => db.query(
+      `INSERT INTO fito_afectaciones (tipo_evento, afectacion_id, planta_id, lote_id, resultado, registrado_por) VALUES ('SEGUIMIENTO', 1, $1, 1, $2, 12)`, [planta, resultado]);
+    await assert.rejects(ins(10, 'MEJORO'), /misma planta/);
+    await assert.rejects(ins(9, null), /chk_fito_evento/);
+  });
+
+  console.log('\nRobustez');
+  await t('los errores traen message como texto o lista (formato del ERP)', async () => {
+    const r = await api('POST', '/fitosanitario/afectaciones', EST, {});
+    assert.equal(r.s, 400); assert.ok(Array.isArray(r.d.message));
+    assert.equal(typeof (await api('GET', '/fitosanitario/catalogo')).d.message, 'string');
+  });
+  await t('un evento de un día anterior a la detección se rechaza; el mismo día no', async () => {
+    const d = (await api('POST', '/fitosanitario/afectaciones', EST, { planta_id: 21, catalogo_id: antracnosis, severidad: 'LEVE', fecha: ahora() })).d;
+    assert.equal((await api('POST', `/fitosanitario/afectaciones/${d.id}/tratamientos`, EST, { tarea_id: 56, insumo_id: 5, dosis: 1, dosis_unidad: 'g/L', fecha: hace(72) })).s, 400);
+    assert.equal((await api('POST', `/fitosanitario/afectaciones/${d.id}/seguimientos`, EST, { tarea_id: 39, resultado: 'MEJORO', fecha: hace(0.01) })).s, 201);
+  });
+  await t('envíos simultáneos con el mismo id_cliente crean un solo registro', async () => {
+    const id = '3f2b1c9e-7a44-4e1f-9d21-1a2b3c4d5e6f';
+    const b = { planta_id: 22, catalogo_id: antracnosis, severidad: 'LEVE', fecha: ahora(), id_cliente: id };
+    const rs = await Promise.all([1, 2, 3, 4].map(() => api('POST', '/fitosanitario/afectaciones', EST, b)));
+    assert.ok(rs.every((r) => r.s === 201), rs.map((r) => r.s).join());
+    assert.equal(+(await q('select count(*) c from fito_afectaciones where id_cliente=$1', [id]))[0].c, 1);
   });
 
   console.log('\nIntegridad');

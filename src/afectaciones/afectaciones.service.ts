@@ -40,7 +40,7 @@ export class AfectacionesService {
     const planta = await this.planta(dto.planta_id);
     if (dto.tarea_id) await this.comprobarTarea(dto.tarea_id, auth, planta.lote_id);
 
-    const id = await this.ds.transaction(async (m) => {
+    const id = await this.guardar(dto.id_cliente, async (m) => {
       const e = await this.insertar(m, {
         tipoEvento: 'DETECCION', afectacionId: null, plantaId: planta.id, loteId: planta.lote_id,
         catalogoId: dto.catalogo_id, severidad: dto.severidad, fecha, tareaId: dto.tarea_id ?? null,
@@ -57,7 +57,7 @@ export class AfectacionesService {
     if (dup) return { ...(await this.detalle(dup.afectacionId!)), duplicado: true };
 
     const det = await this.deteccionActiva(afectacionId);
-    const fecha = this.fecha(dto.fecha);
+    const fecha = this.fechaDeEvento(dto.fecha, det);
     const ins = await this.ds.query('SELECT id, nombre, unidad, estado FROM insumos WHERE id = $1', [dto.insumo_id]);
     if (!ins.length || ins[0].estado !== 'ACTIVO') throw new BadRequestException(`El insumo ${dto.insumo_id} no existe o está inactivo`);
     if (dto.catalogo_id) {
@@ -67,7 +67,7 @@ export class AfectacionesService {
     }
     await this.comprobarTarea(dto.tarea_id, auth, det.lote_id);
 
-    await this.ds.transaction(async (m) => {
+    await this.guardar(dto.id_cliente, async (m) => {
       const e = await this.insertar(m, {
         tipoEvento: 'TRATAMIENTO', afectacionId, plantaId: det.planta_id, loteId: det.lote_id,
         catalogoId: dto.catalogo_id ?? null, fecha, tareaId: dto.tarea_id, insumoId: dto.insumo_id,
@@ -75,6 +75,7 @@ export class AfectacionesService {
         registradoPor: u.id, idCliente: dto.id_cliente ?? null,
       });
       await this.auditar(m, u.id, 'INSERT', e.id, `Tratamiento con ${ins[0].nombre} (${dto.dosis} ${dto.dosis_unidad}) sobre la afectación ${afectacionId}`);
+      return afectacionId;
     });
     return this.detalle(afectacionId);
   }
@@ -84,16 +85,17 @@ export class AfectacionesService {
     if (dup) return { ...(await this.detalle(dup.afectacionId!)), duplicado: true };
 
     const det = await this.deteccionActiva(afectacionId);
-    const fecha = this.fecha(dto.fecha);
+    const fecha = this.fechaDeEvento(dto.fecha, det);
     await this.comprobarTarea(dto.tarea_id, auth, det.lote_id);
 
-    await this.ds.transaction(async (m) => {
+    await this.guardar(dto.id_cliente, async (m) => {
       const e = await this.insertar(m, {
         tipoEvento: 'SEGUIMIENTO', afectacionId, plantaId: det.planta_id, loteId: det.lote_id,
         severidad: dto.severidad ?? null, resultado: dto.resultado, fecha, tareaId: dto.tarea_id,
         observacion: dto.observacion ?? null, registradoPor: u.id, idCliente: dto.id_cliente ?? null,
       });
       await this.auditar(m, u.id, 'INSERT', e.id, `Seguimiento (${dto.resultado}) de la afectación ${afectacionId}`);
+      return afectacionId;
     });
     return this.detalle(afectacionId);
   }
@@ -153,6 +155,8 @@ export class AfectacionesService {
              count(*) FILTER (WHERE tipo = 'ENFERMEDAD')::int AS enfermedades,
              count(*) FILTER (WHERE tipo = 'PLAGA')::int AS plagas,
              count(*) FILTER (WHERE estado IN ('ABIERTA','EN_SEGUIMIENTO'))::int AS activas,
+             count(*) FILTER (WHERE estado = 'ABIERTA')::int AS abiertas,
+             count(*) FILTER (WHERE estado = 'EN_SEGUIMIENTO')::int AS en_seguimiento,
              max(fecha_deteccion) FILTER (WHERE tipo = 'ENFERMEDAD') AS ultima_enfermedad,
              max(fecha_deteccion) FILTER (WHERE tipo = 'PLAGA') AS ultima_plaga
         FROM (${base}) x GROUP BY ${clave}`;
@@ -199,6 +203,28 @@ export class AfectacionesService {
     return this.ds.getRepository(FitoAfectacion).findOne({ where: { idCliente } });
   }
 
+  /**
+   * Guarda en una transacción y devuelve el id de la afectación. Si dos envíos simultáneos traen el
+   * mismo id_cliente el índice único rechaza al segundo: es el mismo registro, no un error.
+   */
+  private async guardar(idCliente: string | undefined, fn: (m: EntityManager) => Promise<number>): Promise<number> {
+    try {
+      return await this.ds.transaction(fn);
+    } catch (e: any) {
+      const dup = e?.code === '23505' ? await this.buscarDuplicado(idCliente) : null;
+      if (!dup) throw e;
+      return dup.afectacionId ?? dup.id;
+    }
+  }
+
+  /** Un tratamiento o seguimiento no puede ser de un día anterior a la detección (hora de Ecuador, UTC-5). */
+  private fechaDeEvento(iso: string, det: { fecha: Date }): Date {
+    const f = this.fecha(iso);
+    const dia = (d: Date) => Math.floor((d.getTime() - 5 * 3600e3) / 86400e3);
+    if (dia(f) < dia(new Date(det.fecha))) throw new BadRequestException('La fecha no puede ser anterior a la detección');
+    return f;
+  }
+
   private fecha(iso: string): Date {
     const d = new Date(iso);
     if (isNaN(d.getTime())) throw new BadRequestException('fecha inválida');
@@ -215,7 +241,7 @@ export class AfectacionesService {
   /** Devuelve la DETECCION si se puede seguir registrando sobre ella. */
   private async deteccionActiva(afectacionId: number) {
     const r = await this.ds.query(
-      `SELECT d.planta_id, d.lote_id, v.estado_afectacion FROM fito_afectaciones d
+      `SELECT d.planta_id, d.lote_id, d.fecha, v.estado_afectacion FROM fito_afectaciones d
          JOIN v_fito_afectaciones_estado v ON v.afectacion_id = d.id
         WHERE d.id = $1 AND d.tipo_evento = 'DETECCION'`,
       [afectacionId],
@@ -223,20 +249,20 @@ export class AfectacionesService {
     if (!r.length) throw new NotFoundException(`La afectación ${afectacionId} no existe`);
     if (r[0].estado_afectacion === 'ANULADA') throw new ConflictException('La afectación está anulada');
     if (r[0].estado_afectacion === 'RESUELTA') throw new ConflictException('La afectación ya fue resuelta (controlada o descartada)');
-    return r[0] as { planta_id: number; lote_id: number };
+    return r[0] as { planta_id: number; lote_id: number; fecha: Date };
   }
 
   /** La tarea debe existir para este usuario en el ERP, no estar cancelada y ser del mismo lote y de SANIDAD. */
   private async comprobarTarea(tareaId: number, auth: string, loteId: number) {
     const raw = await this.erp.obtenerTarea(tareaId, auth);
-    if (!raw) throw new BadRequestException(`La tarea ${tareaId} no existe o no es tuya`);
+    if (!raw) throw new BadRequestException(`La labor ${tareaId} no existe o no es tuya`);
     const t = raw.tarea ?? raw.data ?? raw;
     const estado = String(t.estado ?? '').toUpperCase();
-    if (estado === 'CANCELADA') throw new BadRequestException(`La tarea ${tareaId} está cancelada`);
+    if (estado === 'CANCELADA') throw new BadRequestException(`La labor ${tareaId} está cancelada`);
     const lote = t.lote_id ?? t.lote?.id;
-    if (lote != null && Number(lote) !== loteId) throw new BadRequestException(`La tarea ${tareaId} es de otro lote`);
+    if (lote != null && Number(lote) !== loteId) throw new BadRequestException(`La labor ${tareaId} es de otro lote`);
     const app = t.app_registro ?? t.tipo?.app_registro ?? t.tipo_tarea?.app_registro;
-    if (app != null && String(app).toUpperCase() !== 'SANIDAD') throw new BadRequestException(`La tarea ${tareaId} no es una tarea de Sanidad`);
+    if (app != null && String(app).toUpperCase() !== 'SANIDAD') throw new BadRequestException(`La labor ${tareaId} no es una labor de Sanidad`);
   }
 
   private insertar(m: EntityManager, datos: Partial<FitoAfectacion>) {

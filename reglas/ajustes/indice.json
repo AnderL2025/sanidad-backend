@@ -1,0 +1,26 @@
+{
+  "nota": "Cómo se indexan los archivos de conocimiento/. Un archivo nuevo se reconoce por su prefijo; si no coincide, queda como GENERAL.",
+  "categorias_por_prefijo": {
+    "01_": "CULTIVO",
+    "02_": "ENFERMEDAD",
+    "03_": "PLAGA",
+    "04_": "PRODUCTO",
+    "05_": "PRACTICA",
+    "06_": "SENSOR",
+    "08_": "GLOSARIO"
+  },
+  "categoria_por_defecto": "GENERAL",
+  "fragmento_minimo": 250,
+  "fragmento_maximo": 1800,
+  "secciones_internas": [
+    "Uso para el chatbot",
+    "Respuesta esperada del chatbot",
+    "Palabras clave",
+    "Fuentes",
+    "Evidencia utilizada",
+    "Evidencia observada en la granja",
+    "Variables relacionadas",
+    "Nota de mantenimiento",
+    "Objetivo"
+  ]
+}

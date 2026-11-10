@@ -1,0 +1,51 @@
+{
+  "fuente": "06_SENSORES.md",
+  "nota": "Cada valor cita el texto exacto de la fuente (campo 'cita'). Una prueba automática falla si la cita deja de estar en 06_SENSORES.md o si el número no aparece en la cita. Las CATEGORÍAS (favorable, aceptable, desfavorable, crítica) y los días de persistencia son una PROPUESTA del desarrollador: 9_REGLAS_SENSORES.md pide clasificar, pero no da cortes numéricos. Deben validarse con el técnico responsable.",
+  "zona_horaria_lecturas": "America/Guayaquil",
+  "horas_vigencia_lectura": 24,
+  "variables": {
+    "TEMPERATURA": {
+      "nombre": "temperatura",
+      "unidad": "°C",
+      "rango_recomendado": { "min": 25, "max": 28, "cita": "25 °C a 28 °C" },
+      "umbral_operativo_documentado": { "min": 20, "max": 35, "cita": "umbral_min 20 °C, umbral_max 35 °C" },
+      "tolerancia_tendencia": 0.5,
+      "categorias": {
+        "estado": "PROPUESTA pendiente de validar por el técnico",
+        "favorable": "dentro del rango recomendado (25 a 28 °C)",
+        "aceptable": "fuera del rango recomendado pero dentro del umbral operativo documentado (20 a 35 °C)",
+        "desfavorable": "fuera del umbral operativo documentado (menos de 20 °C o más de 35 °C)",
+        "critica": "desfavorable durante 'dias_critica' días consecutivos o más",
+        "dias_critica": 3
+      }
+    },
+    "HUMEDAD": {
+      "nombre": "humedad relativa",
+      "unidad": "%",
+      "rango_habitual": { "min": 65, "max": 85, "cita": "65 % a 85 %" },
+      "umbral_riesgo_fungoso": { "valor": 80, "cita": "Valores superiores al 80 % mantenidos durante varios días incrementan el riesgo de enfermedades como Alternaria y Antracnosis" },
+      "tolerancia_tendencia": 2,
+      "categorias": {
+        "estado": "PROPUESTA pendiente de validar por el técnico",
+        "favorable": "dentro del rango habitual y sin superar el 80 % (65 a 80 %)",
+        "aceptable": "por encima del 80 % sin persistir varios días, o por debajo del 65 % sin persistir",
+        "desfavorable": "por encima del rango habitual (más de 85 %), o por encima del 80 % durante 'dias_varios' días consecutivos o más",
+        "critica": "por encima del 80 % durante 'dias_critica' días consecutivos o más",
+        "dias_varios": 3,
+        "dias_critica": 5
+      }
+    },
+    "PH": {
+      "nombre": "pH",
+      "unidad": "",
+      "sin_rango_validado": true,
+      "cita": "no se cuenta con rangos de referencia validados para el cultivo de guanábana en esta granja"
+    },
+    "LUMINOSIDAD": {
+      "nombre": "luminosidad",
+      "unidad": "",
+      "sin_rango_validado": true,
+      "cita": "no se cuenta con rangos de referencia validados para el cultivo de guanábana en esta granja"
+    }
+  }
+}

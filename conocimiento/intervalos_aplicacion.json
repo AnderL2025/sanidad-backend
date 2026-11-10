@@ -1,0 +1,13 @@
+{
+  "fuente": "04_PRODUCTOS.md",
+  "nota": "Intervalos de aplicación que la base de conocimientos establece, con cita textual verificada por una prueba automática. 'intervalo_dias' null = la guía NO fija un intervalo (el chatbot debe decirlo y no inventarlo). Si en el futuro la guía fija un intervalo, se agrega aquí con su cita.",
+  "productos": [
+    {
+      "producto": "Difenoconazol 250 EC",
+      "alias": ["difenoconazol"],
+      "intervalo_dias": null,
+      "reinspeccion_dias": 15,
+      "cita": "No se estableció un intervalo fijo por parte del técnico responsable; la reinspección de resultados se realiza aproximadamente a los 15 días de la aplicación."
+    }
+  ]
+}

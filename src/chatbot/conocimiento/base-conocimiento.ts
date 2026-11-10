@@ -14,6 +14,7 @@ export interface RangoCitado {
 export interface VariableSensor {
   nombre: string;
   unidad: string;
+  modelo?: 'rango' | 'humedad_fungosa';
   sin_rango_validado?: boolean;
   cita?: string;
   rango_recomendado?: RangoCitado;
@@ -27,6 +28,7 @@ export interface VariableSensor {
 export interface RangosSensores {
   fuente: string;
   horas_vigencia_lectura: number;
+  dias_analisis?: number;
   riesgo_por_categoria?: Record<string, string>;
   variables: Record<string, VariableSensor>;
 }

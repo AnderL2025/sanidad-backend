@@ -1,0 +1,6 @@
+{
+  "nota": "Qué tareas del ERP cuentan como 'aplicación' (fumigación) al calcular la frecuencia real del lote, y cuánto puede alejarse el intervalo real del de la guía para considerarse 'similar'.",
+  "tipos_tarea_aplicacion": ["Control Fitosanitario", "Tratamiento Fitosanitario"],
+  "tolerancia_relativa": 0.25,
+  "dias_historial": 180
+}

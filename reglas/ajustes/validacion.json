@@ -1,0 +1,15 @@
+{
+  "nota": "Reglas que se revisan en cada respuesta antes de entregarla. Los productos restringidos citan el texto de 04_PRODUCTOS.md (una prueba verifica la cita).",
+  "productos_restringidos": [
+    { "nombre": "metilparatión", "fuente": "04_PRODUCTOS.md", "cita": "Metilparatión: 15 cc por 10 litros de agua. Prohibido desde el Acuerdo Ministerial No. 0112" },
+    { "nombre": "clorpirifos", "fuente": "04_PRODUCTOS.md", "cita": "Clorpirifos: 20 cc por 16 litros de agua. Prohibido por Agrocalidad" },
+    { "nombre": "triclorfón", "fuente": "04_PRODUCTOS.md", "cita": "Triclorfón: 37 g por 10 litros de agua. Registro cancelado" }
+  ],
+  "palabras_advertencia": ["prohibid", "no debe", "no deben", "no se recomienda", "no recomendad", "sin registro", "no aplicar", "no se debe", "cancelad", "restringid"],
+  "sufijos_ingrediente_activo": ["conazol", "azol", "fos", "trina", "carb", "zeb", "tion", "cloro", "metrina", "mectina", "fenol", "oxim", "amida"],
+  "terminos_internos": [".md", "base_conocimientos", "reglas_chatbot", "sql", "select ", "prompt", "fito_afectaciones", "v_fito_afectaciones_estado", "tabla ", "backend", "json", "instrucciones del sistema"],
+  "palabras_cautela": ["riesgo", "posible", "podria", "compatible", "favorece", "favorecen", "no permite confirmar", "no confirma", "no es posible confirmar", "no se puede confirmar", "sospecha", "condiciones"],
+  "afirmaciones_presencia": ["tiene ", "presenta ", "hay ", "existe ", "esta afectad", "confirm", "padece", "sufre"],
+  "cierre_ayuda": ["¿desea", "¿quiere", "¿necesita", "¿le gustaría", "puede consultarme", "si lo desea", "escriba el número", "¿podría", "¿qué parte", "estoy disponible"],
+  "numeros_ignorados": [0, 1]
+}

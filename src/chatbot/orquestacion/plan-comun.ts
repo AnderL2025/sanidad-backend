@@ -40,3 +40,8 @@ export function num(x: number | null | undefined, unidad = ''): string {
   const s = Number.isInteger(x) ? String(x) : String(Math.round(x * 10) / 10);
   return unidad ? `${s} ${unidad}`.trim() : s;
 }
+
+/** "1 día", "3 días". */
+export function diasTxt(n: number): string {
+  return `${n} ${n === 1 ? 'día' : 'días'}`;
+}

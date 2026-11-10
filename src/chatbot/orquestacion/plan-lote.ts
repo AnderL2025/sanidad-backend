@@ -5,7 +5,7 @@ import { Borrador, nuevoBorrador } from './borrador';
 import { coincide } from './comprension';
 import { Intencion } from './intencion';
 import { citar, citarDatos, limpiarTextoKb, SeccionKb, seccionPorEtiqueta as seccionKb } from './kb-consultas';
-import { EntradaPlan, insumoTxt, num, plantilla } from './plan-comun';
+import { diasTxt, EntradaPlan, insumoTxt, num, plantilla } from './plan-comun';
 import { lineaAfectacion } from './plan-tecnico';
 import { lineaSensor } from './plan-sensores';
 
@@ -70,7 +70,7 @@ export function planEstadoLote(ent: EntradaPlan): Borrador {
     for (const x of r.reincidencias) alertaKb(ent, b, x.tipo === 'PLAGA' ? 'alerta 6' : 'alerta 5', `${x.nombre} se registró ${x.veces} veces en este lote (posible reincidencia).`);
     if (r.ultimaInspeccion) {
       const dias = diasEntre(r.ultimaInspeccion, ent.ahora);
-      b.hechos.push(`Última inspección registrada: ${fechaCorta(r.ultimaInspeccion)} (hace ${dias} días).`);
+      b.hechos.push(`Última inspección registrada: ${fechaCorta(r.ultimaInspeccion)} (hace ${diasTxt(dias)}).`);
       if (dias > 7) alertaKb(ent, b, 'alerta 3', `Han pasado ${dias} días desde la última inspección registrada (${fechaCorta(r.ultimaInspeccion)}).`);
     }
   }
@@ -171,11 +171,11 @@ export function planFrecuencia(ent: EntradaPlan): Borrador {
     b.partes.push(`Según los registros del sistema, en ${lote.nombre} se realizaron ${t.cantidad} aplicación(es)${sobre} en ${t.dias.length} día(s) distinto(s):\n${lista.join('\n')}`);
     b.hechos.push(...lista);
     if (t.intervaloMedio != null) {
-      const s = `Intervalos reales entre aplicaciones: ${t.intervalos.join(', ')} días; intervalo medio: ${num(t.intervaloMedio)} días. Última aplicación: ${fechaCorta(t.ultima!)} (hace ${t.diasDesdeUltima} días).`;
+      const s = `Intervalos reales entre aplicaciones: ${t.intervalos.join(', ')} días; intervalo medio: ${num(t.intervaloMedio)} días. Última aplicación: ${fechaCorta(t.ultima!)} (${t.diasDesdeUltima === 0 ? 'hoy' : `hace ${diasTxt(t.diasDesdeUltima!)}`}).`;
       b.partes.push(s);
       b.hechos.push(s);
     } else {
-      const s = `Solo hay una fecha de aplicación (${fechaCorta(t.ultima!)}, hace ${t.diasDesdeUltima} días); no es posible calcular un intervalo.`;
+      const s = `Solo hay una fecha de aplicación (${fechaCorta(t.ultima!)}, ${t.diasDesdeUltima === 0 ? 'hoy' : `hace ${diasTxt(t.diasDesdeUltima!)}`}); no es posible calcular un intervalo.`;
       b.partes.push(s);
       b.hechos.push(s);
     }
@@ -189,7 +189,7 @@ export function planFrecuencia(ent: EntradaPlan): Borrador {
       if (p.guia.intervalo_dias == null) {
         b.partes.push(`Para ${p.producto}, la base de conocimientos indica: "${p.guia.cita}" Es decir, la guía no fija un intervalo, por lo que no corresponde compararlo con uno.`);
         if (p.guia.reinspeccion_dias != null && p.calculo.diasDesdeUltima != null && p.calculo.diasDesdeUltima < p.guia.reinspeccion_dias) {
-          b.partes.push(`La última aplicación de ${p.producto} fue hace ${p.calculo.diasDesdeUltima} días; según la guía, la reinspección se realiza aproximadamente a los ${p.guia.reinspeccion_dias} días. Se sugiere inspeccionar antes de repetir la aplicación.`);
+          b.partes.push(`La última aplicación de ${p.producto} fue ${p.calculo.diasDesdeUltima === 0 ? 'hoy' : `hace ${diasTxt(p.calculo.diasDesdeUltima)}`}; según la guía, la reinspección se realiza aproximadamente a los ${p.guia.reinspeccion_dias} días. Se sugiere inspeccionar antes de repetir la aplicación.`);
         }
         continue;
       }

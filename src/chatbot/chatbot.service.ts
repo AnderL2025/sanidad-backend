@@ -1,30 +1,40 @@
-import { Injectable } from '@nestjs/common';
-import { FitosanitarioService } from '../fitosanitario/fitosanitario.service';
+import { Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { CONFIG_CHATBOT, ConfigChatbot } from './chatbot.config';
+import { BaseConocimientoService } from './conocimiento/base-conocimiento.service';
+import { FUENTE_DATOS, FUENTE_LABORES, FuenteDatos, FuenteLabores } from './datos/fuente-datos';
+import { PROVEEDOR_LLM, ProveedorLlm } from './llm/proveedor';
+import { Orquestador, RespuestaChatbot } from './orquestacion/orquestador';
 import { PreguntaDto } from './dto/pregunta.dto';
 
 @Injectable()
 export class ChatbotService {
-  constructor(private readonly fitosanitarioService: FitosanitarioService) {}
+  private readonly log = new Logger('Chatbot');
+  private readonly orq: Orquestador;
 
-  /**
-   * STUB temporal. Fase 4 reemplazará esto por:
-   * 1) clasificación de intención,
-   * 2) consulta RAG sobre la KB,
-   * 3) combinación con contexto operativo (ya armado en fitosanitarioService),
-   * 4) llamada al LLM.
-   * Por ahora solo demuestra que el contexto operativo SÍ está disponible
-   * para cuando conectemos el LLM real.
-   */
-  async responder(dto: PreguntaDto) {
-    const contexto = dto.loteId
-      ? await this.fitosanitarioService.obtenerContexto(dto.loteId)
-      : null;
+  constructor(
+    @Inject(CONFIG_CHATBOT) cfg: ConfigChatbot,
+    private readonly kb: BaseConocimientoService,
+    @Inject(FUENTE_DATOS) datos: FuenteDatos,
+    @Inject(FUENTE_LABORES) labores: FuenteLabores,
+    @Inject(PROVEEDOR_LLM) llm: ProveedorLlm,
+  ) {
+    this.orq = new Orquestador(
+      () => this.kb.kb,
+      datos,
+      labores,
+      llm,
+      { presupuestoTokens: cfg.presupuestoTokens, maxTokensRespuesta: cfg.maxTokensRespuesta, historialMaxTurnos: cfg.historialMaxTurnos },
+      () => new Date(),
+      { log: (m) => this.log.log(m), warn: (m) => this.log.warn(m) },
+    );
+  }
 
-    return {
-      mensajeRecibido: dto.mensaje,
-      contextoOperativo: contexto,
-      respuesta:
-        'El servicio de chatbot todavía no está conectado a un LLM. Esta es una respuesta de prueba mientras se implementa la Fase 4 (RAG + LLM).',
-    };
+  async responder(dto: PreguntaDto, authHeader?: string): Promise<RespuestaChatbot> {
+    try {
+      void this.kb.kb;
+    } catch {
+      throw new ServiceUnavailableException('La base de conocimientos del chatbot no está disponible');
+    }
+    return this.orq.responder({ mensaje: dto.mensaje, historial: dto.historial, loteId: dto.lote_id, authHeader });
   }
 }

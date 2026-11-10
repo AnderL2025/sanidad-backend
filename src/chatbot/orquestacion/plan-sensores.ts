@@ -11,7 +11,7 @@ const CLASE: Record<string, string> = { favorable: 'favorable', aceptable: 'acep
 
 function antiguedad(h: number): string {
   if (h < 1) return 'hace menos de una hora';
-  if (h < 48) return `hace ${h} horas`;
+  if (h < 48) return `hace ${h} ${h === 1 ? 'hora' : 'horas'}`;
   return `hace ${Math.floor(h / 24)} días`;
 }
 

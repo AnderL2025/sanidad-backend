@@ -1,0 +1,176 @@
+# Chatbot fitosanitario – contrato de la API
+
+Servicio del backend de Sanidad (`fitosanitario-backend`, NestJS). Lo usan la app móvil y la pantalla web.
+La lógica del chatbot está solo aquí: los clientes envían la pregunta y muestran la respuesta.
+
+- Base: `http://<servidor>:3007/api/v1`
+- Formato: JSON en UTF-8.
+- El chatbot **solo consulta**: no registra, anula ni crea tareas. Puede *sugerir* (por ejemplo revisar una frecuencia de
+  fumigación) y el docente lo planifica en el ERP.
+
+## Autenticación
+
+Todas las rutas piden el mismo token de sesión del login (backend-login), en la cabecera:
+
+```
+Authorization: Bearer <access_token>
+```
+
+Sanidad valida el token con `GET {AUTH_URL}/auth/me`. Si el token venció (`401`), el cliente hace una vez
+`POST /auth/refresh` en el login y repite la pregunta, igual que con el resto de Sanidad.
+
+## CORS (pantalla web)
+
+El administrador del servidor define los orígenes permitidos en el `.env` del backend:
+
+```
+CORS_ORIGENES=https://web-sanidad.ejemplo,http://localhost:5173
+```
+
+Si la variable está vacía, se acepta cualquier origen (comportamiento anterior). Cabeceras permitidas: `Authorization`,
+`Content-Type`. Pide al responsable del backend que agregue el origen de tu web.
+
+---
+
+## `POST /chatbot/preguntas`
+
+### Petición
+
+```json
+{
+  "mensaje": "¿Cada cuánto debo fumigar?",
+  "lote_id": 1,
+  "historial": [
+    { "rol": "usuario", "texto": "Muéstrame el estado del lote 1" },
+    { "rol": "asistente", "texto": "Estado fitosanitario de Lote 1…", "sugerencias": ["Historial de tratamientos de Lote 1 (T001-L1)"] }
+  ]
+}
+```
+
+| Campo | Tipo | Obligatorio | Notas |
+|---|---|---|---|
+| `mensaje` | texto | sí | 1 a 1000 caracteres. Puede ser coloquial ("le cayó el hongo") o solo un número ("2"). |
+| `lote_id` | entero ≥ 1 | no | Lote seleccionado en la pantalla. Si el mensaje nombra otro lote, manda el del mensaje. |
+| `historial` | lista | no | Últimos turnos de la conversación, del más viejo al más nuevo. Máx. 40 (el servidor usa los últimos 8 y recorta cada texto a 1500 caracteres). |
+| `historial[].rol` | `"usuario"` \| `"asistente"` | sí | |
+| `historial[].texto` | texto | sí | Máx. 4000 caracteres. |
+| `historial[].sugerencias` | lista de textos | no | Las `sugerencias` que devolvió ese turno del asistente. Recomendado: permite responder "2". |
+
+El servidor **no guarda conversaciones**: para que el chatbot recuerde el lote o la enfermedad de la que se venía hablando,
+el cliente debe reenviar el `historial`. No se aceptan campos extra (responde 400).
+
+### Respuesta `200`
+
+```json
+{
+  "respuesta": "Según los registros del sistema, en Lote 1 se realizaron 3 aplicación(es)…\n\n¿Desea revisar el historial fitosanitario completo del lote?",
+  "intencion": "frecuencia_aplicaciones",
+  "fuentes": [
+    { "tipo": "datos", "titulo": "Historial de aplicaciones de Lote 1" },
+    { "tipo": "conocimiento", "archivo": "04_PRODUCTOS.md", "seccion": "Frecuencia de aplicación", "titulo": "Base de conocimientos › Productos › Difenoconazol 250 EC › Frecuencia de aplicación" }
+  ],
+  "sugerencias": ["Historial de tratamientos de Lote 1 (T001-L1)", "Estado de Lote 1 (T001-L1)"],
+  "advertencias": ["2 tarea(s) de aplicación no especifican qué enfermedad o plaga se trataba; no es posible asociarlas a un problema concreto."],
+  "datos_usados": {
+    "lote": { "id": 1, "codigo": "T001-L1", "nombre": "Lote 1" },
+    "entidad": null,
+    "aspecto": null,
+    "menu": false,
+    "frecuencia": { "aplicaciones": 3, "dias": ["2026-10-08", "2026-10-10", "2026-10-20"], "intervalos": [2, 10], "intervalo_medio": 6 },
+    "modelo": { "proveedor": "mock", "modelo": "mock", "origen_respuesta": "mock", "regenerada": false },
+    "validacion": [{ "regla": "numeros_del_contexto", "cumple": true }],
+    "version_conocimiento": 1
+  }
+}
+```
+
+| Campo | Qué es | Cómo mostrarlo |
+|---|---|---|
+| `respuesta` | Texto final en español neutro. Usa saltos de línea y listas con `- `; los menús vienen numerados `1. …`. | Tal cual, respetando saltos de línea (puede leerse como markdown simple). |
+| `intencion` | Tipo de consulta (lista abajo). | Opcional (iconos, analítica). |
+| `fuentes[]` | De dónde salió la información. `tipo: "conocimiento"` trae `archivo` y `seccion`; `tipo: "datos"` describe los registros usados. | Sección plegable "Fuentes" con `titulo`. |
+| `sugerencias[]` | Consultas relacionadas listas para enviar como nuevo `mensaje`. Si `datos_usados.menu` es `true`, son las opciones numeradas del texto. | Botones o chips tocables; al tocar, enviar el texto como `mensaje`. |
+| `advertencias[]` | Limitaciones (datos viejos, ERP sin respuesta, producto prohibido en los registros…). | Destacadas, por ejemplo en un recuadro. |
+| `datos_usados` | Detalle técnico: lote, entidad, resumen de datos, modelo y resultado de la validación. | No es para el usuario final; útil para depurar. |
+
+**Intenciones:** `saludo`, `cierre`, `fuera_de_dominio`, `consulta_tecnica`, `glosario`, `estado_lote`, `historial_lote`,
+`frecuencia_aplicaciones`, `labores_pendientes`, `sensores`, `riesgo`, `comparacion_lotes`, `tendencias`, `trazabilidad`,
+`conversacion`.
+
+### Opciones numeradas
+
+Si la pregunta es ambigua, el chatbot responde un menú:
+
+```json
+{ "respuesta": "¿Qué necesita saber sobre Alternariosis? Escriba el número de la opción:\n\n1. Síntomas de Alternariosis\n2. Tratamiento de Alternariosis\n3. Prevención de Alternariosis",
+  "sugerencias": ["Síntomas de Alternariosis", "Tratamiento de Alternariosis", "Prevención de Alternariosis"],
+  "datos_usados": { "menu": true } }
+```
+
+El usuario puede escribir `2` (o `la 2`, `opción dos`) o tocar la sugerencia. Para que `2` funcione, el siguiente envío debe
+incluir este turno en `historial` (con sus `sugerencias`).
+
+### Errores
+
+Todos los errores usan el formato común de Sanidad:
+
+```json
+{ "statusCode": 400, "path": "/api/v1/chatbot/preguntas", "timestamp": "2026-11-09T17:00:00.000Z", "message": ["mensaje no puede estar vacío"] }
+```
+
+| Código | Cuándo | Qué hacer |
+|---|---|---|
+| 400 | Entrada inválida (`message` es texto o lista de textos). | Corregir la petición. |
+| 401 | Falta el token o venció. | Renovar la sesión una vez y repetir. |
+| 429 | Más de 20 preguntas por minuto del mismo usuario (configurable). Trae cabecera `Retry-After` (segundos). | Esperar y reintentar. |
+| 503 | El login no responde, o la base de conocimientos no se pudo cargar. | Mostrar "servicio no disponible" y reintentar luego. |
+
+Si el modelo de lenguaje no responde, **no** hay error: la respuesta llega igual (armada con la base de conocimientos y los
+registros) y `advertencias` lo indica. Si el ERP no responde, la respuesta llega sin las labores y lo avisa.
+
+### Ejemplo con curl
+
+```bash
+curl -X POST http://localhost:3007/api/v1/chatbot/preguntas \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"mensaje":"¿Qué es la antracnosis?"}'
+```
+
+### Ejemplo con fetch (web)
+
+```js
+const r = await fetch(`${API}/chatbot/preguntas`, {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ mensaje, lote_id: loteId ?? undefined, historial }),
+});
+if (r.status === 401) { /* renovar sesión y repetir una vez */ }
+const datos = await r.json();
+historial.push({ rol: 'usuario', texto: mensaje }, { rol: 'asistente', texto: datos.respuesta, sugerencias: datos.sugerencias });
+```
+
+---
+
+## `POST /chatbot/reindexar` (docente o administrador)
+
+Vuelve a leer `conocimiento/` y `reglas/` sin reiniciar el servidor (después de corregir un archivo). Sin cuerpo.
+
+- `200`: `{ "version": 2, "archivos": 7, "reglas": 15, "fragmentos": 358, "entidades": 36, "terminos_glosario": 65, "ajustes": [...], "avisos": [], "ms": 120 }`.
+  `avisos` lista diferencias entre los JSON de rangos/intervalos y los `.md` que citan.
+- `403`: el usuario no es docente ni administrador.
+- `422`: un archivo tiene un error (por ejemplo JSON mal escrito); el chatbot sigue con la versión anterior.
+
+## Configuración del servidor (`.env`, todas opcionales)
+
+| Variable | Por defecto | Uso |
+|---|---|---|
+| `LLM_PROVIDER` | `mock` | `mock`, `anthropic`, `openai-compatible` u `ollama`. |
+| `LLM_API_KEY` | vacío | Clave del proveedor (no se imprime ni se registra). |
+| `LLM_MODEL` | según proveedor | `anthropic`: `claude-opus-5-5`. |
+| `LLM_BASE_URL` | según proveedor | Para servidores compatibles u Ollama. |
+| `LLM_TIMEOUT_MS` / `LLM_REINTENTOS` | 60000 / 2 | Tiempo máximo y reintentos del modelo. |
+| `LLM_MAX_TOKENS_RESPUESTA` | 8000 | |
+| `CHATBOT_PRESUPUESTO_TOKENS` | 30000 | Tope de tokens por pregunta (se recortan fragmentos y turnos viejos). |
+| `CHATBOT_LIMITE_POR_MINUTO` | 20 | Preguntas por usuario por minuto. |
+| `CHATBOT_HISTORIAL_MAX_TURNOS` | 8 | Turnos del historial que se usan. |
+| `CORS_ORIGENES` | vacío | Orígenes web permitidos, separados por coma. |

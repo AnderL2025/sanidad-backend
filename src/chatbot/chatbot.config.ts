@@ -24,7 +24,7 @@ export const CONFIG_CHATBOT = Symbol('CONFIG_CHATBOT');
 
 const MODELO_POR_DEFECTO: Record<NombreProveedor, string> = {
   mock: 'mock',
-  anthropic: 'claude-sonnet-5-5',
+  anthropic: 'claude-opus-5-5',
   'openai-compatible': 'gpt-4o-mini',
   ollama: 'llama3.1',
 };
@@ -51,7 +51,7 @@ export function leerConfigChatbot(c: ConfigService): ConfigChatbot {
     urlBase: (c.get<string>('LLM_BASE_URL') || URL_POR_DEFECTO[proveedor]).replace(/\/+$/, ''),
     timeoutMs: num('LLM_TIMEOUT_MS', 30000),
     reintentos: num('LLM_REINTENTOS', 2),
-    maxTokensRespuesta: num('LLM_MAX_TOKENS_RESPUESTA', 900),
+    maxTokensRespuesta: num('LLM_MAX_TOKENS_RESPUESTA', 8000),
     presupuestoTokens: num('CHATBOT_PRESUPUESTO_TOKENS', 14000),
     dirConocimiento: ruta(c.get<string>('CHATBOT_DIR_CONOCIMIENTO'), 'conocimiento'),
     dirReglas: ruta(c.get<string>('CHATBOT_DIR_REGLAS'), 'reglas'),

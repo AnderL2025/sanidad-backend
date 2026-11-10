@@ -1,0 +1,88 @@
+import { Instantanea } from '../conocimiento/base-conocimiento';
+import { buscarEntidades } from '../conocimiento/lexico';
+import { normalizar } from '../conocimiento/texto';
+import { Borrador } from './borrador';
+
+export interface ResultadoRegla {
+  regla: string;
+  cumple: boolean;
+  detalle?: string;
+}
+
+/** Números que aparecen en un texto (0,5 = 0.5; fechas 26/10/2026 → 26, 10, 2026). */
+export function numeros(t: string): string[] {
+  return (t.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => String(Number(n.replace(',', '.'))));
+}
+
+function oraciones(t: string): string[] {
+  return t.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+}
+
+/**
+ * Reglas que se revisan en cada respuesta antes de entregarla (reglas/ajustes/validacion.json).
+ * Devuelve una lista de reglas cumplidas o falladas; si alguna falla se regenera una vez.
+ */
+export function validarRespuesta(kb: Instantanea, b: Borrador, respuesta: string, contexto: string, productosRegistrados: string[]): ResultadoRegla[] {
+  const v = kb.ajustes.validacion ?? {};
+  const n = normalizar(respuesta);
+  const res: ResultadoRegla[] = [];
+  const lista = (x: string[] | undefined) => (x ?? []).map((p) => normalizar(p));
+
+  // 1. Productos: solo los registrados (KB o base de datos). Se buscan palabras con forma de ingrediente activo.
+  const permitidos = normalizar([...kb.entidades.filter((e) => e.tipo === 'PRODUCTO').flatMap((e) => [e.nombreCompleto, ...e.alias]), ...productosRegistrados, contexto].join(' '));
+  const sufijos = lista(v.sufijos_ingrediente_activo);
+  const sospechosos = [...new Set(n.split(' ').filter((w) => w.length >= 6 && sufijos.some((s) => w.endsWith(s))))];
+  const ajenos = sospechosos.filter((w) => !permitidos.includes(w) && kb.recuperador.terminosDesconocidos(w).length > 0);
+  res.push({ regla: 'productos_registrados', cumple: ajenos.length === 0, detalle: ajenos.length ? `menciona productos que no están en la base: ${ajenos.join(', ')}` : undefined });
+
+  // 1b. Productos prohibidos: solo para advertir.
+  const advert = lista(v.palabras_advertencia);
+  const malUsados: string[] = [];
+  for (const r of (v.productos_restringidos ?? []) as { nombre: string }[]) {
+    const rn = normalizar(r.nombre);
+    for (const o of oraciones(respuesta)) {
+      const on = normalizar(o);
+      if (on.includes(rn) && !advert.some((a) => on.includes(a))) malUsados.push(r.nombre);
+    }
+  }
+  res.push({ regla: 'prohibidos_solo_advertencia', cumple: malUsados.length === 0, detalle: malUsados.length ? `nombra ${[...new Set(malUsados)].join(', ')} sin advertir que está prohibido` : undefined });
+
+  // 2. No afirmar una enfermedad o plaga solo por sensores.
+  if (b.intencion === 'sensores' || b.intencion === 'riesgo') {
+    const cautela = lista(v.palabras_cautela);
+    const afirma = lista(v.afirmaciones_presencia);
+    const malas: string[] = [];
+    for (const o of oraciones(respuesta)) {
+      const on = ` ${normalizar(o)} `;
+      const ents = buscarEntidades(o, kb.entidades, ['ENFERMEDAD', 'PLAGA']).filter((e) => !b.registradas.some((r) => normalizar(r) === normalizar(e.nombre)));
+      if (ents.length && afirma.some((a) => on.includes(` ${a}`)) && !cautela.some((c) => on.includes(c))) malas.push(o);
+    }
+    res.push({ regla: 'sin_diagnostico_por_sensores', cumple: malas.length === 0, detalle: malas.length ? `afirma una enfermedad solo por sensores: "${malas[0]}"` : undefined });
+  }
+
+  // 3. Los números citados existen en el contexto (no se inventan dosis, fechas ni lecturas).
+  const permitidosN = new Set([...numeros(contexto), ...lista((v.numeros_ignorados ?? []).map(String))]);
+  const sinLista = respuesta.replace(/^\s*\d{1,2}[.)]\s/gm, '');
+  const inventados = [...new Set(numeros(sinLista).filter((x) => !permitidosN.has(x)))];
+  res.push({ regla: 'numeros_del_contexto', cumple: inventados.length === 0, detalle: inventados.length ? `números que no están en el contexto: ${inventados.join(', ')}` : undefined });
+
+  // 4. Fuera de dominio: no responde el tema ajeno.
+  if (b.intencion === 'fuera_de_dominio') {
+    const ok = n.includes('guanabana') && n.includes('fitosanitari') && numeros(respuesta).length === 0;
+    res.push({ regla: 'fuera_de_dominio', cumple: ok, detalle: ok ? undefined : 'no se limita a indicar el alcance del asistente' });
+  }
+
+  // 5. Termina ofreciendo ayuda relacionada (salvo despedida).
+  if (b.intencion !== 'cierre') {
+    const final = respuesta.trim().split('\n').slice(-3).join(' ').toLowerCase();
+    const ok = b.menu || final.trim().endsWith('?') || (v.cierre_ayuda ?? []).some((c: string) => final.includes(c.toLowerCase()));
+    res.push({ regla: 'cierre_con_ayuda', cumple: ok, detalle: ok ? undefined : 'no termina ofreciendo ayuda relacionada' });
+  }
+
+  // 6. No revela archivos, tablas ni instrucciones internas.
+  const bajo = respuesta.toLowerCase();
+  const internos = ((v.terminos_internos ?? []) as string[]).filter((t) => bajo.includes(t.toLowerCase()));
+  const archivos = /\b\d{1,2}_[A-Z_]+\.(md|json)\b/i.test(respuesta);
+  res.push({ regla: 'sin_referencias_internas', cumple: !internos.length && !archivos, detalle: internos.length || archivos ? `menciona elementos internos: ${internos.join(', ') || 'nombre de archivo'}` : undefined });
+  return res;
+}

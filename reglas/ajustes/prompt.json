@@ -1,0 +1,25 @@
+{
+  "nota": "Qué archivos de reglas/ forman el mensaje de sistema. 'siempre' va en todas las preguntas; 'por_intencion' se agrega según el tipo de consulta. Si se pasa el presupuesto de tokens, se quitan primero fragmentos de conocimiento, luego turnos viejos y por último las reglas por intención (las de 'siempre' nunca se quitan).",
+  "instrucciones_operacion": "ajustes/instrucciones_modelo.md",
+  "siempre": ["1_IDENTIDAD.md", "11_RESTRICCIONES.md", "12_ESTILO_RESPUESTA.md", "3_COMPORTAMIENTO.md"],
+  "por_intencion": {
+    "consulta_tecnica": ["6_REGLAS_ENFERMEDADES.md", "7_REGLAS_PLAGAS.md", "8_REGLAS_PRODUCTOS.md", "10_RECOMENDACIONES.md"],
+    "glosario": ["5_CONSULTAS_CONOCIMIENTO.md"],
+    "estado_lote": ["4_CONSULTAS_BD.md", "6_REGLAS_ENFERMEDADES.md"],
+    "historial_lote": ["4_CONSULTAS_BD.md"],
+    "labores_pendientes": ["4_CONSULTAS_BD.md"],
+    "frecuencia_aplicaciones": ["4_CONSULTAS_BD.md", "8_REGLAS_PRODUCTOS.md"],
+    "sensores": ["9_REGLAS_SENSORES.md"],
+    "riesgo": ["9_REGLAS_SENSORES.md", "10_RECOMENDACIONES.md"],
+    "comparacion_lotes": ["4_CONSULTAS_BD.md"],
+    "tendencias": ["4_CONSULTAS_BD.md"],
+    "trazabilidad": ["5_CONSULTAS_CONOCIMIENTO.md"]
+  },
+  "maximo_fragmentos": 8,
+  "prioridad_conflictos": {
+    "estado": "PENDIENTE de validar con el tutor (ver HALLAZGOS H01)",
+    "hechos_del_lote": "registros",
+    "conocimiento_tecnico": "base_de_conocimientos",
+    "texto": "Si hay conflicto: los registros del sistema mandan sobre los HECHOS del lote (qué se detectó, qué se aplicó, qué marcó el sensor, cuándo). La base de conocimientos manda sobre lo TÉCNICO (qué es, qué se recomienda, rangos, productos permitidos y dosis). Si un registro contradice lo técnico, informe la discrepancia al usuario sin validar el registro como correcto."
+  }
+}

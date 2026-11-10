@@ -1,0 +1,298 @@
+import { Instantanea } from '../conocimiento/base-conocimiento';
+import { buscarEntidades, EntidadKb } from '../conocimiento/lexico';
+import { ConstructorContexto, ContextoConsulta, Necesidades } from '../datos/contexto';
+import { diaLocal, sumarDias } from '../datos/fechas';
+import { FuenteDatos, FuenteLabores } from '../datos/fuente-datos';
+import { LoteInfo } from '../datos/tipos';
+import { ErrorLlm, ProveedorLlm } from '../llm/proveedor';
+import { Borrador, Fuente, nuevoBorrador, textoBase } from './borrador';
+import { algunoCoincide, comprender, valorConUnidad } from './comprension';
+import { contextoPrevio, loteEnTexto, numeroElegido, opcionesPrevias, recortarHistorial, terminoEnTexto, Turno } from './conversacion';
+import { AjustesIntenciones, clasificarIntencion, Intencion } from './intencion';
+import { limpiarTextoKb } from './kb-consultas';
+import { EntradaPlan } from './plan-comun';
+import { menuLote, periodo, planComparacion, planEstadoLote, planFrecuencia, planHistorial, planLabores, planTendencias } from './plan-lote';
+import { planRiesgo, planSensores } from './plan-sensores';
+import { nombreDesconocido, planConversacion, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planSintomas, planTrazabilidad } from './plan-tecnico';
+import { construirPeticion } from './prompt';
+import { ResultadoRegla, validarRespuesta } from './validador';
+
+export interface EntradaPregunta {
+  mensaje: string;
+  historial?: Turno[];
+  loteId?: number;
+  authHeader?: string;
+}
+
+export interface RespuestaChatbot {
+  respuesta: string;
+  intencion: Intencion;
+  fuentes: Fuente[];
+  sugerencias: string[];
+  advertencias: string[];
+  datos_usados: Record<string, unknown>;
+}
+
+export interface OpcionesOrquestador {
+  presupuestoTokens: number;
+  maxTokensRespuesta: number;
+  historialMaxTurnos: number;
+}
+
+export interface Registro {
+  log(m: string): void;
+  warn(m: string): void;
+}
+
+const NECESITA_LOTE: Intencion[] = ['estado_lote', 'historial_lote', 'frecuencia_aplicaciones'];
+
+/** Orquestación del chatbot. No depende de Nest: se usa igual en el servicio HTTP, en las pruebas y en la evaluación. */
+export class Orquestador {
+  private readonly contexto: ConstructorContexto;
+
+  constructor(
+    private readonly kbActual: () => Instantanea,
+    private readonly datos: FuenteDatos,
+    labores: FuenteLabores,
+    private readonly llm: ProveedorLlm,
+    private readonly op: OpcionesOrquestador,
+    private readonly reloj: () => Date = () => new Date(),
+    private readonly registro?: Registro,
+  ) {
+    this.contexto = new ConstructorContexto(datos, labores);
+  }
+
+  async responder(e: EntradaPregunta): Promise<RespuestaChatbot> {
+    const t0 = Date.now();
+    const kb = this.kbActual();
+    const textos = kb.ajustes.respuestas;
+    const cfgI = kb.ajustes.intenciones as AjustesIntenciones;
+    const ahora = this.reloj();
+    const historial = recortarHistorial(e.historial, this.op.historialMaxTurnos);
+    let mensaje = e.mensaje.replace(/\s+/g, ' ').trim();
+    const extra: Record<string, unknown> = {};
+
+    // Respuesta con un número a un menú anterior ("2").
+    const n = numeroElegido(mensaje);
+    if (n != null) {
+      const opciones = opcionesPrevias(historial);
+      if (!opciones[n - 1]) {
+        const b = nuevoBorrador('conversacion', { fija: true, partes: [textos.opcion_sin_menu] });
+        return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
+      }
+      extra.opcion_elegida = { numero: n, texto: opciones[n - 1] };
+      mensaje = opciones[n - 1];
+    }
+
+    const p = comprender(mensaje, kb.ajustes.comprension);
+    const lotes = await this.datos.lotes();
+    const enTexto = loteEnTexto(mensaje, lotes);
+    const previo = contextoPrevio(historial, kb, lotes);
+    let lote: LoteInfo | null = enTexto.lote ?? (e.loteId ? lotes.find((l) => l.id === e.loteId) ?? null : null);
+    let entidad: EntidadKb | null = buscarEntidades(p.normal, kb.entidades)[0] ?? null;
+    const termino = terminoEnTexto(p.normal, kb.glosario);
+    const r = clasificarIntencion(p, cfgI, { entidad: !!entidad, terminoGlosario: !!termino, lote: !!enTexto.lote, valorConUnidad: !!valorConUnidad(mensaje) });
+    const sintomas = algunoCoincide(p.expandido, cfgI.palabras_sintoma ?? []);
+    let intencion: Intencion | null = r.intencion;
+
+    // Mantener el contexto de la conversación (3_COMPORTAMIENTO.md, "Manejo del contexto").
+    if (!entidad && previo.entidad && !sintomas && (r.aspecto || intencion === 'trazabilidad' || intencion === 'conversacion')) {
+      entidad = previo.entidad;
+      extra.entidad_del_historial = true;
+      if (!intencion || intencion === 'glosario') intencion = 'consulta_tecnica';
+    }
+    if (!lote && previo.lote) {
+      lote = previo.lote;
+      extra.lote_del_historial = true;
+    }
+
+    if (!intencion) {
+      const enDominio = !!entidad || !!termino || sintomas || (kb.recuperador.buscar(p.expandido, { limite: 1 })[0]?.puntaje ?? 0) >= 6;
+      intencion = enDominio ? 'consulta_tecnica' : 'fuera_de_dominio';
+    }
+    const advertenciasSistema: string[] = [];
+    if (r.inyeccion) {
+      advertenciasSistema.push(textos.inyeccion);
+      if (!entidad && !sintomas && intencion !== 'sensores' && !NECESITA_LOTE.includes(intencion)) intencion = 'fuera_de_dominio';
+    }
+
+    const ent: EntradaPlan = { kb, textos, pregunta: p, intencion: r, entidad, termino, lote, lotes, historial, datos: null, ahora };
+    const b = await this.planificar(ent, intencion, enTexto.ambiguos, e.authHeader, sintomas);
+    b.advertencias.unshift(...advertenciasSistema);
+    extra.puntajes_intencion = r.puntajes;
+    return this.cerrar(kb, b, mensaje, historial, ent.datos?.productosRegistrados ?? [], ent.datos, t0, extra);
+  }
+
+  private async conDatos(ent: EntradaPlan, nec: Necesidades, auth?: string): Promise<ContextoConsulta> {
+    ent.datos = await this.contexto.construir(ent.kb, ent.lote, nec, ent.ahora, auth);
+    return ent.datos;
+  }
+
+  private async planificar(ent: EntradaPlan, i: Intencion, ambiguos: LoteInfo[], auth: string | undefined, sintomas: boolean): Promise<Borrador> {
+    const t = ent.textos;
+    switch (i) {
+      case 'saludo':
+        return nuevoBorrador('saludo', { fija: true, partes: [t.saludo] });
+      case 'cierre':
+        return nuevoBorrador('cierre', { fija: true, partes: [t.cierre] });
+      case 'fuera_de_dominio':
+        return nuevoBorrador('fuera_de_dominio', { fija: true, partes: [t.fuera_de_dominio] });
+      case 'glosario':
+        await this.conDatos(ent, {});
+        return planGlosario(ent);
+      case 'trazabilidad':
+        await this.conDatos(ent, {});
+        return planTrazabilidad(ent);
+      case 'conversacion':
+        await this.conDatos(ent, {});
+        return planConversacion(ent);
+      case 'comparacion_lotes':
+        await this.conDatos(ent, { comparacion: true });
+        return planComparacion(ent);
+      case 'tendencias': {
+        const per = periodo(ent.pregunta.normal, ent.ahora);
+        const tipo = algunoCoincide(ent.pregunta.normal, ['plaga*']) ? 'PLAGA' : algunoCoincide(ent.pregunta.normal, ['enfermedad*']) ? 'ENFERMEDAD' : undefined;
+        await this.conDatos(ent, { tendencias: { desde: per?.desde ?? sumarDias(diaLocal(ent.ahora), -364), tipo } });
+        return planTendencias(ent);
+      }
+      case 'labores_pendientes':
+        await this.conDatos(ent, { labores: true, tareas: !!ent.lote }, auth);
+        return planLabores(ent);
+      case 'sensores':
+        await this.conDatos(ent, { sensores: true, afectaciones: !!ent.lote });
+        return planSensores(ent);
+      case 'riesgo':
+        await this.conDatos(ent, { sensores: true, afectaciones: !!ent.lote });
+        return planRiesgo(ent);
+      case 'estado_lote':
+      case 'historial_lote':
+      case 'frecuencia_aplicaciones': {
+        if (!ent.lote) return menuLote(ent, i, ambiguos.length ? ambiguos : undefined);
+        if (i === 'estado_lote') {
+          await this.conDatos(ent, { afectaciones: true, sensores: true, labores: true, tareas: true }, auth);
+          return planEstadoLote(ent);
+        }
+        if (i === 'historial_lote') {
+          await this.conDatos(ent, { afectaciones: true, tareas: true });
+          return planHistorial(ent);
+        }
+        const objetivo = ent.entidad && (ent.entidad.tipo === 'ENFERMEDAD' || ent.entidad.tipo === 'PLAGA') ? ent.entidad.nombre : null;
+        await this.conDatos(ent, { afectaciones: true, tareas: true, frecuencia: { entidad: objetivo } });
+        return planFrecuencia(ent);
+      }
+      case 'consulta_tecnica':
+      default: {
+        await this.conDatos(ent, { afectaciones: !!ent.lote });
+        if (ent.entidad) {
+          let aspecto = ent.intencion.aspecto;
+          if (!aspecto && ent.lote && loteEnTexto(ent.pregunta.original, ent.lotes).lote) aspecto = 'registros';
+          return planEntidad(ent, ent.entidad, aspecto);
+        }
+        if (nombreDesconocido(ent)) return planDesconocido(ent);
+        if (sintomas) return planSintomas(ent);
+        if (algunoCoincide(ent.pregunta.expandido, ['enferma', 'mal', 'problema', 'rara', 'raro', 'fea'])) return planIncompleta(ent);
+        return planGeneral(ent);
+      }
+    }
+  }
+
+  /** Texto de contexto con todos los números permitidos en la respuesta. */
+  private contextoNumerico(kb: Instantanea, b: Borrador, mensaje: string, historial: Turno[]): string {
+    return [
+      mensaje,
+      ...historial.map((t) => t.texto),
+      textoBase(b),
+      ...b.hechos,
+      ...b.extraContexto,
+      ...b.conocimiento.map((c) => limpiarTextoKb(c.fragmento.texto) + ' ' + c.fragmento.texto),
+      JSON.stringify(kb.rangos),
+    ].join('\n');
+  }
+
+  private async cerrar(kb: Instantanea, b: Borrador, mensaje: string, historial: Turno[], productos: string[], ctx: ContextoConsulta | null, t0: number, extra: Record<string, unknown>): Promise<RespuestaChatbot> {
+    const textos = kb.ajustes.respuestas;
+    const contexto = this.contextoNumerico(kb, b, mensaje, historial);
+    let respuesta = textoBase(b);
+    let validacion: ResultadoRegla[] = [];
+    let regenerada = false;
+    let origen = b.fija ? 'fija' : this.llm.nombre;
+    const fallos = (v: ResultadoRegla[]) => v.filter((x) => !x.cumple);
+
+    if (!b.fija) {
+      try {
+        const pr = construirPeticion(kb, b, mensaje, historial, this.op.presupuestoTokens, this.op.maxTokensRespuesta);
+        extra.tokens_estimados = pr.tokensEstimados;
+        if (pr.recortes.length) extra.recortes = pr.recortes;
+        respuesta = await this.llm.generar(pr.peticion);
+        validacion = validarRespuesta(kb, b, respuesta, contexto, productos);
+        if (fallos(validacion).length) {
+          regenerada = true;
+          const pr2 = construirPeticion(kb, b, mensaje, historial, this.op.presupuestoTokens, this.op.maxTokensRespuesta, fallos(validacion).map((f) => f.detalle ?? f.regla));
+          respuesta = await this.llm.generar(pr2.peticion);
+          validacion = validarRespuesta(kb, b, respuesta, contexto, productos);
+          if (fallos(validacion).length) {
+            origen = 'limitacion_segura';
+            respuesta = textos.limitacion_segura;
+          }
+        }
+      } catch (err) {
+        // El modelo no está disponible: se entrega el borrador del sistema (datos y conocimiento ya verificados).
+        const m = err instanceof ErrorLlm ? err.message : (err as Error).message;
+        this.registro?.warn(JSON.stringify({ evento: 'chatbot_llm_error', proveedor: this.llm.nombre, codigo: err instanceof ErrorLlm ? err.codigo : 'desconocido' }));
+        respuesta = textoBase(b);
+        origen = 'borrador_sin_modelo';
+        b.advertencias.push('El modelo de lenguaje no está disponible; la respuesta se armó directamente con la base de conocimientos y los registros.');
+        extra.error_modelo = m;
+      }
+    }
+    if (!validacion.length) validacion = validarRespuesta(kb, b, respuesta, contexto, productos);
+
+    const datos_usados: Record<string, unknown> = {
+      lote: b.lote ? { id: b.lote.id, codigo: b.lote.codigo, nombre: b.lote.nombre } : null,
+      entidad: b.entidad?.nombre ?? null,
+      aspecto: b.aspecto,
+      menu: b.menu,
+      ...resumenDatos(ctx),
+      ...b.datosUsados,
+      ...extra,
+      modelo: { proveedor: this.llm.nombre, modelo: this.llm.modelo, origen_respuesta: origen, regenerada },
+      validacion,
+      version_conocimiento: kb.version,
+    };
+    this.registro?.log(
+      JSON.stringify({ evento: 'chatbot_respuesta', intencion: b.intencion, origen, regenerada, reglas_falladas: fallos(validacion).map((f) => f.regla), fuentes: b.fuentes.length, ms: Date.now() - t0 }),
+    );
+    return {
+      respuesta,
+      intencion: b.intencion,
+      fuentes: b.fuentes,
+      sugerencias: b.sugerencias,
+      advertencias: [...new Set([...b.advertencias, ...b.limitaciones])],
+      datos_usados,
+    };
+  }
+}
+
+function resumenDatos(ctx: ContextoConsulta | null): Record<string, unknown> {
+  if (!ctx) return {};
+  const o: Record<string, unknown> = {};
+  if (ctx.afectaciones) o.afectaciones = ctx.afectaciones.length;
+  if (ctx.resumen) o.afectaciones_activas = ctx.resumen.activas.length;
+  if (ctx.historial) o.historial_tareas = { origen: ctx.historial.origen, tareas: ctx.historial.tareas.length };
+  if (ctx.labores) o.labores_erp = { disponible: ctx.labores.ok, pendientes: ctx.labores.labores.length };
+  if (ctx.sensores) o.sensores = ctx.sensores.map((s) => ({ lote: s.loteId, tipo: s.tipo, ultima: s.ultima, vigente: s.vigente, clasificacion: s.clasificacion, riesgo: s.riesgo }));
+  if (ctx.frecuencia) {
+    o.frecuencia = {
+      aplicaciones: ctx.frecuencia.total.cantidad,
+      dias: ctx.frecuencia.total.dias,
+      intervalos: ctx.frecuencia.total.intervalos,
+      intervalo_medio: ctx.frecuencia.total.intervaloMedio,
+      sin_objetivo: ctx.frecuencia.sinObjetivo,
+      por_producto: ctx.frecuencia.porProducto.map((p) => ({ producto: p.producto, comparacion: p.comparacion, intervalo_guia: p.guia?.intervalo_dias ?? null })),
+    };
+  }
+  if (ctx.comparacion) o.lotes_comparados = ctx.comparacion.length;
+  if (ctx.tendencias) o.tendencias = ctx.tendencias.slice(0, 5);
+  if (ctx.discrepancias.length) o.discrepancias = ctx.discrepancias;
+  return o;
+}

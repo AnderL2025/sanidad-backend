@@ -148,6 +148,9 @@ export class BaseConocimiento {
 
     const reglas = new Map<string, string>();
     for (const f of readdirSync(this.dirReglas).filter((x) => x.endsWith('.md')).sort()) reglas.set(f, readFileSync(join(this.dirReglas, f), 'utf8'));
+    if (existsSync(dirAjustes)) {
+      for (const f of readdirSync(dirAjustes).filter((x) => x.endsWith('.md'))) reglas.set(`ajustes/${f}`, readFileSync(join(dirAjustes, f), 'utf8'));
+    }
 
     const rangos = leerJson(join(this.dirConocimiento, 'rangos_sensores.json')) as RangosSensores;
     const ivRuta = join(this.dirConocimiento, 'intervalos_aplicacion.json');

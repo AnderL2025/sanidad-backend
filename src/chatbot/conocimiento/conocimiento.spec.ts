@@ -70,7 +70,7 @@ describe('base de conocimientos real', () => {
 
   it('carga todos los archivos y reglas', () => {
     expect([...kb.textos.keys()]).toEqual(expect.arrayContaining(['02_ENFERMEDADES.md', '03_PLAGAS.md', '04_PRODUCTOS.md', '08_GLOSARIO.md']));
-    expect(kb.reglas.size).toBe(14);
+    expect([...kb.reglas.keys()].filter((k) => !k.startsWith('ajustes/'))).toHaveLength(14);
     expect(kb.fragmentos.length).toBeGreaterThan(200);
     expect(kb.avisos).toEqual([]);
   });

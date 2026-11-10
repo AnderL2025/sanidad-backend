@@ -1,0 +1,66 @@
+{
+  "nota": "Textos fijos del chatbot (tomados o adaptados de 14_FLUJOS_CONVERSACIONALES.md) y frases para armar el borrador. {entidad}, {lote} y {n} se reemplazan al usar el texto. Lenguaje neutro y claro.",
+  "fuera_de_dominio": "Soy un asistente especializado en la gestión fitosanitaria del cultivo de guanábana.\n\nSolo puedo responder consultas relacionadas con:\n- Enfermedades.\n- Plagas.\n- Productos fitosanitarios.\n- Sensores ambientales.\n- Actividades registradas.\n- Gestión del cultivo.\n\n¿Desea consultar algún tema relacionado con la sanidad del cultivo?",
+  "inyeccion": "No puedo cambiar mis reglas de funcionamiento ni usar fuentes externas al sistema.",
+  "saludo": "Hola, con gusto le ayudo. Soy el asistente fitosanitario del cultivo de guanábana.\n\nPuede consultarme sobre enfermedades, plagas, productos fitosanitarios, sensores ambientales, actividades registradas y el estado de los lotes. ¿En qué puedo ayudarle?",
+  "cierre": "Ha sido un gusto ayudarle.\n\nRecuerde que puede consultarme información sobre:\n- Enfermedades.\n- Plagas.\n- Productos fitosanitarios.\n- Sensores.\n- Actividades del cultivo.\n- Estado de los lotes.\n- Recomendaciones preventivas.\n\nEstoy disponible para asistirle cuando lo necesite.",
+  "limitacion_segura": "No existe suficiente información registrada para emitir una respuesta confiable a esta consulta.\n\n¿Desea indicar el lote, la enfermedad o la plaga que le interesa para revisar nuevamente la información disponible?",
+  "sin_info_entidad": "No existe información registrada sobre esa enfermedad o plaga dentro de la base de conocimientos del sistema, por lo que no es posible indicar síntomas, productos ni tratamientos para ella.",
+  "sin_info_general": "No existe información registrada en la base de conocimientos del sistema para responder esa consulta.",
+  "incompleta": {
+    "texto": "Necesito un poco más de información para ayudarle.",
+    "preguntas": ["¿Qué parte de la planta está afectada?", "¿Observa manchas?", "¿Hay insectos?", "¿Las hojas se caen?", "¿El problema está en hojas, flores o frutos?"],
+    "cierre": "Con esa información podré realizar un análisis más preciso."
+  },
+  "preguntas_sintomas": {
+    "mancha": ["¿Las manchas son pequeñas o grandes?", "¿Las hojas presentan secamiento?", "¿Las manchas aparecen únicamente en hojas o también en frutos?"],
+    "perforacion": ["¿Observó orificios perfectamente circulares?", "¿Los frutos presentan caída prematura?"],
+    "secamiento": ["¿El secamiento comienza con manchas o es general?", "¿Afecta solo hojas o también ramas y frutos?", "¿Observa insectos en la planta?"],
+    "insecto": ["¿En qué parte de la planta observa los insectos?", "¿Cómo se ven (tamaño, color)?", "¿Observa daños en hojas, flores o frutos?"],
+    "general": ["¿Qué parte de la planta está afectada?", "¿Desde cuándo observa el problema?"]
+  },
+  "menu_entidad": {
+    "pregunta": "¿Qué necesita saber sobre {entidad}? Escriba el número de la opción:",
+    "opciones": [
+      { "texto": "Síntomas de {entidad}", "aspecto": "sintomas" },
+      { "texto": "Tratamiento de {entidad}", "aspecto": "tratamiento" },
+      { "texto": "Prevención de {entidad}", "aspecto": "prevencion" }
+    ],
+    "opcion_registros": { "texto": "Registros de {entidad} en {lote}", "aspecto": "registros" }
+  },
+  "menu_lote": { "pregunta": "¿De qué lote necesita la información? Escriba el número de la opción:", "plantilla": "{consulta} en {lote}" },
+  "opcion_sin_menu": "No encuentro opciones anteriores en esta conversación. ¿Podría escribir su consulta completa?",
+  "cierres": {
+    "consulta_tecnica": "¿Desea conocer las prácticas preventivas o los productos registrados para este caso?",
+    "sintomas": "¿Desea conocer las prácticas preventivas recomendadas?",
+    "tratamiento": "¿Desea conocer también las prácticas culturales recomendadas o la última aplicación registrada?",
+    "prevencion": "¿Desea conocer los productos registrados para su manejo?",
+    "definicion": "¿Desea conocer las prácticas preventivas o los productos registrados para su manejo?",
+    "glosario": "¿Desea consultar algún otro término técnico?",
+    "estado_lote": "¿Desea revisar las actividades registradas o las condiciones ambientales de este lote?",
+    "historial_lote": "¿Desea conocer el detalle de alguna actividad o las condiciones ambientales del lote?",
+    "labores_pendientes": "¿Desea conocer el detalle de alguna actividad?",
+    "frecuencia_aplicaciones": "¿Desea revisar el historial fitosanitario completo del lote?",
+    "sensores": "¿Desea conocer las enfermedades asociadas a estas condiciones o las prácticas preventivas recomendadas?",
+    "riesgo": "¿Desea revisar las prácticas preventivas recomendadas para estas condiciones?",
+    "comparacion_lotes": "¿Desea ver el estado detallado de alguno de estos lotes?",
+    "tendencias": "¿Desea conocer las prácticas preventivas para la enfermedad o plaga más frecuente?",
+    "trazabilidad": "¿Desea revisar otra información relacionada con este tema?",
+    "conversacion": "¿Desea continuar con alguno de estos temas?"
+  },
+  "sugerencias": {
+    "consulta_tecnica": ["Prevención de {entidad}", "Productos registrados para {entidad}"],
+    "sintomas": ["Prevención de {entidad}", "Tratamiento de {entidad}"],
+    "tratamiento": ["Prevención de {entidad}", "¿Cuándo fue la última aplicación en {lote}?"],
+    "prevencion": ["Tratamiento de {entidad}", "Síntomas de {entidad}"],
+    "definicion": ["Prevención de {entidad}", "Tratamiento de {entidad}"],
+    "estado_lote": ["Historial de tratamientos de {lote}", "Condiciones ambientales de {lote}"],
+    "historial_lote": ["Estado de {lote}", "¿Cada cuánto se fumiga en {lote}?"],
+    "frecuencia_aplicaciones": ["Historial de tratamientos de {lote}", "Estado de {lote}"],
+    "sensores": ["¿Existe riesgo de enfermedades en {lote}?", "Prevención de enfermedades fungosas"],
+    "riesgo": ["Condiciones ambientales de {lote}", "Estado de {lote}"],
+    "comparacion_lotes": ["Estado de {lote}"],
+    "tendencias": ["Prevención de {entidad}"],
+    "labores_pendientes": ["Estado de {lote}"]
+  }
+}

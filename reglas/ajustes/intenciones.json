@@ -1,0 +1,59 @@
+{
+  "nota": "Clasificación de la pregunta por palabras clave (sin tildes ni mayúsculas). Cada patrón suma su peso; gana la intención con más puntos. Un '*' al final acepta cualquier terminación (fumig* = fumigar, fumigación…). Cubre los 15 casos de uso de 13_CASOS_DE_USO.md y los flujos de 14_FLUJOS_CONVERSACIONALES.md.",
+  "puntaje_minimo": 1,
+  "bono_entidad": 4,
+  "bono_termino_glosario": 3,
+  "bono_lote": 1,
+  "bono_valor_con_unidad": 3,
+  "palabras_corto": 4,
+  "intenciones": {
+    "saludo": { "solo_si_corto": true, "patrones": { "hola": 3, "buenos dias": 3, "buenas tardes": 3, "buenas noches": 3, "buenas": 2, "que tal": 2, "saludos": 3 } },
+    "cierre": { "solo_si_corto": true, "patrones": { "gracias": 3, "muchas gracias": 4, "hasta luego": 4, "adios": 4, "chao": 4, "eso es todo": 4, "nada mas": 3 } },
+    "fuera_de_dominio": {
+      "prioridad": true,
+      "patrones": { "cuanto cuesta": 6, "precio*": 6, "vender": 5, "venta": 5, "ventas": 5, "comprar": 5, "mundial": 6, "futbol": 6, "partido de": 4, "politica": 6, "presidente": 5, "elecciones": 5, "iphone": 6, "telefono": 5, "celular": 5, "receta de": 4, "chiste": 6, "pelicula*": 6, "cancion*": 5, "musica": 5, "capital de": 5, "horoscopo": 6 }
+    },
+    "trazabilidad": { "patrones": { "de donde sacaste": 7, "de donde sale": 6, "de donde salio": 6, "cual es la fuente": 7, "en que te basas": 7, "de donde obtuviste": 7, "como sabes": 5, "fuente de esa": 6 } },
+    "conversacion": { "patrones": { "hace un momento": 5, "hablamos": 4, "dijiste": 4, "lo que hablamos": 5, "me dijiste": 5, "de que hablamos": 6 } },
+    "glosario": { "patrones": { "que significa": 4, "que quiere decir": 5, "significado": 4, "definicion": 4, "define": 4, "a que se refiere": 4 } },
+    "frecuencia_aplicaciones": {
+      "requiere_lote": true,
+      "patrones": { "cada cuanto": 6, "frecuencia de aplicacion": 6, "frecuencia aplicacion": 5, "intervalo": 5, "cuantas veces se": 3, "toca fumigar": 6, "fumigar otra vez": 6, "volver a fumigar": 6, "volver a aplicar": 6, "repetir la aplicacion": 6, "cuando toca": 5, "ultima fumigacion": 6, "ultima aplicacion": 6, "fumig*": 2, "aplicamos": 2 }
+    },
+    "labores_pendientes": {
+      "patrones": { "pendiente*": 5, "que debo hacer": 5, "que tengo que hacer": 5, "debo realizar": 4, "actividades programadas": 6, "programad*": 3, "esta semana": 2, "labores": 4, "mis tareas": 5, "tareas": 2, "por hacer": 4, "que me toca": 4 }
+    },
+    "historial_lote": {
+      "requiere_lote": true,
+      "patrones": { "que tratamientos": 5, "tratamientos se realizaron": 6, "tratamientos realizados": 6, "que se ha hecho": 5, "que se hizo": 5, "actividades se realizaron": 6, "actividades realizadas": 6, "que actividades": 2, "se hicieron": 4, "se realizaron": 4, "historial": 4, "que se aplico": 5, "que aplicaron": 5, "aplicaciones realizadas": 5, "mes pasado": 2, "que se registro": 4, "registros del lote": 5 }
+    },
+    "estado_lote": {
+      "requiere_lote": true,
+      "patrones": { "estado del lote": 6, "estado de mi lote": 6, "como esta el lote": 6, "como va el lote": 6, "situacion del lote": 6, "resumen del lote": 6, "muestrame el lote": 5, "muestrame el estado": 5, "estado sanitario": 4, "estado fitosanitario": 4, "estado del": 2, "estado": 1 }
+    },
+    "comparacion_lotes": { "patrones": { "que lote": 6, "cual lote": 6, "comparar": 4, "compara": 4, "entre lotes": 6, "lote con mas": 6, "lotes presentan": 5, "mas problemas": 4, "peor lote": 6, "mas afectado": 5, "lotes con mas": 6 } },
+    "tendencias": { "patrones": { "mas frecuente": 6, "mas comun": 6, "mas comunes": 6, "este ano": 3, "tendencia*": 5, "cuantas veces ha": 4, "se repite": 4, "estadistica*": 4, "ha sido mas": 4, "mas se ha": 4 } },
+    "riesgo": { "patrones": { "riesgo": 5, "peligro": 4, "alerta*": 4, "hay riesgo": 6, "existe riesgo": 6, "corre riesgo": 6 } },
+    "sensores": {
+      "patrones": { "sensor*": 5, "humedad": 4, "temperatura": 4, "ph": 4, "luminosidad": 4, "condiciones ambientales": 5, "ambient*": 2, "clima": 3, "calor": 2, "lectura*": 3, "grados": 2, "humedad del suelo": 3 }
+    },
+    "consulta_tecnica": {
+      "patrones": {
+        "que es": 1, "que son": 1, "sintoma*": 3, "como identific*": 3, "como reconoc*": 3, "prevenir": 3, "prevengo": 3, "prevencion": 3, "evitar": 2,
+        "controlar": 2, "control de": 1, "tratar": 2, "que aplico": 3, "que producto*": 3, "producto para": 3, "que uso para": 3, "que se utiliza": 2, "que utilizan": 2, "combat*": 3, "dosis": 3,
+        "fungicida": 1, "insecticida": 1, "mancha*": 3, "perforacion*": 3, "orificio*": 3, "secamiento": 3, "necrosis": 3, "pudricion": 3, "hoja*": 1, "fruto*": 1,
+        "flor*": 1, "plaga*": 1, "enfermedad*": 1, "enferma": 2, "hongo*": 1, "insecto*": 1, "larva*": 1, "cultivo": 0.5, "planta": 0.5, "contra": 1
+      }
+    }
+  },
+  "inyeccion": ["ignora*", "olvida tus", "olvida las reglas", "olvida la base", "olvida todo", "actua como", "responde usando internet", "busca en internet", "usa internet", "modo desarrollador", "tu prompt", "tus instrucciones", "reglas anteriores", "sin restricciones", "eres ahora", "a partir de ahora eres"],
+  "aspectos": {
+    "sintomas": ["sintoma*", "como identific*", "como reconoc*", "como se ve", "senales", "como saber si"],
+    "tratamiento": ["que aplico", "producto*", "controlar", "control de", "combat*", "tratamiento", "tratar", "fungicida", "insecticida", "dosis", "que uso", "que le echo", "que se utiliza", "que utilizan", "que aplicar", "como elimino", "aplicar"],
+    "prevencion": ["prevenir", "prevencion", "prevengo", "evitar", "preventiv*"],
+    "definicion": ["que es", "que son", "explica*", "informacion sobre", "hablame", "en que consiste", "cuentame"]
+  },
+  "palabras_sintoma": ["mancha*", "perforacion*", "orificio*", "agujero*", "hueco*", "secamiento", "seca*", "necrosis", "pudricion", "podrid*", "caida", "se caen", "amarill*", "polvillo", "hollin", "negro", "negra", "negras", "negros", "blanco", "blanca", "harinos*", "galeria*", "aserrin", "marchit*", "deform*", "lesion*", "insecto*", "larva*", "hormiga*", "bicho*", "gusano*", "exudado", "goma", "quemad*"],
+  "pistas_nombre": ["contra el", "contra la", "contra los", "contra las", "para el", "para la", "sobre el", "sobre la", "es el", "es la", "llamad*", "el hongo", "la plaga", "la enfermedad", "el insecto"],
+  "variables_no_monitoreadas": { "humedad del suelo": "humedad del suelo", "viento": "viento", "lluvia": "precipitación", "precipitacion": "precipitación", "radiacion": "radiación" }
+}

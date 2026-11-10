@@ -190,7 +190,8 @@ export class Orquestador {
         }
         if (nombreDesconocido(ent)) return planDesconocido(ent);
         if (sintomas) return planSintomas(ent);
-        if (algunoCoincide(ent.pregunta.expandido, ['enferma', 'mal', 'problema', 'rara', 'raro', 'fea'])) return planIncompleta(ent);
+        // Consulta vaga sin síntomas ni nombre ("le cayó el hongo", "mi planta está mal"): pedir información (Flujo 11).
+        if (algunoCoincide(ent.pregunta.expandido, ['enferma', 'mal', 'problema', 'rara', 'raro', 'fea']) || (!ent.intencion.aspecto && algunoCoincide(ent.pregunta.expandido, ['hongo*', 'enfermedad', 'plaga', 'insecto*']))) return planIncompleta(ent);
         return planGeneral(ent);
       }
     }

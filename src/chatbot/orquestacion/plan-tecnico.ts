@@ -1,5 +1,5 @@
 import { buscarEntidades, EntidadKb } from '../conocimiento/lexico';
-import { normalizar } from '../conocimiento/texto';
+import { distancia, normalizar, tokens, toleranciaPara } from '../conocimiento/texto';
 import { fechaCorta } from '../datos/fechas';
 import { AfectacionInfo } from '../datos/tipos';
 import { Borrador, nuevoBorrador } from './borrador';
@@ -109,7 +109,13 @@ function productos(ent: EntradaPlan, b: Borrador, e: EntidadKb) {
     const tipo = val(['tipo de producto']);
     const ia = val(['ingrediente activo', 'composicion']);
     const dosis = val(['dosis confirmada en la granja']);
-    const partes = [tipo && limpiarTextoKb(tipo).replace(/\.$/, ''), ia && `ingrediente activo: ${limpiarTextoKb(ia).replace(/\.$/, '')}`, dosis ? `dosis registrada: ${limpiarTextoKb(dosis).replace(/\.$/, '')}` : 'la dosis no está registrada en la base de conocimientos'].filter(Boolean);
+    // Si la composición ya trae la dosis (p. ej. "20 cc … en 16 litros"), no se dice que falta.
+    const dosisEnComposicion = !!ia && /\d+\s*(cc|ml|l|g|kg|litros?|gramos?)\b/i.test(ia);
+    const partes = [
+      tipo && limpiarTextoKb(tipo).replace(/\.$/, ''),
+      ia && `${dosisEnComposicion ? 'composición y dosis según la ficha' : 'ingrediente activo'}: ${limpiarTextoKb(ia).replace(/\.$/, '')}`,
+      dosis ? `dosis registrada: ${limpiarTextoKb(dosis).replace(/\.$/, '')}` : dosisEnComposicion ? null : 'la dosis no está registrada en la base de conocimientos',
+    ].filter(Boolean);
     lineas.push(`- ${p.entidad.nombre}: ${partes.join('; ')}.`);
     const evid = val(['evidencia utilizada']);
     if (evid && /no se registra evidencia de uso confirmado/i.test(evid)) lineas.push(`  (La base de conocimientos indica que su uso no está confirmado en la granja y debe validarse con el técnico.)`);
@@ -143,6 +149,8 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
   }
   const g = grupo(e);
   const ss = visibles(ent, seccionesDe(ent.kb, e, SECCIONES[g][aspecto]));
+  const ajenos = productosNoRegistrados(ent);
+  if (ajenos.length) b.advertencias.push(`${ajenos.join(', ')} no está registrado en la base de conocimientos ni en el sistema; solo pueden recomendarse los productos registrados.`);
   if (aspecto === 'tratamiento' && g === 'SANITARIA') {
     b.partes.push(`Según la base de conocimientos, el manejo de ${nombre} prioriza las prácticas preventivas y culturales; los productos químicos son una medida complementaria.`);
     b.partes.push(...renderSecciones(ss));
@@ -172,6 +180,15 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
   return b;
 }
 
+/** Palabras de la pregunta con forma de ingrediente activo que no existen en la base de conocimientos ni en el sistema. */
+export function productosNoRegistrados(ent: EntradaPlan): string[] {
+  const sufijos: string[] = (ent.kb.ajustes.validacion?.sufijos_ingrediente_activo ?? []).map(normalizar);
+  const registrados = normalizar((ent.datos?.productosRegistrados ?? []).join(' '));
+  return [...new Set(ent.pregunta.normal.split(' '))].filter(
+    (w) => w.length >= 6 && sufijos.some((x) => w.endsWith(x)) && !registrados.includes(w) && ent.kb.recuperador.terminosDesconocidos(w).length > 0,
+  );
+}
+
 /** Síntomas descritos sin nombre: enfermedades/plagas compatibles, sin confirmar, y preguntas para precisar. */
 export function planSintomas(ent: EntradaPlan): Borrador {
   const t = ent.textos;
@@ -182,6 +199,18 @@ export function planSintomas(ent: EntradaPlan): Borrador {
   const sintomaticos = res.filter((r) => r.fragmento.secciones.some((s) => /sintoma|organos afectados|consecuencia/.test(normalizar(s.etiqueta))));
   const porEntidad = new Map<string, number>();
   for (const r of sintomaticos) if (r.fragmento.entidad) porEntidad.set(r.fragmento.entidad, Math.max(porEntidad.get(r.fragmento.entidad) ?? 0, r.puntaje));
+  // Puntaje final = cobertura: cuántas palabras de la descripción aparecen en la sección "Síntomas" de cada ficha.
+  // Solo cuentan las palabras de síntoma (manchas, negras, secamiento…), no las genéricas (hoja, planta).
+  const patronesSintoma: string[] = ent.kb.ajustes.intenciones?.palabras_sintoma ?? [];
+  const todas = [...new Set(normalizar(consulta).split(' '))];
+  const deSintoma = [...new Set(todas.filter((w) => algunoCoincide(w, patronesSintoma)).flatMap((w) => tokens(w)))];
+  const palabras = deSintoma.length ? deSintoma : [...new Set(tokens(consulta))];
+  const cobertura = (nombre: string) => {
+    const e = ent.kb.entidades.find((x) => x.nombreCompleto === nombre);
+    const sint = e ? tokens(seccionesDe(ent.kb, e, ['Síntomas', 'Órganos afectados']).map((x) => x.texto).join(' ')) : [];
+    return palabras.filter((w) => sint.some((t) => t === w || (toleranciaPara(w) > 0 && distancia(t, w, 1) <= 1))).length;
+  };
+  for (const k of porEntidad.keys()) porEntidad.set(k, cobertura(k) + porEntidad.get(k)! / 100);
   const orden = [...porEntidad.entries()].sort((a, c) => c[1] - a[1]);
   const tope = orden[0]?.[1] ?? 0;
   const candidatos = orden.filter(([, p]) => p >= tope * 0.6).slice(0, 3);

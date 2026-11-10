@@ -24,6 +24,7 @@ export function limpiarTextoKb(t: string): string {
         .replace(/\s{2,}/g, ' ')
         .trimEnd(),
     )
+    .filter((l) => !/^\s*[-•]?\s*Nota de (uso|coherencia|mantenimiento):/i.test(l))
     .filter((l, i, arr) => l.trim() || (i > 0 && arr[i - 1].trim()))
     .join('\n')
     .trim();

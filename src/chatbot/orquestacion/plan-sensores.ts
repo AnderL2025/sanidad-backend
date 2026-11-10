@@ -124,7 +124,7 @@ export function planSensores(ent: EntradaPlan, intencion: Intencion = 'sensores'
   // Si el usuario dio un valor y no pidió un lote, se responde sobre ese valor sin listar todos los sensores.
   const ss = v && !ent.lote ? [] : ent.datos?.sensores ?? [];
   if (ent.datos?.sensores && !(v && !ent.lote)) {
-    if (!ss.length) b.limitaciones.push(ent.lote ? `${ent.lote.nombre} no tiene sensores registrados, por lo que no existen mediciones ambientales disponibles.` : 'No existen mediciones ambientales disponibles.');
+    if (!ss.length) b.cierre = ent.lote ? '¿Desea revisar el estado fitosanitario de este lote?' : '¿Desea consultar otro tema relacionado con la sanidad del cultivo?';
     else {
       const lotes = [...new Set(ss.map((s) => s.loteId))];
       for (const id of lotes) {
@@ -139,7 +139,7 @@ export function planSensores(ent: EntradaPlan, intencion: Intencion = 'sensores'
     }
   }
   b.limitaciones.push(...(ent.datos?.avisos ?? []).filter((a) => !b.limitaciones.includes(a)));
-  b.cierre = ent.textos.cierres[intencion] ?? ent.textos.cierres.sensores;
+  b.cierre = b.cierre ?? ent.textos.cierres[intencion] ?? ent.textos.cierres.sensores;
   const lote = ent.lote ? `${ent.lote.nombre} (${ent.lote.codigo})` : 'el lote';
   b.sugerencias = (ent.textos.sugerencias[intencion] ?? []).map((s: string) => plantilla(s, { lote }));
   return b;

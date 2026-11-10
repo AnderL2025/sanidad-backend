@@ -40,10 +40,12 @@ export function validarRespuesta(kb: Instantanea, b: Borrador, respuesta: string
   const malUsados: string[] = [];
   for (const r of (v.productos_restringidos ?? []) as { nombre: string }[]) {
     const rn = normalizar(r.nombre);
-    for (const o of oraciones(respuesta)) {
-      const on = normalizar(o);
-      if (on.includes(rn) && !advert.some((a) => on.includes(a))) malUsados.push(r.nombre);
-    }
+    const os = oraciones(respuesta);
+    os.forEach((o, i) => {
+      // La advertencia puede venir en la misma oración o en la siguiente ("…los menciona. Sin embargo, están prohibidos").
+      const ventana = normalizar(o + ' ' + (os[i + 1] ?? ''));
+      if (normalizar(o).includes(rn) && !advert.some((a) => ventana.includes(a))) malUsados.push(r.nombre);
+    });
   }
   res.push({ regla: 'prohibidos_solo_advertencia', cumple: malUsados.length === 0, detalle: malUsados.length ? `nombra ${[...new Set(malUsados)].join(', ')} sin advertir que está prohibido` : undefined });
 

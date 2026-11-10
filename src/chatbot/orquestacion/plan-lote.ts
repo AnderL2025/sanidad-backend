@@ -2,7 +2,7 @@ import { normalizar } from '../conocimiento/texto';
 import { diaLocal, diasEntre, fechaCorta, sumarDias } from '../datos/fechas';
 import { TareaHistorial } from '../datos/tipos';
 import { Borrador, nuevoBorrador } from './borrador';
-import { coincide } from './comprension';
+import { algunoCoincide, coincide } from './comprension';
 import { Intencion } from './intencion';
 import { citar, citarDatos, limpiarTextoKb, SeccionKb, seccionPorEtiqueta as seccionKb } from './kb-consultas';
 import { diasTxt, EntradaPlan, insumoTxt, num, plantilla } from './plan-comun';
@@ -39,11 +39,19 @@ function alertaKb(ent: EntradaPlan, b: Borrador, etiqueta: string, texto: string
   citar(b, [s]);
 }
 
+/** "¿Fue correcto lo que apliqué?" con un producto prohibido en los registros: se responde primero y sin validarlo (C10). */
+function respuestaACorreccion(ent: EntradaPlan, b: Borrador) {
+  const d = ent.datos?.discrepancias ?? [];
+  if (!d.length || !algunoCoincide(ent.pregunta.normal, ['fue correct*', 'estuvo bien', 'hice bien', 'es correct*', 'esta bien', 'estuvo correct*'])) return;
+  b.partes.push('Esa aplicación no puede considerarse correcta según la base de conocimientos: el registro del sistema se mantiene como un hecho, pero el producto aplicado está prohibido o sin registro vigente en Ecuador. Se recomienda informar al docente responsable y realizar una inspección del lote.');
+}
+
 export function planEstadoLote(ent: EntradaPlan): Borrador {
   const b = nuevoBorrador('estado_lote', { lote: ent.lote });
   const r = ent.datos?.resumen;
   const lote = ent.lote!;
   citarDatos(b, `Bitácora fitosanitaria de ${lote.nombre}`);
+  respuestaACorreccion(ent, b);
   b.partes.push(`Estado fitosanitario de ${lote.nombre} (${lote.codigo}), según los registros del sistema:`);
   if (!r || r.total === 0) {
     b.partes.push(`No existen registros fitosanitarios para ${lote.nombre}.`);
@@ -79,7 +87,7 @@ export function planEstadoLote(ent: EntradaPlan): Borrador {
       b.partes.push(`Condiciones ambientales:\n${ent.datos.sensores.map((s) => lineaSensor(s)).join('\n')}`);
       b.extraContexto.push(...ent.datos.sensores.map((s) => JSON.stringify(s)));
       citarDatos(b, `Sensores de ${lote.nombre}`);
-    } else b.limitaciones.push(`${lote.nombre} no tiene sensores registrados.`);
+    }
   }
   if (ent.datos?.labores?.ok) {
     const del = ent.datos.labores.labores.filter((l) => !l.lote || normalizar(l.lote).includes(normalizar(lote.nombre)) || normalizar(l.lote).includes(normalizar(lote.codigo)));
@@ -122,6 +130,7 @@ export function planHistorial(ent: EntradaPlan): Borrador {
   const per = periodo(ent.pregunta.normal, ent.ahora);
   const enPeriodo = (dia: string | null) => !!dia && (!per || (dia >= per.desde && dia <= per.hasta));
   const h = ent.datos?.historial;
+  respuestaACorreccion(ent, b);
   const realizadas = (h?.tareas ?? []).filter((t) => t.estado === 'FINALIZADA' && enPeriodo(diaLocal(t.fechaFinalizacion ?? t.fechaInicio ?? '1970-01-01')));
   b.partes.push(`Actividades registradas en ${lote.nombre} (${lote.codigo})${per ? ` durante ${per.nombre} (${fechaCorta(per.desde)} al ${fechaCorta(per.hasta)})` : ''}, según el contexto operativo entregado por la aplicación:`);
   if (h && h.origen !== 'bitacora') {
@@ -185,7 +194,7 @@ export function planFrecuencia(ent: EntradaPlan): Borrador {
         continue;
       }
       const fr = seccionPorEtiqueta(ent, 'frecuencia de aplicacion');
-      if (fr) citar(b, [fr]);
+      if (fr && fr.fragmento.entidad === p.guia.producto) citar(b, [fr]);
       if (p.guia.intervalo_dias == null) {
         b.partes.push(`Para ${p.producto}, la base de conocimientos indica: "${p.guia.cita}" Es decir, la guía no fija un intervalo, por lo que no corresponde compararlo con uno.`);
         if (p.guia.reinspeccion_dias != null && p.calculo.diasDesdeUltima != null && p.calculo.diasDesdeUltima < p.guia.reinspeccion_dias) {

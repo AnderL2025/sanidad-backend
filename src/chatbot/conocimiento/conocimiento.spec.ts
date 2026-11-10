@@ -17,7 +17,9 @@ describe('texto', () => {
     expect(normalizar('Humedad: 84,5 % y 0.5 L/ha')).toBe('humedad 84,5 % y 0.5 l ha');
   });
   it('quita palabras vacías y plurales', () => {
-    expect(tokens('Las hojas de los frutos')).toEqual(['hoja', 'fruto']);
+    expect(tokens('Las hojas de los frutos')).toEqual(tokens('hoja fruta'));
+    expect(tokens('secándose')).toEqual(tokens('secamiento'));
+    expect(tokens('manchas negras pequeñas')).toEqual(tokens('mancha negro pequeño'));
   });
   it('mide errores de escritura', () => {
     expect(distancia('antracnosis', 'antracnossis')).toBe(1);

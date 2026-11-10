@@ -1,5 +1,6 @@
 import { IntervaloGuia, Instantanea } from '../conocimiento/base-conocimiento';
 import { buscarEntidades } from '../conocimiento/lexico';
+import { diaLocal, fechaCorta } from './fechas';
 import { normalizar } from '../conocimiento/texto';
 import { compararLotes, FilaComparacion, FilaTendencia, resumirLote, ResumenLote, tendencias } from './analisis';
 import { Aplicacion, aplicacionesDelLote, calcularFrecuencia, Comparacion, compararConGuia, Frecuencia } from './frecuencias';
@@ -96,7 +97,7 @@ export class ConstructorContexto {
       const dias = kb.rangos.dias_analisis ?? 7;
       const sens = await this.datos.sensores(lote?.id, dias);
       ctx.sensores = sens.map((s) => analizarSensor(s, kb.rangos, ahora, dias));
-      if (!sens.length) ctx.avisos.push(lote ? `El lote ${lote.nombre} no tiene sensores registrados.` : 'No hay sensores registrados en el sistema.');
+      if (!sens.length) ctx.avisos.push(lote ? `${lote.nombre} (${lote.codigo}) no tiene sensores registrados, por lo que no existen mediciones ambientales disponibles.` : 'No hay sensores registrados en el sistema, por lo que no existen mediciones ambientales disponibles.');
     }
 
     ctx.discrepancias = this.discrepancias(kb, historial, ctx.afectaciones ?? []);
@@ -132,14 +133,16 @@ export class ConstructorContexto {
 
   private discrepancias(kb: Instantanea, historial: HistorialTareas | null, afs: AfectacionInfo[]): string[] {
     const restringidos: { nombre: string }[] = kb.ajustes.validacion?.productos_restringidos ?? [];
-    const out = new Set<string>();
-    const revisar = (insumo: string | null, cuando: string) => {
+    // Una entrada por producto y día (la tarea y su tratamiento en la bitácora son la misma aplicación).
+    const out = new Map<string, string>();
+    const revisar = (insumo: string | null, dia: string, detalle: string) => {
       if (!insumo) return;
       const r = restringidos.find((x) => normalizar(insumo).includes(normalizar(x.nombre)));
-      if (r) out.add(`Los registros del sistema indican una aplicación de ${insumo} (${cuando}); según la base de conocimientos, ${insumo} está prohibido o sin registro vigente en Ecuador.`);
+      const clave = `${normalizar(insumo)}|${dia}`;
+      if (r && !out.has(clave)) out.set(clave, `Los registros del sistema indican una aplicación de ${insumo} el ${fechaCorta(dia)} (${detalle}); según la base de conocimientos, ${insumo} está prohibido o sin registro vigente en Ecuador.`);
     };
-    for (const t of historial?.tareas ?? []) for (const i of t.insumos) revisar(i.nombre, `tarea ${t.id}, ${t.fechaInicio ?? 'sin fecha'}`);
-    for (const a of afs) for (const e of a.eventos) if (e.tipo === 'TRATAMIENTO' && e.estado !== 'ANULADO') revisar(e.insumo, `tratamiento de ${a.nombre}, ${e.fecha.slice(0, 10)}`);
-    return [...out];
+    for (const t of historial?.tareas ?? []) for (const i of t.insumos) revisar(i.nombre, diaLocal(t.fechaFinalizacion ?? t.fechaInicio ?? '1970-01-01'), `tarea ${t.id}`);
+    for (const a of afs) for (const e of a.eventos) if (e.tipo === 'TRATAMIENTO' && e.estado !== 'ANULADO') revisar(e.insumo, diaLocal(e.fecha), `tratamiento de ${a.nombre}`);
+    return [...out.values()];
   }
 }

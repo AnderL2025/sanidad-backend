@@ -1,0 +1,26 @@
+[
+  {
+    "n": 1,
+    "pasan": 71,
+    "total": 75,
+    "nota": "Línea base (sin ajustes)"
+  },
+  {
+    "n": 2,
+    "pasan": 75,
+    "total": 75,
+    "nota": "Intención: 'se vende', 'a cuánto', 'puedo usar'; validación: advertencia en la oración siguiente; aviso de producto no registrado; notas internas ocultas; raíz de palabras (género, gerundios); ranking de síntomas por cobertura de palabras de síntoma"
+  },
+  {
+    "n": 3,
+    "pasan": 75,
+    "total": 75,
+    "nota": "Revisión humana: criterios más estrictos en PN01, CO02 y TE04; aviso de 'azoxistrobina'; consulta vaga con 'hongo' pide información; no decir 'dosis no registrada' si la composición la trae; ocultar notas de coherencia"
+  },
+  {
+    "n": 4,
+    "pasan": 75,
+    "total": 75,
+    "nota": "Revisión humana 2: responde directo '¿fue correcto?' sin validar el registro (C10); discrepancias sin duplicar; cita de frecuencia solo de la ficha comparada; limitación de 'sin sensores' sin repetir y con cierre adecuado"
+  }
+]

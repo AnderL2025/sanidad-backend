@@ -30,11 +30,17 @@ export function normalizar(s: string): string {
 /** Raíz simple: quita plurales y algunas terminaciones frecuentes para que "hojas" = "hoja". */
 export function raiz(t: string): string {
   if (t.length <= 4 || /^\d/.test(t)) return t;
-  if (t.endsWith('ces')) return t.slice(0, -3) + 'z';
-  if (t.endsWith('ones')) return t.slice(0, -2);
-  if (/[^aeiou]es$/.test(t) && t.length > 5) return t.slice(0, -2);
-  if (t.endsWith('s')) return t.slice(0, -1);
-  return t;
+  let r = t;
+  if (r.endsWith('ces')) r = r.slice(0, -3) + 'z';
+  else if (r.endsWith('ones')) r = r.slice(0, -2);
+  else if (/[^aeiou]es$/.test(r) && r.length > 5) r = r.slice(0, -2);
+  else if (r.endsWith('s')) r = r.slice(0, -1);
+  // Gerundios y sustantivos verbales: "secándose", "secando", "secamiento" → "sec".
+  const v = /(amientos?|imientos?|andose|iendose|ando|iendo)$/.exec(r);
+  if (v && r.length - v[0].length >= 3) return r.slice(0, -v[0].length);
+  // Género: "negra" = "negro", "pequeña" = "pequeño", "fruta" = "fruto".
+  if (/[^aeiou][ao]$/.test(r) && r.length > 4) return r.slice(0, -1);
+  return r;
 }
 
 /** Palabras significativas (normalizadas y con raíz). */

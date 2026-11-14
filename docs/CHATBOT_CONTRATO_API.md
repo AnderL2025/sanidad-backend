@@ -90,14 +90,14 @@ el cliente debe reenviar el `historial`. No se aceptan campos extra (responde 40
 
 | Campo | Qué es | Cómo mostrarlo |
 |---|---|---|
-| `respuesta` | Texto final en español neutro. Usa saltos de línea y listas con `- `; los menús vienen numerados `1. …`. | Tal cual, respetando saltos de línea (puede leerse como markdown simple). |
+| `respuesta` | Texto final, conversacional y en texto plano (sin markdown). Nunca nombra la fuente ni archivos. Los avisos de seguridad (producto prohibido, sensor sin rango validado, dato desactualizado) ya vienen redactados dentro del texto. Los menús vienen numerados `1. …`. | Tal cual, respetando saltos de línea. |
 | `intencion` | Tipo de consulta (lista abajo). | Opcional (iconos, analítica). |
-| `fuentes[]` | De dónde salió la información. `tipo: "conocimiento"` trae `archivo` y `seccion`; `tipo: "datos"` describe los registros usados. | Sección plegable "Fuentes" con `titulo`. |
+| `fuentes[]` | De dónde salió la información. `tipo: "conocimiento"` trae `archivo` y `seccion`; `tipo: "datos"` describe los registros usados. | **No se muestra al usuario** (la app no lo muestra desde el 14/11). Útil para auditoría o depuración. |
 | `sugerencias[]` | Consultas relacionadas listas para enviar como nuevo `mensaje`. Si `datos_usados.menu` es `true`, son las opciones numeradas del texto. | Botones o chips tocables; al tocar, enviar el texto como `mensaje`. |
-| `advertencias[]` | Limitaciones (datos viejos, ERP sin respuesta, producto prohibido en los registros…). | Destacadas, por ejemplo en un recuadro. |
+| `advertencias[]` | Las mismas limitaciones y avisos de seguridad que ya van dentro de `respuesta`, como lista. Nunca incluye avisos técnicos del modelo. | **No hace falta mostrarlo** (la app no lo muestra): el texto ya los incluye. |
 | `datos_usados` | Detalle técnico: lote, entidad, resumen de datos, modelo y resultado de la validación. | No es para el usuario final; útil para depurar. |
 
-**Intenciones:** `saludo`, `cierre`, `fuera_de_dominio`, `consulta_tecnica`, `glosario`, `estado_lote`, `historial_lote`,
+**Intenciones:** `saludo`, `cierre`, `fuera_de_dominio`, `consulta_tecnica`, `glosario`, `estado_lote`, `estado_general`, `historial_lote`,
 `frecuencia_aplicaciones`, `labores_pendientes`, `sensores`, `riesgo`, `comparacion_lotes`, `tendencias`, `trazabilidad`,
 `conversacion`.
 
@@ -129,8 +129,8 @@ Todos los errores usan el formato común de Sanidad:
 | 429 | Más de 20 preguntas por minuto del mismo usuario (configurable). Trae cabecera `Retry-After` (segundos). | Esperar y reintentar. |
 | 503 | El login no responde, o la base de conocimientos no se pudo cargar. | Mostrar "servicio no disponible" y reintentar luego. |
 
-Si el modelo de lenguaje no responde, **no** hay error: la respuesta llega igual (armada con la base de conocimientos y los
-registros) y `advertencias` lo indica. Si el ERP no responde, la respuesta llega sin las labores y lo avisa.
+Si el modelo de lenguaje no responde o se agota su cupo, **no** hay error ni aviso para el usuario: la respuesta llega igual,
+redactada por el sistema con los mismos datos, y el motivo queda solo en el log del servidor y en `datos_usados.modelo`. Si el ERP no responde, la respuesta llega sin las labores y lo avisa.
 
 ### Ejemplo con curl
 

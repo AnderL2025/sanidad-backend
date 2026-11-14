@@ -181,7 +181,7 @@ describe('constructor de contexto', () => {
     const ctx = await new ConstructorContexto(m, m).construir(kb, lote1, { frecuencia: { entidad: null } }, HOY);
     expect(ctx.frecuencia!.origen).toBe('bitacora');
     expect(ctx.frecuencia!.total.dias).toEqual(['2026-10-20']);
-    expect(ctx.avisos.join(' ')).toMatch(/solo los tratamientos/);
+    expect(ctx.avisos.join(' ')).toMatch(/solo uso los tratamientos/);
   });
 
   it('detecta un producto prohibido en los registros (discrepancia)', async () => {

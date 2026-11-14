@@ -100,5 +100,12 @@ export function validarRespuesta(kb: Instantanea, b: Borrador, respuesta: string
   // 7. Nunca texto de instrucciones o diseño del chatbot ("Generar una respuesta… tres fuentes de información", "- 4.").
   const instr = patronesEn(respuesta, v.patrones_internos);
   res.push({ regla: 'sin_instrucciones_internas', cumple: !instr.length, detalle: instr.length ? `contiene texto interno del diseño del chatbot: "${instr[0]}"` : undefined });
+
+  // 8. No delata la fuente ("según la base de conocimientos", "registros del sistema", archivos, rutas "A › B").
+  // Excepción: si el usuario pregunta de dónde sale la información (trazabilidad) se puede nombrar la guía técnica,
+  // pero nunca archivos ni rutas.
+  const patronesFuente: string[] = v.patrones_fuente ?? [];
+  const fuente = patronesEn(respuesta, b.intencion === 'trazabilidad' ? patronesFuente.filter((p) => /md|›|\\d\{2\}/.test(p)) : patronesFuente);
+  res.push({ regla: 'sin_fuentes_visibles', cumple: !fuente.length, detalle: fuente.length ? `menciona la fuente de la información: "${fuente[0]}"` : undefined });
   return res;
 }

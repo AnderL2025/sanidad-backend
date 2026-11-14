@@ -59,12 +59,12 @@ function registrosDelLote(ent: EntradaPlan, b: Borrador, e: EntidadKb) {
   const regs = ent.datos.afectaciones.filter((a) => a.estado !== 'ANULADA' && normalizar(a.nombre) === ne);
   citarDatos(b, `Bitácora fitosanitaria de ${ent.lote.nombre}`);
   if (!regs.length) {
-    b.partes.push(`Según los registros del sistema, actualmente no existen registros de ${e.nombre} en ${ent.lote.nombre}.`);
+    b.partes.push(`En ${ent.lote.nombre} no hay registros de ${e.nombre} por ahora.`);
     return;
   }
   b.registradas.push(e.nombre);
   const lineas = regs.map((a) => lineaAfectacion(a));
-  b.partes.push(`Según los registros del sistema, en ${ent.lote.nombre} existen ${regs.length} registro(s) de ${e.nombre}:\n${lineas.join('\n')}`);
+  b.partes.push(`En ${ent.lote.nombre} hay ${regs.length} ${regs.length === 1 ? 'registro' : 'registros'} de ${e.nombre}:\n${lineas.join('\n')}`);
   b.hechos.push(...lineas);
   const tratos = regs.flatMap((a) => a.eventos.filter((x) => x.tipo === 'TRATAMIENTO' && x.estado !== 'ANULADO'));
   if (tratos.length) {
@@ -90,7 +90,7 @@ function restringidosEn(ent: EntradaPlan, texto: string): string[] {
 function productos(ent: EntradaPlan, b: Borrador, e: EntidadKb) {
   const prods = productosPara(ent.kb, e);
   if (!prods.length) {
-    b.partes.push(`La base de conocimientos no registra un producto fitosanitario específico para ${e.nombre}; se priorizan las prácticas preventivas y culturales.`);
+    b.partes.push(`Para ${e.nombre} no hay un producto fitosanitario específico registrado; el manejo se basa en prácticas preventivas y culturales.`);
     return;
   }
   const lineas: string[] = [];
@@ -100,7 +100,7 @@ function productos(ent: EntradaPlan, b: Borrador, e: EntidadKb) {
       const nombres = restringidosEn(ent, p.secciones.map((s) => s.texto).join(' ') + ' ' + p.entidad.nombreCompleto);
       const rec = p.secciones.find((s) => normalizar(s.etiqueta) === 'recomendaciones');
       b.advertencias.push(
-        `${nombres.length ? nombres.join(', ') : p.entidad.nombre}: según la base de conocimientos no deben aplicarse por estar prohibidos o sin registro vigente en Ecuador.` +
+        `${nombres.length ? nombres.join(', ') : p.entidad.nombre}: no deben aplicarse porque están prohibidos o sin registro vigente en Ecuador.` +
           (rec ? ` ${limpiarTextoKb(rec.texto).split('\n')[0]}` : ''),
       );
       citar(b, p.secciones.filter((s) => ['recomendaciones', 'ingredientes activos y dosis (segun fuente academica)'].includes(normalizar(s.etiqueta))));
@@ -113,17 +113,17 @@ function productos(ent: EntradaPlan, b: Borrador, e: EntidadKb) {
     const dosisEnComposicion = !!ia && /\d+\s*(cc|ml|l|g|kg|litros?|gramos?)\b/i.test(ia);
     const partes = [
       tipo && limpiarTextoKb(tipo).replace(/\.$/, ''),
-      ia && `${dosisEnComposicion ? 'composición y dosis según la ficha' : 'ingrediente activo'}: ${limpiarTextoKb(ia).replace(/\.$/, '')}`,
-      dosis ? `dosis registrada: ${limpiarTextoKb(dosis).replace(/\.$/, '')}` : dosisEnComposicion ? null : 'la dosis no está registrada en la base de conocimientos',
+      ia && `${dosisEnComposicion ? 'composición y dosis' : 'ingrediente activo'}: ${limpiarTextoKb(ia).replace(/\.$/, '')}`,
+      dosis ? `dosis registrada: ${limpiarTextoKb(dosis).replace(/\.$/, '')}` : dosisEnComposicion ? null : 'sin dosis registrada',
     ].filter(Boolean);
     lineas.push(`- ${p.entidad.nombre}: ${partes.join('; ')}.`);
     const evid = val(['evidencia utilizada']);
-    if (evid && /no se registra evidencia de uso confirmado/i.test(evid)) lineas.push(`  (La base de conocimientos indica que su uso no está confirmado en la granja y debe validarse con el técnico.)`);
+    if (evid && /no se registra evidencia de uso confirmado/i.test(evid)) lineas.push(`  (Su uso no está confirmado en la granja; hay que validarlo con el técnico.)`);
     citar(b, p.secciones.filter((s) => ['tipo de producto', 'ingrediente activo', 'dosis confirmada en la granja', 'enfermedades que controla', 'plagas que controla', 'plaga que controla', 'enfermedades que ayuda a prevenir'].includes(normalizar(s.etiqueta))));
   }
   if (lineas.length) {
-    b.partes.push(`Productos registrados en la base de conocimientos para ${e.nombre} (como medida complementaria, después de las prácticas preventivas y culturales):\n${lineas.join('\n')}`);
-    b.partes.push('Deben utilizarse únicamente siguiendo las recomendaciones técnicas registradas y el criterio del responsable del cultivo.');
+    b.partes.push(`Como apoyo, después de las prácticas preventivas y culturales, estos son los productos registrados para ${e.nombre}:\n${lineas.join('\n')}`);
+    b.partes.push('Úselos solo con las recomendaciones técnicas y el criterio del responsable del cultivo.');
   }
 }
 
@@ -150,20 +150,20 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
   const g = grupo(e);
   const ss = visibles(ent, seccionesDe(ent.kb, e, SECCIONES[g][aspecto]));
   const ajenos = productosNoRegistrados(ent);
-  if (ajenos.length) b.advertencias.push(`${ajenos.join(', ')} no está registrado en la base de conocimientos ni en el sistema; solo pueden recomendarse los productos registrados.`);
+  if (ajenos.length) b.advertencias.push(`${ajenos.join(', ')} no está entre los productos registrados para la granja, así que no puedo recomendarlo; solo trabajo con los registrados.`);
   if (aspecto === 'tratamiento' && g === 'SANITARIA') {
-    b.partes.push(`Según la base de conocimientos, el manejo de ${nombre} prioriza las prácticas preventivas y culturales; los productos químicos son una medida complementaria.`);
+    b.partes.push(`Para ${nombre}, lo primero son las prácticas preventivas y culturales; los productos químicos son un complemento.`);
     b.partes.push(...renderSecciones(ss));
     citar(b, ss);
     productos(ent, b, e);
   } else if (!ss.length) {
-    b.partes.push(`La base de conocimientos no tiene información de ${aspecto === 'sintomas' ? 'síntomas' : 'ese tipo'} para ${e.nombre}.`);
+    b.partes.push(`No tengo información de ${aspecto === 'sintomas' ? 'síntomas' : 'ese tipo'} para ${e.nombre}.`);
   } else {
     const intro: Record<string, string> = {
-      definicion: `Según la base de conocimientos, ${nombre}:`,
-      sintomas: `Según la base de conocimientos, estos son los síntomas de ${nombre}:`,
-      prevencion: `Según la base de conocimientos, las prácticas preventivas para ${nombre} son:`,
-      tratamiento: `Según la base de conocimientos, sobre ${nombre}:`,
+      definicion: `Le cuento sobre ${nombre}.`,
+      sintomas: `Estos son los síntomas de ${nombre}:`,
+      prevencion: `Para prevenir ${nombre}:`,
+      tratamiento: `Sobre ${nombre}:`,
     };
     b.partes.push(intro[aspecto]);
     b.partes.push(...renderSecciones(ss, aspecto === 'definicion'));
@@ -171,7 +171,7 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
     if (g === 'PRODUCTO') {
       const todo = ss.map((s) => s.texto).join(' ') + ' ' + e.nombreCompleto;
       const rest = restringidosEn(ent, todo);
-      if (rest.length || /no recomendad/i.test(e.nombreCompleto)) b.advertencias.push(`Según la base de conocimientos, ${rest.length ? rest.join(', ') : e.nombre} no debe aplicarse por estar prohibido o sin registro vigente en Ecuador.`);
+      if (rest.length || /no recomendad/i.test(e.nombreCompleto)) b.advertencias.push(`${rest.length ? rest.join(', ') : e.nombre} no debe aplicarse: está prohibido o sin registro vigente en Ecuador.`);
     }
   }
   registrosDelLote(ent, b, e);
@@ -218,7 +218,7 @@ export function planSintomas(ent: EntradaPlan): Borrador {
     .map(([n]) => ent.kb.entidades.find((e) => e.nombreCompleto === n))
     .filter((e): e is EntidadKb => !!e);
   if (!entidades.length) {
-    b.partes.push('Los síntomas descritos no coinciden con ninguna enfermedad o plaga registrada en la base de conocimientos.');
+    b.partes.push('Lo que describe no coincide con ninguna enfermedad o plaga que yo tenga registrada.');
     b.partes.push(t.incompleta.texto + '\n' + t.incompleta.preguntas.map((p: string) => `- ${p}`).join('\n'));
     b.cierre = t.incompleta.cierre;
     return b;
@@ -229,8 +229,8 @@ export function planSintomas(ent: EntradaPlan): Borrador {
   const clase = tipos.size > 1 ? 'enfermedades o plagas' : tipos.has('PLAGA') ? 'plagas' : 'enfermedades';
   b.partes.push(
     entidades.length > 1
-      ? `Los síntomas descritos pueden estar asociados a varias ${clase} registradas en la base de conocimientos. No es posible confirmar cuál es únicamente con la descripción.`
-      : `Los síntomas descritos son compatibles con ${nombreConCientifico(entidades[0])}, según la base de conocimientos. No es posible confirmarlo únicamente con la descripción; se recomienda una inspección.`,
+      ? `Lo que describe puede deberse a varias ${clase}; solo con la descripción no puedo confirmar cuál es.`
+      : `Lo que describe coincide con ${nombreConCientifico(entidades[0])}, aunque solo con la descripción no puedo confirmarlo; conviene inspeccionar la planta.`,
   );
   for (const e of entidades) {
     const ss = visibles(ent, seccionesDe(ent.kb, e, ['Síntomas'])).slice(0, 1);
@@ -329,7 +329,7 @@ export function planGlosario(ent: EntradaPlan): Borrador {
   const g = ent.termino;
   if (!g) {
     if (nombreDesconocido(ent) || ent.kb.recuperador.terminosDesconocidos(ent.pregunta.sinModismos).length) {
-      b.partes.push('Ese término no está registrado en el glosario ni en la base de conocimientos del sistema.');
+      b.partes.push('Ese término no lo tengo registrado.');
       b.cierre = ent.textos.cierres.glosario;
       return b;
     }
@@ -349,15 +349,15 @@ export function planTrazabilidad(ent: EntradaPlan): Borrador {
   const productos = buscarEntidades(previo, ent.kb.entidades, ['PRODUCTO']);
   const e = productos[0] ?? ent.entidad;
   if (!e) {
-    b.partes.push('Las respuestas se construyen solo con la base de conocimientos técnica del sistema y con los registros del sistema (bitácora fitosanitaria, tareas y sensores). No se usa información de Internet.');
+    b.partes.push('Lo que le respondo viene de la guía técnica de la granja (literatura técnica del cultivo y la entrevista con el Ing. Paúl González) y de los registros de Sanidad de sus lotes, tareas y sensores. No uso información de Internet.');
     b.cierre = ent.textos.cierres.trazabilidad;
     return b;
   }
   const evid = seccionesDe(ent.kb, e, ['Evidencia utilizada', 'Fuentes']);
   b.entidad = e;
-  b.partes.push(`La información sobre ${e.nombre} proviene de los registros técnicos de la base de conocimientos del sistema, no de Internet ni de conocimiento general.`);
+  b.partes.push(`La información sobre ${e.nombre} viene de la guía técnica de la granja, no de Internet.`);
   const ev = evid.find((s) => normalizar(s.etiqueta) === 'evidencia utilizada');
-  if (ev) b.partes.push(`Según esos registros técnicos: ${limpiarTextoKb(ev.texto).split('\n').filter(Boolean).slice(0, 2).join(' ')}`);
+  if (ev) b.partes.push(`En concreto: ${limpiarTextoKb(ev.texto).split('\n').filter(Boolean).slice(0, 2).join(' ')}`);
   citar(b, evid);
   b.cierre = ent.textos.cierres.trazabilidad;
   return b;

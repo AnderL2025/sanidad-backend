@@ -139,7 +139,7 @@ export class ConstructorContexto {
       if (!insumo) return;
       const r = restringidos.find((x) => normalizar(insumo).includes(normalizar(x.nombre)));
       const clave = `${normalizar(insumo)}|${dia}`;
-      if (r && !out.has(clave)) out.set(clave, `Los registros del sistema indican una aplicación de ${insumo} el ${fechaCorta(dia)} (${detalle}); según la base de conocimientos, ${insumo} está prohibido o sin registro vigente en Ecuador.`);
+      if (r && !out.has(clave)) out.set(clave, `Hay registrada una aplicación de ${insumo} el ${fechaCorta(dia)} (${detalle}), pero el ${insumo.toLowerCase()} está prohibido o sin registro vigente en Ecuador.`);
     };
     for (const t of historial?.tareas ?? []) for (const i of t.insumos) revisar(i.nombre, diaLocal(t.fechaFinalizacion ?? t.fechaInicio ?? '1970-01-01'), `tarea ${t.id}`);
     for (const a of afs) for (const e of a.eventos) if (e.tipo === 'TRATAMIENTO' && e.estado !== 'ANULADO') revisar(e.insumo, diaLocal(e.fecha), `tratamiento de ${a.nombre}`);

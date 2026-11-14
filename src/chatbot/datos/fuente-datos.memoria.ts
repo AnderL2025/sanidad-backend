@@ -26,7 +26,7 @@ export class FuenteDatosMemoria implements FuenteDatos, FuenteLabores {
 
   async historialTareas(loteId: number): Promise<HistorialTareas> {
     if (this.d.historialFalla) {
-      return { origen: 'bitacora', tareas: [], aviso: 'No se pudo consultar el historial de tareas del lote; se usan solo los tratamientos y seguimientos de la bitácora fitosanitaria.' };
+      return { origen: 'bitacora', tareas: [], aviso: 'No pude consultar el historial de tareas del lote, así que solo uso los tratamientos y seguimientos registrados en Sanidad.' };
     }
     return { origen: 'bd_solo_lectura', tareas: this.d.tareas.filter((t) => t.loteId === loteId), aviso: null };
   }

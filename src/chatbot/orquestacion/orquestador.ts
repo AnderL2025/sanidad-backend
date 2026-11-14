@@ -11,7 +11,7 @@ import { algunoCoincide, comprender, valorConUnidad } from './comprension';
 import { contextoPrevio, loteEnTexto, numeroElegido, opcionesPrevias, recortarHistorial, terminoEnTexto, Turno } from './conversacion';
 import { AjustesIntenciones, clasificarIntencion, Intencion } from './intencion';
 import { limpiarTextoKb } from './kb-consultas';
-import { EntradaPlan } from './plan-comun';
+import { EntradaPlan, gramatica } from './plan-comun';
 import { menuLote, periodo, planComparacion, planEstadoGeneral, planEstadoLote, planFrecuencia, planHistorial, planLabores, planTendencias } from './plan-lote';
 import { planRiesgo, planSensores } from './plan-sensores';
 import { nombreDesconocido, planConversacion, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planSintomas, planTrazabilidad } from './plan-tecnico';
@@ -253,7 +253,8 @@ export class Orquestador {
               origen = 'borrador_validado';
               respuesta = base;
               validacion = vBase;
-              b.advertencias.push('La redacción del modelo no superó las validaciones; la respuesta se armó directamente con la base de conocimientos y los registros.');
+              // Solo al registro del servidor (sin texto de la pregunta): el usuario no ve avisos técnicos.
+              this.registro?.warn(JSON.stringify({ evento: 'chatbot_modelo_no_valido', proveedor: this.llm.nombre, reglas: extra.reglas_falladas_modelo }));
             } else {
               origen = 'limitacion_segura';
               respuesta = textos.limitacion_segura;
@@ -266,7 +267,7 @@ export class Orquestador {
         this.registro?.warn(JSON.stringify({ evento: 'chatbot_llm_error', proveedor: this.llm.nombre, codigo: err instanceof ErrorLlm ? err.codigo : 'desconocido' }));
         respuesta = textoBase(b);
         origen = 'borrador_sin_modelo';
-        b.advertencias.push('El modelo de lenguaje no está disponible; la respuesta se armó directamente con la base de conocimientos y los registros.');
+        // El usuario no ve ningún aviso: la respuesta sale del redactor del sistema. Queda en el log y en datos_usados.
         extra.error_modelo = m;
       }
     }
@@ -288,10 +289,10 @@ export class Orquestador {
       JSON.stringify({ evento: 'chatbot_respuesta', intencion: b.intencion, origen, regenerada, reglas_falladas: fallos(validacion).map((f) => f.regla), fuentes: b.fuentes.length, ms: Date.now() - t0 }),
     );
     return {
-      respuesta,
+      respuesta: gramatica(respuesta),
       intencion: b.intencion,
       fuentes: b.fuentes,
-      sugerencias: b.sugerencias,
+      sugerencias: b.sugerencias.map(gramatica),
       advertencias: [...new Set([...b.advertencias, ...b.limitaciones])],
       datos_usados,
     };

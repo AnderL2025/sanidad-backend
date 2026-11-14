@@ -4,8 +4,8 @@ import { AnalisisSensor, clasificar } from '../datos/sensores';
 import { Borrador, nuevoBorrador } from './borrador';
 import { algunoCoincide, valorConUnidad } from './comprension';
 import { Intencion } from './intencion';
-import { citar, citarDatos, comoLista, SeccionKb, seccionPorEtiqueta } from './kb-consultas';
-import { EntradaPlan, num, plantilla } from './plan-comun';
+import { accionesDeAlerta, citar, citarDatos, SeccionKb, seccionPorEtiqueta } from './kb-consultas';
+import { EntradaPlan, num, plantilla, unirLista } from './plan-comun';
 
 const CLASE: Record<string, string> = { favorable: 'favorable', aceptable: 'aceptable', desfavorable: 'desfavorable', critica: 'crítica' };
 
@@ -20,7 +20,7 @@ export function lineaSensor(a: AnalisisSensor): string {
   const nombre = a.nombre.charAt(0).toUpperCase() + a.nombre.slice(1);
   if (a.sinDatos || !a.ultima) return `- ${nombre}: el sensor no registra información.`;
   const ult = `última lectura ${num(a.ultima.valor, a.unidad)} el ${fechaHora(a.ultima.fecha)} (${antiguedad(a.ultima.horas)})${a.vigente ? '' : ', dato no actualizado'}`;
-  if (a.sinRango) return `- ${nombre}: ${ult}. La base de conocimientos no tiene un rango técnico validado para esta variable, por lo que no se interpreta como riesgo.`;
+  if (a.sinRango) return `- ${nombre}: ${ult}. Todavía no hay un rango validado para esta variable, así que no la interpreto como riesgo.`;
   const dia = a.serie[a.serie.length - 1];
   const tend = a.tendencia === 'insuficiente' ? '' : ` Tendencia en ${a.serie.length} días: ${a.tendencia === 'sube' ? 'en aumento' : a.tendencia === 'baja' ? 'en descenso' : 'estable'}.`;
   return `- ${nombre}: promedio de ${num(dia.promedio, a.unidad)} el ${fechaCorta(dia.dia)}; ${ult}. Clasificación: ${CLASE[a.clasificacion] ?? a.clasificacion}, ${a.motivo}.${tend}`;
@@ -35,8 +35,8 @@ function recomendacion(ent: EntradaPlan, b: Borrador, etiqueta: string) {
   const s = seccionPorEtiqueta(ent.kb, etiqueta);
   if (!s) return null;
   citar(b, [s]);
-  const acciones = s.texto.split('\n').filter((l) => /^\s*-/.test(l)).join('\n');
-  return acciones ? comoLista(acciones, 4) : null;
+  const acciones = accionesDeAlerta(s.texto);
+  return acciones.length ? `Conviene ${unirLista(acciones)}.` : null;
 }
 
 /** Riesgo fungoso, temperatura fuera de rango y relación con los registros (9_REGLAS_SENSORES.md). */
@@ -46,9 +46,9 @@ function interpretar(ent: EntradaPlan, b: Borrador, ss: AnalisisSensor[]) {
   const temp = ss.filter((s) => s.tipo === 'TEMPERATURA' && s.vigente && !s.sinRango);
   const humMala = hum.filter((s) => s.clasificacion === 'desfavorable' || s.clasificacion === 'critica');
   if (humMala.length && rangos.HUMEDAD?.umbral_riesgo_fungoso) {
-    b.partes.push(`Según la base de conocimientos: "${rangos.HUMEDAD.umbral_riesgo_fungoso.cita}". Estas condiciones indican un riesgo de enfermedades fungosas; no confirman que estén presentes.`);
+    b.partes.push(`${rangos.HUMEDAD.umbral_riesgo_fungoso.cita.replace(/\.?$/, '.')} Estas condiciones indican un riesgo de enfermedades fungosas, pero las lecturas no confirman ninguna enfermedad: para eso hay que revisar las plantas.`);
     const rec = recomendacion(ent, b, 'alerta 1');
-    if (rec) b.partes.push(`Recomendación preventiva de la base de conocimientos:\n${rec}`);
+    if (rec) b.partes.push(rec);
     const s06 = ent.kb.fragmentos.find((f) => f.archivo === ent.kb.rangos.fuente && f.entidad === 'Humedad relativa');
     if (s06) citar(b, [{ etiqueta: 'Humedad elevada', texto: '', fragmento: s06 }]);
   } else if (hum.length) {
@@ -57,12 +57,12 @@ function interpretar(ent: EntradaPlan, b: Borrador, ss: AnalisisSensor[]) {
   const tempMala = temp.filter((s) => s.clasificacion === 'desfavorable' || s.clasificacion === 'critica');
   if (tempMala.length) {
     const rec = recomendacion(ent, b, 'alerta 2');
-    b.partes.push(`La temperatura está fuera del rango documentado. ${rec ? `La base de conocimientos recomienda:\n${rec}` : ''}`.trim());
+    b.partes.push(`La temperatura está fuera del rango recomendado. ${rec ?? ''}`.trim());
   }
   const registradas = (ent.datos?.resumen?.activas ?? []).filter((a) => a.tipo === 'ENFERMEDAD');
   if (registradas.length) {
     b.registradas.push(...registradas.map((a) => a.nombre));
-    b.partes.push(`Según los registros del sistema, el lote tiene afectaciones activas confirmadas: ${[...new Set(registradas.map((a) => a.nombre))].join(', ')}. Los datos ambientales no cambian esos registros.`);
+    b.partes.push(`En el lote ya hay registradas afectaciones activas de ${unirLista([...new Set(registradas.map((a) => a.nombre.toLowerCase()))])}, confirmadas por inspección; las lecturas no cambian eso.`);
   }
   if (ss.length && !ss.some((s) => s.vigente)) {
     b.limitaciones.push(`Las lecturas disponibles no son recientes (la última es del ${fechaCorta(ss.map((s) => s.ultima?.fecha ?? '1970-01-01').sort().pop()!)}); no reflejan las condiciones actuales.`);
@@ -78,7 +78,7 @@ export function planSensores(ent: EntradaPlan, intencion: Intencion = 'sensores'
   // Variables que el sistema no mide (humedad del suelo, viento…): se aclara y no se inventa un valor.
   const noMedida = Object.entries((cfg.variables_no_monitoreadas ?? {}) as Record<string, string>).find(([p]) => txt.includes(normalizar(p)));
   if (noMedida) {
-    b.partes.push(`El sistema no registra la ${noMedida[1]} como variable: los sensores registrados miden temperatura ambiente, humedad relativa del aire y pH, y la base de conocimientos solo tiene rangos para temperatura y humedad relativa. Por eso no es posible indicar un valor de ${noMedida[1]}.`);
+    b.partes.push(`La ${noMedida[1]} no se mide en la granja: los sensores miden temperatura ambiente, humedad relativa del aire y pH, y solo hay rangos validados para temperatura y humedad relativa. Por eso no puedo darte un valor de ${noMedida[1]}.`);
     b.cierre = '¿Desea consultar la temperatura o la humedad relativa registradas?';
     b.sugerencias = [`Condiciones ambientales de ${ent.lote ? `${ent.lote.nombre} (${ent.lote.codigo})` : 'los lotes'}`];
     return b;
@@ -91,18 +91,18 @@ export function planSensores(ent: EntradaPlan, intencion: Intencion = 'sensores'
     const r = rangos[tipo];
     b.extraContexto.push(String(v.valor));
     if (!r || r.sin_rango_validado) {
-      b.partes.push(`La base de conocimientos aún no tiene rangos técnicos validados para el ${r?.nombre ?? 'esa variable'} en el cultivo de guanábana de esta granja. Por eso no es posible interpretar el valor de ${num(v.valor)} como un riesgo fitosanitario ni como un problema.`);
-      b.partes.push('Se recomienda consultar al técnico responsable, que debe confirmar los rangos aplicables.');
+      b.partes.push(`Todavía no hay rangos validados para el ${r?.nombre ?? 'esa variable'} en el cultivo de guanábana de esta granja, así que no puedo decir si ${num(v.valor)} es un riesgo o un problema.`);
+      b.partes.push('Lo mejor es consultarlo con el técnico responsable, que es quien debe confirmar esos rangos.');
       const s = ent.kb.fragmentos.find((f) => f.archivo === ent.kb.rangos.fuente);
       if (s) citar(b, [{ etiqueta: 'Variables utilizadas', texto: '', fragmento: s }]);
     } else {
       const c = clasificar(r, v.valor, [{ dia: 'x', promedio: v.valor, min: v.valor, max: v.valor, n: 1 }]);
       const ref = r.rango_recomendado ?? r.rango_habitual!;
-      b.partes.push(`Un valor de ${num(v.valor, r.unidad)} de ${r.nombre} está ${c?.motivo ?? 'sin clasificar'}; con una sola lectura la condición se clasifica como ${CLASE[c?.clasificacion ?? ''] ?? 'sin clasificar'}. El rango de referencia de la base de conocimientos es de ${ref.min} a ${ref.max} ${r.unidad}.`);
+      b.partes.push(`Un valor de ${num(v.valor, r.unidad)} de ${r.nombre} está ${c?.motivo ?? 'sin clasificar'}; con una sola lectura la condición se considera ${CLASE[c?.clasificacion ?? ''] ?? 'sin clasificar'}. El rango de referencia es de ${ref.min} a ${ref.max} ${r.unidad}.`);
       if (tipo === 'HUMEDAD' && r.umbral_riesgo_fungoso && v.valor > r.umbral_riesgo_fungoso.valor) {
-        b.partes.push(`Según la base de conocimientos: "${r.umbral_riesgo_fungoso.cita}". Un valor aislado no confirma ninguna enfermedad; el riesgo aumenta si se mantiene varios días.`);
+        b.partes.push(`${r.umbral_riesgo_fungoso.cita.replace(/\.?$/, '.')} Un valor aislado no confirma ninguna enfermedad; el riesgo aumenta si se mantiene varios días.`);
         const rec = recomendacion(ent, b, 'alerta 1');
-        if (rec) b.partes.push(`Recomendación preventiva:\n${rec}`);
+        if (rec) b.partes.push(rec);
       }
       const frag = ent.kb.fragmentos.find((f) => f.archivo === ent.kb.rangos.fuente && f.entidad && normalizar(r.nombre).startsWith(normalizar(f.entidad)));
       if (frag) citar(b, [{ etiqueta: r.rango_recomendado ? 'Rango recomendado' : 'Rango habitual', texto: '', fragmento: frag }]);
@@ -113,11 +113,11 @@ export function planSensores(ent: EntradaPlan, intencion: Intencion = 'sensores'
   if (!v && algunoCoincide(txt, ['ideal', 'recomendad*', 'rango*', 'optim*', 'normal'])) {
     const lineas: string[] = [];
     for (const r of Object.values(rangos)) {
-      if (r.sin_rango_validado) lineas.push(`- ${r.nombre}: sin rango técnico validado en la base de conocimientos.`);
+      if (r.sin_rango_validado) lineas.push(`- ${r.nombre}: todavía no tiene un rango validado.`);
       else if (r.rango_recomendado) lineas.push(`- ${r.nombre}: rango recomendado de ${r.rango_recomendado.min} a ${r.rango_recomendado.max} ${r.unidad}.`);
       else if (r.rango_habitual) lineas.push(`- ${r.nombre}: rango habitual de ${r.rango_habitual.min} a ${r.rango_habitual.max} ${r.unidad}${r.umbral_riesgo_fungoso ? `; por encima del ${r.umbral_riesgo_fungoso.valor} ${r.unidad} durante varios días aumenta el riesgo de enfermedades fungosas` : ''}.`);
     }
-    b.partes.push(`Según la base de conocimientos:\n${lineas.join('\n')}`);
+    b.partes.push(`Estos son los rangos de referencia para el cultivo:\n${lineas.join('\n')}`);
     for (const f of ent.kb.fragmentos.filter((x) => x.archivo === ent.kb.rangos.fuente && x.entidad)) citar(b, [{ etiqueta: 'Rangos', texto: '', fragmento: f } as SeccionKb]);
   }
 
@@ -130,7 +130,7 @@ export function planSensores(ent: EntradaPlan, intencion: Intencion = 'sensores'
       for (const id of lotes) {
         const del = ss.filter((s) => s.loteId === id);
         const lineas = del.map(lineaSensor);
-        b.partes.push(`Según los sensores registrados en ${nombreLote(ent, id)}:\n${lineas.join('\n')}`);
+        b.partes.push(`Lecturas de los sensores en ${nombreLote(ent, id)}:\n${lineas.join('\n')}`);
         b.hechos.push(...lineas);
         citarDatos(b, `Sensores de ${nombreLote(ent, id)}`);
       }

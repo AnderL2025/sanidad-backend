@@ -48,7 +48,7 @@ export class HistorialTareasSql {
       return {
         origen: 'bitacora',
         tareas: [],
-        aviso: 'No se pudo consultar el historial de tareas del lote; se usan solo los tratamientos y seguimientos de la bitácora fitosanitaria.',
+        aviso: 'No pude consultar el historial de tareas del lote, así que solo uso los tratamientos y seguimientos registrados en Sanidad.',
       };
     }
   }

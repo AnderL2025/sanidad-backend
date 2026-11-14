@@ -5,8 +5,8 @@
   "saludo": "¡Hola! {presentacion}\n\nPuedo ayudarle con enfermedades, plagas, productos fitosanitarios, lecturas de los sensores, actividades registradas y el estado de los lotes. ¿Qué le gustaría consultar?",
   "cierre": "Ha sido un gusto ayudarle.\n\nCuando lo necesite, puedo consultar enfermedades, plagas, productos, sensores, actividades del cultivo o el estado de los lotes.\n\nEstoy disponible para asistirle cuando lo necesite.",
   "limitacion_segura": "No existe suficiente información registrada para emitir una respuesta confiable a esta consulta.\n\n¿Desea indicar el lote, la enfermedad o la plaga que le interesa para revisar nuevamente la información disponible?",
-  "sin_info_entidad": "No existe información registrada sobre esa enfermedad o plaga dentro de la base de conocimientos del sistema, por lo que no es posible indicar síntomas, productos ni tratamientos para ella.",
-  "sin_info_general": "No existe información registrada en la base de conocimientos del sistema para responder esa consulta.",
+  "sin_info_entidad": "No tengo información sobre esa enfermedad o plaga, así que no puedo darle síntomas, productos ni tratamientos para ella.",
+  "sin_info_general": "No tengo información para responder eso.",
   "incompleta": {
     "texto": "Necesito un poco más de información para ayudarle.",
     "preguntas": ["¿Qué parte de la planta está afectada?", "¿Observa manchas?", "¿Hay insectos?", "¿Las hojas se caen?", "¿El problema está en hojas, flores o frutos?"],

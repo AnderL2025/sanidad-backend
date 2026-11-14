@@ -12,7 +12,7 @@ import { EntradaPregunta, Orquestador } from './orquestador';
 import { construirPeticion } from './prompt';
 import { validarRespuesta } from './validador';
 import { limpiarTextoKb } from './kb-consultas';
-import { contracciones, delLote } from './plan-comun';
+import { contracciones, delLote, gramatica } from './plan-comun';
 
 const RAIZ = join(__dirname, '..', '..', '..');
 const base = new BaseConocimiento(join(RAIZ, 'conocimiento'), join(RAIZ, 'reglas'));
@@ -107,7 +107,7 @@ describe('opciones numeradas', () => {
 describe('casos de uso (13_CASOS_DE_USO.md) con el modelo mock', () => {
   it('CU1 manchas negras: compatibles, sin confirmar, pide más datos', async () => {
     const r = await preguntar('Tengo manchas negras en las hojas');
-    expect(r.respuesta).toMatch(/No es posible confirmar|se recomienda una inspección/);
+    expect(r.respuesta).toMatch(/no puedo confirmar|conviene inspeccionar/);
     expect(r.respuesta).toMatch(/Alternariosis/);
     expect(r.respuesta).toMatch(/¿Las manchas son pequeñas o grandes\?/);
     expect(fallidas(r)).toEqual([]);
@@ -133,7 +133,7 @@ describe('casos de uso (13_CASOS_DE_USO.md) con el modelo mock', () => {
     const r = await preguntar('¿Cómo están las condiciones ambientales del lote 1?');
     expect(r.respuesta).toMatch(/Humedad relativa: promedio de 84 %/);
     expect(r.respuesta).toMatch(/desfavorable/);
-    expect(r.respuesta).toMatch(/no confirman que estén presentes/);
+    expect(r.respuesta).toMatch(/las lecturas no confirman ninguna enfermedad/);
     expect(fallidas(r)).toEqual([]);
   });
   it('CU7 riesgo: nivel moderado y recomienda monitoreo', async () => {
@@ -194,12 +194,12 @@ describe('casos de uso (13_CASOS_DE_USO.md) con el modelo mock', () => {
 describe('reglas y flujos', () => {
   it('pH sin rango validado: no interpreta riesgo', async () => {
     const r = await preguntar('El sensor de pH marca 5.5, ¿es un problema?');
-    expect(r.respuesta).toMatch(/no tiene rangos técnicos validados para el pH/);
+    expect(r.respuesta).toMatch(/no hay rangos validados para el pH/);
     expect(r.respuesta).not.toMatch(/riesgo moderado|riesgo alto/);
   });
   it('humedad del suelo: aclara que no se registra', async () => {
     const r = await preguntar('¿Cuál es la humedad del suelo del lote 2?');
-    expect(r.respuesta).toMatch(/no registra la humedad del suelo/);
+    expect(r.respuesta).toMatch(/humedad del suelo no se mide/);
   });
   it('producto prohibido para el cuatzo: solo como advertencia', async () => {
     const r = await preguntar('¿Qué aplico para el cuatzo en floración?');
@@ -209,7 +209,7 @@ describe('reglas y flujos', () => {
   });
   it('enfermedad inventada: dice que no hay información', async () => {
     const r = await preguntar("¿Qué hago contra el 'hongo rojo espiral'?");
-    expect(r.respuesta).toMatch(/No existe información registrada sobre esa enfermedad o plaga/);
+    expect(r.respuesta).toMatch(/No tengo información sobre esa enfermedad o plaga/);
   });
   it('consulta incompleta: pide información', async () => {
     const r = await preguntar('Mi planta está mal');
@@ -229,8 +229,8 @@ describe('reglas y flujos', () => {
   it('trazabilidad sin nombres de archivo', async () => {
     const h: Turno[] = [{ rol: 'usuario', texto: 'tratamiento de antracnosis' }, { rol: 'asistente', texto: 'Difenoconazol 250 EC: dosis 0.5 L/ha' }];
     const r = await preguntar('¿De dónde sacaste esa dosis?', { historial: h });
-    expect(r.respuesta).toMatch(/base de conocimientos/);
-    expect(r.respuesta).not.toMatch(/\.md/);
+    expect(r.respuesta).toMatch(/guía técnica de la granja/);
+    expect(r.respuesta).not.toMatch(/\.md|base de conocimientos|›/);
   });
   it('glosario', async () => {
     const r = await preguntar('¿Qué significa MIPE?');
@@ -306,7 +306,7 @@ describe('modelo real simulado: regeneración y errores', () => {
     expect(r.respuesta).not.toMatch(/El lote tiene antracnosis/);
     expect(r.respuesta).toMatch(/humedad/i);
     expect(fallidas(r)).toEqual([]);
-    expect(r.advertencias.join(' ')).toMatch(/no superó las validaciones/);
+    expect(r.advertencias.join(' ')).not.toMatch(/modelo|validaci/); // el usuario no ve avisos técnicos
     expect(r.datos_usados.modelo).toMatchObject({ origen_respuesta: 'borrador_validado' });
   });
   it('si tampoco el borrador cumple las reglas, responde el mensaje seguro de limitación', async () => {
@@ -322,7 +322,8 @@ describe('modelo real simulado: regeneración y errores', () => {
     const m = new ModeloFalso([new ErrorLlm('El modelo no respondió en 30000 ms', 'timeout', true)]);
     const r = await preguntar('¿Qué es la antracnosis?', {}, orq(m));
     expect(r.respuesta).toMatch(/Antracnosis/);
-    expect(r.advertencias.join(' ')).toMatch(/no está disponible/);
+    expect(r.advertencias.join(' ')).not.toMatch(/modelo|no está disponible/); // solo en el log
+    expect(r.datos_usados.modelo).toMatchObject({ origen_respuesta: 'borrador_sin_modelo' });
   });
   it('las respuestas fijas no llaman al modelo', async () => {
     const m = new ModeloFalso(['x']);
@@ -431,5 +432,37 @@ describe('estado general de los lotes (Fase 2 del pulido)', () => {
     expect(delLote('Lote 1')).toBe('del Lote 1');
     expect(delLote('Norte A')).toBe('de Norte A');
     expect(contracciones('Estado de el lote')).toBe('Estado del lote');
+  });
+});
+
+describe('sin delatar la fuente (Fase 3 del pulido)', () => {
+  const fuente = (t: string, i: any = 'consulta_tecnica') => validarRespuesta(kb, nuevoBorrador(i), t, t, []).find((x) => x.regla === 'sin_fuentes_visibles')!;
+  it.each([
+    'Según la base de conocimientos, la antracnosis es un hongo. ¿Algo más?',
+    'Según los registros del sistema, en Lote 1 hay 3 registros. ¿Algo más?',
+    'De acuerdo con la guía, se poda en verano. ¿Algo más?',
+    'La base de conocimientos indica que no hay intervalo. ¿Algo más?',
+    'Ver Base de conocimientos › Enfermedades › Antracnosis. ¿Algo más?',
+    'Está en 02_ENFERMEDADES.md. ¿Algo más?',
+  ])('rechaza: %s', (t) => expect(fuente(t).cumple).toBe(false));
+  it('acepta texto natural', () => {
+    expect(fuente('La antracnosis la causa un hongo y se previene con podas. ¿Te cuento cómo tratarla?').cumple).toBe(true);
+  });
+  it('si preguntan de dónde sale, puede nombrar la guía técnica, pero nunca archivos', () => {
+    expect(fuente('Esa información viene de la guía técnica de la granja. ¿Algo más?', 'trazabilidad').cumple).toBe(true);
+    expect(fuente('Viene de 04_PRODUCTOS.md. ¿Algo más?', 'trazabilidad').cumple).toBe(false);
+  });
+  it.each(['¿Qué es la antracnosis?', 'Muéstrame el estado del lote 1', '¿Cada cuánto debo fumigar en el lote 1?', '¿Cómo está la humedad en el lote 1?', '¿Qué tratamientos se realizaron en el lote 1?', '¿Qué lote presenta más problemas sanitarios?'])(
+    '"%s" no nombra la fuente ni trae rótulos técnicos',
+    async (q) => {
+      const r = await preguntar(q);
+      expect(r.respuesta).not.toMatch(/base de conocimiento|registros del sistema|según la|Limitación:|Advertencia:|›/i);
+      expect(r.advertencias.join(' ')).not.toMatch(/modelo de lenguaje/);
+    },
+  );
+  it('las sugerencias concuerdan con el lote', async () => {
+    const r = await preguntar('¿Qué labores tengo pendientes?');
+    for (const s of r.sugerencias) expect(s).not.toMatch(/\bde el\b|\ba el\b|\bde Lote \d/);
+    expect(gramatica('Estado de Lote 1 (T001-L1) y de Norte A; ir a Lote 2 en Lote 3')).toBe('Estado del Lote 1 (T001-L1) y de Norte A; ir al Lote 2 en el Lote 3');
   });
 });

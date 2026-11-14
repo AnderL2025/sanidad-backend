@@ -173,13 +173,13 @@ export function analizarSensor(s: SensorLecturas, rangos: RangosSensores, ahora:
   }
   if (base.sinRango) {
     base.clasificacion = 'sin_rango';
-    base.motivo = 'la base de conocimientos no tiene un rango validado para esta variable';
+    base.motivo = 'todavía no hay un rango validado para esta variable';
     return base;
   }
   const c = clasificar(v, base.valorActual, base.serie);
   if (!c) {
     base.clasificacion = 'sin_rango';
-    base.motivo = 'la base de conocimientos no tiene un rango validado para esta variable';
+    base.motivo = 'todavía no hay un rango validado para esta variable';
     return base;
   }
   base.clasificacion = c.clasificacion;

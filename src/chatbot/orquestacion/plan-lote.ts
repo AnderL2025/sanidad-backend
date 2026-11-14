@@ -4,7 +4,7 @@ import { AfectacionInfo, TareaHistorial } from '../datos/tipos';
 import { Borrador, nuevoBorrador } from './borrador';
 import { algunoCoincide, coincide } from './comprension';
 import { Intencion } from './intencion';
-import { citar, citarDatos, limpiarTextoKb, SeccionKb, seccionPorEtiqueta as seccionKb } from './kb-consultas';
+import { accionesDeAlerta, citar, citarDatos, limpiarTextoKb, SeccionKb, seccionPorEtiqueta as seccionKb } from './kb-consultas';
 import { delLote, diasTxt, EntradaPlan, insumoTxt, num, plantilla, unirLista } from './plan-comun';
 import { lineaAfectacion } from './plan-tecnico';
 import { lineaSensor } from './plan-sensores';
@@ -35,7 +35,8 @@ function alertaKb(ent: EntradaPlan, b: Borrador, etiqueta: string, texto: string
   const s = seccionPorEtiqueta(ent, etiqueta);
   if (!s) return;
   const lineas = limpiarTextoKb(s.texto).split('\n').filter((l) => /^\s*-/.test(l)).map((l) => l.trim());
-  b.advertencias.push(`${texto}${lineas.length ? ` La base de conocimientos recomienda: ${lineas.map((l) => l.replace(/^-\s*/, '').replace(/\.$/, '')).join('; ')}.` : ''}`);
+  const acciones = accionesDeAlerta(lineas.join('\n'));
+  b.advertencias.push(`${texto}${acciones.length ? ` Conviene ${unirLista(acciones)}.` : ''}`);
   citar(b, [s]);
 }
 
@@ -43,7 +44,7 @@ function alertaKb(ent: EntradaPlan, b: Borrador, etiqueta: string, texto: string
 function respuestaACorreccion(ent: EntradaPlan, b: Borrador) {
   const d = ent.datos?.discrepancias ?? [];
   if (!d.length || !algunoCoincide(ent.pregunta.normal, ['fue correct*', 'estuvo bien', 'hice bien', 'es correct*', 'esta bien', 'estuvo correct*'])) return;
-  b.partes.push('Esa aplicación no puede considerarse correcta según la base de conocimientos: el registro del sistema se mantiene como un hecho, pero el producto aplicado está prohibido o sin registro vigente en Ecuador. Se recomienda informar al docente responsable y realizar una inspección del lote.');
+  b.partes.push('No, esa aplicación no puede considerarse correcta: el producto que se aplicó está prohibido o sin registro vigente en Ecuador. El registro queda como constancia de lo que se hizo; lo recomendable es avisar al docente responsable y revisar el lote.');
 }
 
 export function planEstadoLote(ent: EntradaPlan): Borrador {
@@ -52,7 +53,7 @@ export function planEstadoLote(ent: EntradaPlan): Borrador {
   const lote = ent.lote!;
   citarDatos(b, `Bitácora fitosanitaria de ${lote.nombre}`);
   respuestaACorreccion(ent, b);
-  b.partes.push(`Estado fitosanitario de ${lote.nombre} (${lote.codigo}), según los registros del sistema:`);
+  b.partes.push(`Así está ${lote.nombre} (${lote.codigo}):`);
   if (!r || r.total === 0) {
     b.partes.push(`No existen registros fitosanitarios para ${lote.nombre}.`);
   } else {
@@ -132,7 +133,7 @@ export function planHistorial(ent: EntradaPlan): Borrador {
   const h = ent.datos?.historial;
   respuestaACorreccion(ent, b);
   const realizadas = (h?.tareas ?? []).filter((t) => t.estado === 'FINALIZADA' && enPeriodo(diaLocal(t.fechaFinalizacion ?? t.fechaInicio ?? '1970-01-01')));
-  b.partes.push(`Actividades registradas en ${lote.nombre} (${lote.codigo})${per ? ` durante ${per.nombre} (${fechaCorta(per.desde)} al ${fechaCorta(per.hasta)})` : ''}, según el contexto operativo entregado por la aplicación:`);
+  b.partes.push(`Actividades registradas en ${lote.nombre} (${lote.codigo})${per ? ` durante ${per.nombre} (${fechaCorta(per.desde)} al ${fechaCorta(per.hasta)})` : ''}:`);
   if (h && h.origen !== 'bitacora') {
     citarDatos(b, `Historial de tareas de ${lote.nombre} (ERP agronómico, solo lectura)`);
     if (!realizadas.length) b.partes.push('No se encontraron actividades realizadas en ese periodo.');
@@ -151,9 +152,9 @@ export function planHistorial(ent: EntradaPlan): Borrador {
   citarDatos(b, `Bitácora fitosanitaria de ${lote.nombre}`);
   if (tratos.length) {
     const t = tratos.map((x) => `- ${fechaCorta(x.dia)}: tratamiento de ${x.objetivo} en ${x.planta} con ${insumoTxt(ent.kb, x.insumo)}${x.dosis != null ? ` (${num(x.dosis)} ${x.unidad ?? ''})`.trimEnd() : ''}.`);
-    b.partes.push(`Tratamientos registrados en la bitácora fitosanitaria:\n${t.join('\n')}`);
+    b.partes.push(`Tratamientos registrados:\n${t.join('\n')}`);
     b.hechos.push(...t);
-  } else b.partes.push('No hay tratamientos registrados en la bitácora fitosanitaria en ese periodo.');
+  } else b.partes.push('No hay tratamientos registrados en ese periodo.');
   for (const d of ent.datos?.discrepancias ?? []) b.advertencias.push(d);
   b.limitaciones.push(...(ent.datos?.avisos ?? []));
   cierre(ent, b, 'historial_lote');
@@ -161,9 +162,9 @@ export function planHistorial(ent: EntradaPlan): Borrador {
 }
 
 const TEXTO_COMPARACION: Record<string, string> = {
-  similar: 'es similar al intervalo de la guía',
-  mas_corto: 'es bastante más corto que el intervalo de la guía',
-  mas_largo: 'es bastante más largo que el intervalo de la guía',
+  similar: 'es similar a lo recomendado',
+  mas_corto: 'es un intervalo bastante más corto (se aplica más seguido) de lo recomendado',
+  mas_largo: 'es un intervalo bastante más largo (se aplica menos seguido) de lo recomendado',
 };
 
 export function planFrecuencia(ent: EntradaPlan): Borrador {
@@ -177,10 +178,10 @@ export function planFrecuencia(ent: EntradaPlan): Borrador {
   } else {
     const t = f.total;
     const lista = f.aplicaciones.map((a) => `- ${fechaCorta(a.dia)}: ${a.tipoTarea ?? 'tratamiento de la bitácora'}${a.insumos.length ? ` con ${a.insumos.map((x) => insumoTxt(ent.kb, x)).join(', ')}` : ''}${a.objetivo ? ` (para ${a.objetivo})` : ' (la tarea no especifica qué se trataba)'}.`);
-    b.partes.push(`Según los registros del sistema, en ${lote.nombre} se realizaron ${t.cantidad} aplicación(es)${sobre} en ${t.dias.length} día(s) distinto(s):\n${lista.join('\n')}`);
+    b.partes.push(`En ${lote.nombre} se hicieron ${t.cantidad} ${t.cantidad === 1 ? 'aplicación' : 'aplicaciones'}${sobre} en ${t.dias.length} ${t.dias.length === 1 ? 'día' : 'días distintos'}:\n${lista.join('\n')}`);
     b.hechos.push(...lista);
     if (t.intervaloMedio != null) {
-      const s = `Intervalos reales entre aplicaciones: ${t.intervalos.join(', ')} días; intervalo medio: ${num(t.intervaloMedio)} días. Última aplicación: ${fechaCorta(t.ultima!)} (${t.diasDesdeUltima === 0 ? 'hoy' : `hace ${diasTxt(t.diasDesdeUltima!)}`}).`;
+      const s = `Entre una aplicación y otra pasaron ${unirLista(t.intervalos.map(String))} días, es decir, en promedio se aplicó cada ${num(t.intervaloMedio)} días. La última fue el ${fechaCorta(t.ultima!)} (${t.diasDesdeUltima === 0 ? 'hoy' : `hace ${diasTxt(t.diasDesdeUltima!)}`}).`;
       b.partes.push(s);
       b.hechos.push(s);
     } else {
@@ -190,31 +191,31 @@ export function planFrecuencia(ent: EntradaPlan): Borrador {
     }
     for (const p of f.porProducto) {
       if (!p.guia) {
-        b.partes.push(`Para ${p.producto}, la base de conocimientos no establece un intervalo de aplicación, por lo que no es posible compararlo con una frecuencia recomendada.`);
+        b.partes.push(`Para ${p.producto} no hay un intervalo de aplicación establecido, así que no hay con qué comparar.`);
         continue;
       }
       const fr = seccionPorEtiqueta(ent, 'frecuencia de aplicacion');
       if (fr && fr.fragmento.entidad === p.guia.producto) citar(b, [fr]);
       if (p.guia.intervalo_dias == null) {
-        b.partes.push(`Para ${p.producto}, la base de conocimientos indica: "${p.guia.cita}" Es decir, la guía no fija un intervalo, por lo que no corresponde compararlo con uno.`);
+        b.partes.push(`Para ${p.producto} no hay un intervalo fijo de aplicación${p.guia.reinspeccion_dias != null ? `; lo que se hace es revisar el resultado unos ${p.guia.reinspeccion_dias} días después de aplicar` : ''}.`);
         if (p.guia.reinspeccion_dias != null && p.calculo.diasDesdeUltima != null && p.calculo.diasDesdeUltima < p.guia.reinspeccion_dias) {
-          b.partes.push(`La última aplicación de ${p.producto} fue ${p.calculo.diasDesdeUltima === 0 ? 'hoy' : `hace ${diasTxt(p.calculo.diasDesdeUltima)}`}; según la guía, la reinspección se realiza aproximadamente a los ${p.guia.reinspeccion_dias} días. Se sugiere inspeccionar antes de repetir la aplicación.`);
+          b.partes.push(`La última aplicación de ${p.producto} fue ${p.calculo.diasDesdeUltima === 0 ? 'hoy' : `hace ${diasTxt(p.calculo.diasDesdeUltima)}`}, y el resultado se revisa a los ${p.guia.reinspeccion_dias} días aproximadamente, así que conviene inspeccionar antes de repetir.`);
         }
         continue;
       }
       if (p.comparacion === 'una_sola_aplicacion') {
-        b.partes.push(`Para ${p.producto}, la guía indica un intervalo de ${p.guia.intervalo_dias} días, pero solo hay una aplicación registrada; no es posible comparar.`);
+        b.partes.push(`Para ${p.producto} se recomienda aplicar cada ${p.guia.intervalo_dias} días, pero solo hay una aplicación registrada, así que todavía no se puede comparar.`);
       } else if (TEXTO_COMPARACION[p.comparacion]) {
-        b.partes.push(`Para ${p.producto}, la guía indica un intervalo de ${p.guia.intervalo_dias} días ("${p.guia.cita}"). El intervalo real medio (${num(p.calculo.intervaloMedio)} días) ${TEXTO_COMPARACION[p.comparacion]}.`);
+        b.partes.push(`Para ${p.producto} se recomienda aplicar cada ${p.guia.intervalo_dias} días, y en el lote se ha aplicado en promedio cada ${num(p.calculo.intervaloMedio)} días: ${TEXTO_COMPARACION[p.comparacion]}.`);
         if (p.comparacion !== 'similar') {
-          b.partes.push(`Sugerencia: revisar la frecuencia de aplicación de ${p.producto} con el docente responsable, quien puede ajustarla en la planificación del ERP. Yo no creo ni modifico tareas.`);
+          b.partes.push(`Conviene revisar esa frecuencia con el docente responsable, que es quien la ajusta en la planificación del ERP (yo no creo ni modifico tareas).`);
         }
       }
     }
     if (f.sinObjetivo > 0) b.limitaciones.push(`${f.sinObjetivo} tarea(s) de aplicación no especifican qué enfermedad o plaga se trataba; no es posible asociarlas a un problema concreto.`);
-    if (f.origen === 'bitacora') b.limitaciones.push('El cálculo usa solo los tratamientos de la bitácora fitosanitaria; no incluye otras tareas del ERP.');
+    if (f.origen === 'bitacora') b.limitaciones.push('Para este cálculo solo conté los tratamientos registrados en Sanidad, no otras tareas del ERP.');
   }
-  b.partes.push('Recuerde que la base de conocimientos prioriza el monitoreo y las prácticas preventivas antes de repetir aplicaciones químicas.');
+  b.partes.push('Antes de repetir una aplicación química conviene revisar las plantas y reforzar las prácticas preventivas.');
   b.limitaciones.push(...(ent.datos?.avisos ?? []).filter((a) => !b.limitaciones.includes(a)));
   for (const d of ent.datos?.discrepancias ?? []) b.advertencias.push(d);
   cierre(ent, b, 'frecuencia_aplicaciones');

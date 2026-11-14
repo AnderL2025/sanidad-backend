@@ -51,8 +51,9 @@ export function nuevoBorrador(intencion: Intencion, x: Partial<Borrador> = {}): 
 /** Texto base del borrador: partes + limitaciones + advertencias + menú + cierre. */
 export function textoBase(b: Borrador): string {
   const out = [...b.partes];
-  if (b.limitaciones.length) out.push(b.limitaciones.map((l) => `Limitación: ${l}`).join('\n'));
-  if (b.advertencias.length) out.push(b.advertencias.map((a) => `Advertencia: ${a}`).join('\n'));
+  // Avisos de seguridad y datos faltantes como frases normales dentro del texto (sin rótulos técnicos).
+  if (b.advertencias.length) out.push([...new Set(b.advertencias)].join(' '));
+  if (b.limitaciones.length) out.push([...new Set(b.limitaciones)].join(' '));
   if (b.menu && b.sugerencias.length) out.push(b.sugerencias.map((s, i) => `${i + 1}. ${s}`).join('\n'));
   if (b.cierre) out.push(b.cierre);
   return out.filter((x) => x && x.trim()).join('\n\n');

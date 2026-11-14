@@ -141,3 +141,19 @@ export function seccionPorEtiqueta(kb: Instantanea, contiene: string): SeccionKb
   for (const f of kb.fragmentos) for (const s of f.secciones) if (normalizar(s.etiqueta).includes(n)) return { etiqueta: s.etiqueta, texto: s.texto, fragmento: f };
   return null;
 }
+
+/**
+ * Acciones de una alerta del conocimiento, redactadas para el usuario: "Recomendar inspección inmediata" → "hacer una
+ * inspección inmediata", "Sugerir revisar hojas y frutos" → "revisar hojas y frutos". Se descartan las viñetas que son
+ * instrucciones para el asistente ("Advertir…", "Informar…").
+ */
+export function accionesDeAlerta(texto: string): string[] {
+  return texto
+    .split('\n')
+    .filter((l) => /^\s*[-•]/.test(l))
+    .map((l) => l.replace(/^\s*[-•]\s*/, '').replace(/\.$/, '').trim())
+    .filter((l) => l && !/^(advertir|informar|indicar|explicar|mencionar)\b/i.test(l))
+    .map((l) => l.replace(/^(recomendar|sugerir|proponer)\s+/i, ''))
+    .map((l) => (/^inspecci[oó]n\b/i.test(l) ? `hacer una ${l}` : l))
+    .map((l) => l.charAt(0).toLowerCase() + l.slice(1));
+}

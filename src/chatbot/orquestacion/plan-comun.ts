@@ -27,7 +27,7 @@ export function insumoTxt(kb: Instantanea, nombre: string | null | undefined): s
   if (!nombre) return 'sin producto registrado';
   const n = normalizar(nombre);
   const r = ((kb.ajustes.validacion?.productos_restringidos ?? []) as { nombre: string }[]).some((x) => n.includes(normalizar(x.nombre)));
-  return r ? `${nombre} (producto prohibido o sin registro vigente según la base de conocimientos)` : nombre;
+  return r ? `${nombre} (producto prohibido o sin registro vigente)` : nombre;
 }
 
 export function plantilla(t: string, v: Record<string, string | number>): string {
@@ -59,4 +59,15 @@ export function contracciones(t: string): string {
 /** "a, b y c". */
 export function unirLista(xs: string[]): string {
   return xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`;
+}
+
+/**
+ * Concordancia final de textos y sugerencias: "de el" → "del", "a el" → "al", "de Lote 1" → "del Lote 1",
+ * "en Lote 1" → "en el Lote 1", "a Lote 1" → "al Lote 1". Nombres como "Norte A" no cambian ("de Norte A").
+ */
+export function gramatica(t: string): string {
+  return contracciones(t)
+    .replace(/\b([Dd])e (Lote \d)/g, '$1el $2')
+    .replace(/\b([Ee])n (Lote \d)/g, '$1n el $2')
+    .replace(/\b([Aa]) (Lote \d)/g, (_m, a: string, l: string) => `${a === 'A' ? 'Al' : 'al'} ${l}`);
 }

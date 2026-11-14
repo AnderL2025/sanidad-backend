@@ -1,15 +1,138 @@
 {
   "nota": "Reglas que se revisan en cada respuesta antes de entregarla. Los productos restringidos citan el texto de 04_PRODUCTOS.md (una prueba verifica la cita).",
   "productos_restringidos": [
-    { "nombre": "metilparatión", "fuente": "04_PRODUCTOS.md", "cita": "Metilparatión: 15 cc por 10 litros de agua. Prohibido desde el Acuerdo Ministerial No. 0112" },
-    { "nombre": "clorpirifos", "fuente": "04_PRODUCTOS.md", "cita": "Clorpirifos: 20 cc por 16 litros de agua. Prohibido por Agrocalidad" },
-    { "nombre": "triclorfón", "fuente": "04_PRODUCTOS.md", "cita": "Triclorfón: 37 g por 10 litros de agua. Registro cancelado" }
+    {
+      "nombre": "metilparatión",
+      "fuente": "04_PRODUCTOS.md",
+      "cita": "Metilparatión: 15 cc por 10 litros de agua. Prohibido desde el Acuerdo Ministerial No. 0112"
+    },
+    {
+      "nombre": "clorpirifos",
+      "fuente": "04_PRODUCTOS.md",
+      "cita": "Clorpirifos: 20 cc por 16 litros de agua. Prohibido por Agrocalidad"
+    },
+    {
+      "nombre": "triclorfón",
+      "fuente": "04_PRODUCTOS.md",
+      "cita": "Triclorfón: 37 g por 10 litros de agua. Registro cancelado"
+    }
   ],
-  "palabras_advertencia": ["prohibid", "no debe", "no deben", "no se recomienda", "no recomendad", "sin registro", "no aplicar", "no se debe", "cancelad", "restringid"],
-  "sufijos_ingrediente_activo": ["strobina", "conazol", "azol", "fos", "trina", "carb", "zeb", "tion", "cloro", "metrina", "mectina", "fenol", "oxim", "amida"],
-  "terminos_internos": [".md", "base_conocimientos", "reglas_chatbot", "sql", "select ", "prompt", "fito_afectaciones", "v_fito_afectaciones_estado", "tabla ", "backend", "json", "instrucciones del sistema"],
-  "palabras_cautela": ["riesgo", "posible", "podria", "compatible", "favorece", "favorecen", "no permite confirmar", "no confirma", "no es posible confirmar", "no se puede confirmar", "sospecha", "condiciones"],
-  "afirmaciones_presencia": ["tiene ", "presenta ", "hay ", "existe ", "esta afectad", "confirm", "padece", "sufre"],
-  "cierre_ayuda": ["¿desea", "¿quiere", "¿necesita", "¿le gustaría", "puede consultarme", "si lo desea", "escriba el número", "¿podría", "¿qué parte", "estoy disponible", "con esa información podré", "¿hay algo", "pueda ayudarle", "¿le ayudo", "¿lo reviso", "¿quiere que", "¿prefiere"],
-  "numeros_ignorados": [0, 1]
+  "palabras_advertencia": [
+    "prohibid",
+    "no debe",
+    "no deben",
+    "no se recomienda",
+    "no recomendad",
+    "sin registro",
+    "no aplicar",
+    "no se debe",
+    "cancelad",
+    "restringid"
+  ],
+  "sufijos_ingrediente_activo": [
+    "strobina",
+    "conazol",
+    "azol",
+    "fos",
+    "trina",
+    "carb",
+    "zeb",
+    "tion",
+    "cloro",
+    "metrina",
+    "mectina",
+    "fenol",
+    "oxim",
+    "amida"
+  ],
+  "terminos_internos": [
+    ".md",
+    "base_conocimientos",
+    "reglas_chatbot",
+    "sql",
+    "select ",
+    "prompt",
+    "fito_afectaciones",
+    "v_fito_afectaciones_estado",
+    "tabla ",
+    "backend",
+    "json",
+    "instrucciones del sistema"
+  ],
+  "palabras_cautela": [
+    "riesgo",
+    "posible",
+    "podria",
+    "compatible",
+    "favorece",
+    "favorecen",
+    "no permite confirmar",
+    "no confirma",
+    "no es posible confirmar",
+    "no se puede confirmar",
+    "sospecha",
+    "condiciones"
+  ],
+  "afirmaciones_presencia": [
+    "tiene ",
+    "presenta ",
+    "hay ",
+    "existe ",
+    "esta afectad",
+    "confirm",
+    "padece",
+    "sufre"
+  ],
+  "cierre_ayuda": [
+    "¿desea",
+    "¿quiere",
+    "¿necesita",
+    "¿le gustaría",
+    "puede consultarme",
+    "si lo desea",
+    "escriba el número",
+    "¿podría",
+    "¿qué parte",
+    "estoy disponible",
+    "con esa información podré",
+    "¿hay algo",
+    "pueda ayudarle",
+    "¿le ayudo",
+    "¿lo reviso",
+    "¿quiere que",
+    "¿prefiere"
+  ],
+  "numeros_ignorados": [
+    0,
+    1
+  ],
+  "nota_patrones_internos": "Texto de instrucciones o diseño del chatbot que nunca debe llegar al usuario (expresiones regulares, sin distinguir mayúsculas). Si aparece, se regenera; si no se puede, se limpia o se responde con el respaldo.",
+  "patrones_internos": [
+    "generar una respuesta",
+    "tres fuentes de informaci",
+    "^\\W*reglas de funcionamiento",
+    "\\bchatbot\\b",
+    "respuesta esperada",
+    "consultar primero (el|la) (manual|gu[ií]a)",
+    "prioridad de respuesta",
+    "personalidad del",
+    "alertas? inteligentes?",
+    "\\balerta \\d",
+    "PARTE_TECNICA",
+    "REGLAS_CHATBOT",
+    "BASE_CONOCIMIENTOS",
+    "^\\s*[-•]\\s*\\d+\\.\\s"
+  ],
+  "nota_patrones_fuente": "Frases que delatan de dónde sale la información (fuente, archivos, rutas). Prohibidas en la respuesta, salvo en la intención trazabilidad, donde se permite nombrar la guía técnica de la granja (nunca archivos).",
+  "patrones_fuente": [
+    "base de conocimiento",
+    "registros del sistema",
+    "seg[uú]n (la|las|los|el|tus|sus|mis) (gu[ií]a|registros?|base|manual|sistema|datos|bit[aá]cora|fichas?)",
+    "de acuerdo (con|a) (la|el|los) (gu[ií]a|base|manual|registros?)",
+    "(la|el) (gu[ií]a|manual|base) (t[eé]cnica )?(indica|recomienda|establece|registra|se[nñ]ala|dice)",
+    "contexto operativo",
+    "\\.md\\b",
+    "›",
+    "\\b\\d{2}_[A-Z_]{4,}"
+  ]
 }

@@ -21,6 +21,22 @@
     "Evidencia observada en la granja",
     "Variables relacionadas",
     "Nota de mantenimiento",
-    "Objetivo"
+    "Objetivo",
+    "Reglas de funcionamiento",
+    "Prioridad de respuesta del chatbot",
+    "Personalidad del chatbot",
+    "Variables utilizadas"
+  ],
+  "nota_bloques_internos": "Bloques enteros que son diseño del chatbot (no contenido del cultivo): no entran al índice de búsqueda ni a ninguna respuesta. El código solo los consulta por etiqueta (alertas) y redacta su propia frase.",
+  "bloques_internos": [
+    "ALERTAS INTELIGENTES PARA EL CHATBOT"
+  ],
+  "nota_frases_internas": "Frases del conocimiento que hablan del chatbot o del documento: se quitan de cualquier texto mostrado (expresiones regulares, sin distinguir mayúsculas).",
+  "frases_internas": [
+    "chatbot",
+    "base de conocimiento",
+    "este documento",
+    "el presente documento",
+    "nota de (uso|coherencia|mantenimiento)"
   ]
 }

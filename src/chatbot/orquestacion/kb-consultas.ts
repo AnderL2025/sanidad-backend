@@ -11,10 +11,25 @@ export interface SeccionKb {
   fragmento: Fragmento;
 }
 
-/** Quita referencias internas (nombres de archivo, "ver PLAGA 01") sin cambiar el contenido técnico. */
+let frasesInternas: RegExp | null = /chatbot|base de conocimiento|este documento|nota de (uso|coherencia|mantenimiento)/i;
+
+/** Frases del conocimiento que hablan del chatbot o del documento (reglas/ajustes/indice.json › frases_internas). */
+export function configurarFrasesInternas(patrones: string[]): void {
+  frasesInternas = patrones.length ? new RegExp(patrones.join('|'), 'i') : null;
+}
+
+/** Quita las oraciones que contienen una frase interna (p. ej. "…el chatbot debe indicar…"); el resto queda igual. */
+function sinFrasesInternas(linea: string): string {
+  if (!frasesInternas || !frasesInternas.test(linea)) return linea;
+  const oraciones = linea.split(/(?<=[.!?])\s+/);
+  return oraciones.filter((o) => !frasesInternas!.test(o)).join(' ');
+}
+
+/** Quita referencias internas (nombres de archivo, "ver PLAGA 01", frases sobre el chatbot) sin cambiar el contenido técnico. */
 export function limpiarTextoKb(t: string): string {
   return t
     .split('\n')
+    .map(sinFrasesInternas)
     .map((l) =>
       l
         .replace(/\s*\((?:ver |véase )[^)]*\)/gi, '')

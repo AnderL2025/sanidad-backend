@@ -207,7 +207,7 @@ export function planFrecuencia(ent: EntradaPlan): Borrador {
       } else if (TEXTO_COMPARACION[p.comparacion]) {
         b.partes.push(`Para ${p.producto}, la guía indica un intervalo de ${p.guia.intervalo_dias} días ("${p.guia.cita}"). El intervalo real medio (${num(p.calculo.intervaloMedio)} días) ${TEXTO_COMPARACION[p.comparacion]}.`);
         if (p.comparacion !== 'similar') {
-          b.partes.push(`Sugerencia: revisar la frecuencia de aplicación de ${p.producto} con el docente responsable, quien puede ajustarla en la planificación del ERP. El chatbot no crea ni modifica tareas.`);
+          b.partes.push(`Sugerencia: revisar la frecuencia de aplicación de ${p.producto} con el docente responsable, quien puede ajustarla en la planificación del ERP. Yo no creo ni modifico tareas.`);
         }
       }
     }

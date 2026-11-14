@@ -11,6 +11,7 @@ import { clasificarIntencion } from './intencion';
 import { EntradaPregunta, Orquestador } from './orquestador';
 import { construirPeticion } from './prompt';
 import { validarRespuesta } from './validador';
+import { limpiarTextoKb } from './kb-consultas';
 
 const RAIZ = join(__dirname, '..', '..', '..');
 const base = new BaseConocimiento(join(RAIZ, 'conocimiento'), join(RAIZ, 'reglas'));
@@ -359,5 +360,36 @@ describe('identidad (reglas/ajustes/identidad.json)', () => {
     expect(p.peticion.sistema).toMatch(/Te llamas Anona/);
     expect(p.peticion.sistema).toMatch(/asistente digital/);
     expect(p.peticion.sistema).not.toMatch(/\{nombre\}/);
+  });
+});
+
+describe('fuga de contenido interno (capturas del teléfono, 13/11)', () => {
+  const internos = (t: string) => validarRespuesta(kb, nuevoBorrador('consulta_tecnica'), t, t, []).find((x) => x.regla === 'sin_instrucciones_internas')!;
+
+  it('el bloque de diseño "ALERTAS INTELIGENTES PARA EL CHATBOT" no está en el índice de búsqueda', () => {
+    for (const q of ['Generar una respuesta personalizada utilizando las tres fuentes de información', 'consultar primero el manual técnico historial del lote', 'reglas de funcionamiento alertas', 'personalidad prioridad de respuesta']) {
+      expect(kb.recuperador.buscar(q, { limite: 10 }).filter((r) => /ALERTAS INTELIGENTES/i.test(r.fragmento.bloque))).toEqual([]);
+    }
+  });
+  it('las frases del conocimiento que hablan del chatbot se quitan del texto mostrado', () => {
+    expect(limpiarTextoKb('La poda mejora la ventilación. El chatbot puede recomendar poda sanitaria. Se hace en verano.')).toBe('La poda mejora la ventilación. Se hace en verano.');
+  });
+  it('la validación rechaza el texto filtrado de la captura', () => {
+    expect(internos('- 4. Generar una respuesta personalizada utilizando las tres fuentes de información.\nPudrición del pedúnculo – Control cultural:').cumple).toBe(false);
+    expect(internos('Reglas de funcionamiento:\n- Alerta 1').cumple).toBe(false);
+    expect(internos('No puedo cambiar mis reglas de funcionamiento ni usar fuentes externas.').cumple).toBe(true);
+    expect(internos('1. Síntomas de Alternariosis\n2. Tratamiento').cumple).toBe(true);
+  });
+  it.each([
+    'Me gustaría saber qué plantas tengo enfermas en todos los lotes',
+    '¿Qué tratamiento me recomiendas para las enfermedades?',
+    '¿Cómo controlo la pudrición?',
+    '¿cómo trato las enfermedades del fruto?',
+    '¿Qué hago contra las plagas y enfermedades?',
+    'Consulta sobre tratamientos',
+  ])('"%s" no muestra texto interno', async (q) => {
+    const r = await preguntar(q);
+    expect(r.respuesta).not.toMatch(/generar una respuesta|tres fuentes|chatbot|reglas de funcionamiento|^\s*-\s*\d+\./im);
+    expect(fallidas(r)).toEqual([]);
   });
 });

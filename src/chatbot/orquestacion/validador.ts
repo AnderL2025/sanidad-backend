@@ -14,6 +14,16 @@ export function numeros(t: string): string[] {
   return (t.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => String(Number(n.replace(',', '.'))));
 }
 
+/** Fragmentos del texto que coinciden con alguno de los patrones (expresiones regulares, multilínea, sin mayúsculas). */
+export function patronesEn(texto: string, patrones: string[] | undefined): string[] {
+  const out: string[] = [];
+  for (const p of patrones ?? []) {
+    const m = new RegExp(p, 'im').exec(texto);
+    if (m) out.push(m[0].trim() || p);
+  }
+  return out;
+}
+
 function oraciones(t: string): string[] {
   return t.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
 }
@@ -86,5 +96,9 @@ export function validarRespuesta(kb: Instantanea, b: Borrador, respuesta: string
   const internos = ((v.terminos_internos ?? []) as string[]).filter((t) => bajo.includes(t.toLowerCase()));
   const archivos = /\b\d{1,2}_[A-Z_]+\.(md|json)\b/i.test(respuesta);
   res.push({ regla: 'sin_referencias_internas', cumple: !internos.length && !archivos, detalle: internos.length || archivos ? `menciona elementos internos: ${internos.join(', ') || 'nombre de archivo'}` : undefined });
+
+  // 7. Nunca texto de instrucciones o diseño del chatbot ("Generar una respuesta… tres fuentes de información", "- 4.").
+  const instr = patronesEn(respuesta, v.patrones_internos);
+  res.push({ regla: 'sin_instrucciones_internas', cumple: !instr.length, detalle: instr.length ? `contiene texto interno del diseño del chatbot: "${instr[0]}"` : undefined });
   return res;
 }

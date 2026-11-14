@@ -4,6 +4,7 @@ import { dividir, Fragmento } from './divisor';
 import { EntidadKb, entidadesDesde, glosarioDesde, TerminoGlosario } from './lexico';
 import { Bm25Recuperador, Recuperador } from './recuperador';
 import { normalizar } from './texto';
+import { configurarFrasesInternas } from '../orquestacion/kb-consultas';
 
 export interface RangoCitado {
   min: number;
@@ -197,7 +198,15 @@ export class BaseConocimiento {
       ...((ajustes.comprension?.sinonimos ?? []) as string[][]).map((g) => g.map(normalizar)),
     ];
     const recuperador = this.crearRecuperador();
-    recuperador.indexar(fragmentos, sinonimos);
+    // Los bloques de diseño del chatbot (p. ej. "ALERTAS INTELIGENTES PARA EL CHATBOT") no son contenido del cultivo:
+    // no se indexan, así que nunca salen en una búsqueda. Siguen en `fragmentos` para que el código lea una alerta concreta.
+    const bloquesInternos = ((indice.bloques_internos ?? []) as string[]).map(normalizar);
+    const esBloqueInterno = (f: Fragmento) => bloquesInternos.some((b) => normalizar(f.bloque).startsWith(b));
+    recuperador.indexar(
+      fragmentos.filter((f) => !esBloqueInterno(f)),
+      sinonimos,
+    );
+    configurarFrasesInternas(indice.frases_internas ?? []);
 
     this.inst = {
       version: ++this.version,

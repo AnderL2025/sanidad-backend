@@ -30,6 +30,12 @@
   },
   "menu_lote": { "pregunta": "¿De qué lote necesita la información? Escriba el número de la opción:", "plantilla": "{consulta} en {lote}" },
   "opcion_sin_menu": "No encuentro opciones anteriores en esta conversación. ¿Podría escribir su consulta completa?",
+  "aclaraciones": {
+    "nota": "Cuando la pregunta no nombra una enfermedad, plaga o producto y no queda claro qué se busca: una sola pregunta concreta (nunca fragmentos sueltos).",
+    "puntaje_minimo_respuesta": 9,
+    "general": { "texto": "¿Se refiere a las plantas con problemas registrados en sus lotes o quiere que le explique alguna enfermedad o plaga en particular?", "sugerencias": ["¿Qué plantas tengo enfermas?", "¿Qué es la antracnosis?"] },
+    "tratamiento": { "texto": "Para indicarle el manejo exacto, ¿para qué enfermedad o plaga necesita el tratamiento?", "sugerencias": ["Tratamiento de la antracnosis", "Tratamiento de la alternariosis", "Tratamiento de la cochinilla harinosa"] }
+  },
   "cierres": {
     "consulta_tecnica": "¿Desea conocer las prácticas preventivas o los productos registrados para este caso?",
     "sintomas": "¿Desea conocer las prácticas preventivas recomendadas?",
@@ -38,6 +44,7 @@
     "definicion": "¿Desea conocer las prácticas preventivas o los productos registrados para su manejo?",
     "glosario": "¿Desea consultar algún otro término técnico?",
     "estado_lote": "¿Desea revisar las actividades registradas o las condiciones ambientales de este lote?",
+    "estado_general": "¿Quiere que revise con más detalle alguno de estos lotes?",
     "historial_lote": "¿Desea conocer el detalle de alguna actividad o las condiciones ambientales del lote?",
     "labores_pendientes": "¿Desea conocer el detalle de alguna actividad?",
     "frecuencia_aplicaciones": "¿Desea revisar el historial fitosanitario completo del lote?",

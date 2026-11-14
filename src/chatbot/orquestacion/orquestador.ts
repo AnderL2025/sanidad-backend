@@ -12,7 +12,7 @@ import { contextoPrevio, loteEnTexto, numeroElegido, opcionesPrevias, recortarHi
 import { AjustesIntenciones, clasificarIntencion, Intencion } from './intencion';
 import { limpiarTextoKb } from './kb-consultas';
 import { EntradaPlan } from './plan-comun';
-import { menuLote, periodo, planComparacion, planEstadoLote, planFrecuencia, planHistorial, planLabores, planTendencias } from './plan-lote';
+import { menuLote, periodo, planComparacion, planEstadoGeneral, planEstadoLote, planFrecuencia, planHistorial, planLabores, planTendencias } from './plan-lote';
 import { planRiesgo, planSensores } from './plan-sensores';
 import { nombreDesconocido, planConversacion, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planSintomas, planTrazabilidad } from './plan-tecnico';
 import { construirPeticion } from './prompt';
@@ -108,8 +108,16 @@ export class Orquestador {
     }
 
     if (!intencion) {
-      const enDominio = !!entidad || !!termino || sintomas || (kb.recuperador.buscar(p.expandido, { limite: 1 })[0]?.puntaje ?? 0) >= 6;
+      const enDominio = !!entidad || !!termino || sintomas || algunoCoincide(p.normal, cfgI.palabras_dominio ?? []) || (kb.recuperador.buscar(p.expandido, { limite: 1 })[0]?.puntaje ?? 0) >= 6;
       intencion = enDominio ? 'consulta_tecnica' : 'fuera_de_dominio';
+    }
+    // "Estado de todos mis lotes": pregunta general (plural o "todos") aunque no se haya elegido lote.
+    const general = algunoCoincide(p.normal, ['todos', 'todas', 'mis lotes', 'los lotes', 'plantas', 'cultivo', 'en general']);
+    if (intencion === 'estado_lote' && !enTexto.lote && general) intencion = 'estado_general';
+    if (intencion === 'estado_general') {
+      // "en todos los lotes" manda sobre el lote elegido o el de la conversación.
+      if (algunoCoincide(p.normal, ['todos', 'todas', 'mis lotes', 'los lotes', 'en general'])) lote = null;
+      else if (lote) intencion = 'estado_lote';
     }
     const advertenciasSistema: string[] = [];
     if (r.inyeccion) {
@@ -150,6 +158,9 @@ export class Orquestador {
       case 'comparacion_lotes':
         await this.conDatos(ent, { comparacion: true });
         return planComparacion(ent);
+      case 'estado_general':
+        await this.conDatos(ent, { comparacion: true });
+        return planEstadoGeneral(ent);
       case 'tendencias': {
         const per = periodo(ent.pregunta.normal, ent.ahora);
         const tipo = algunoCoincide(ent.pregunta.normal, ['plaga*']) ? 'PLAGA' : algunoCoincide(ent.pregunta.normal, ['enfermedad*']) ? 'ENFERMEDAD' : undefined;

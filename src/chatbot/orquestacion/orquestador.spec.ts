@@ -12,6 +12,7 @@ import { EntradaPregunta, Orquestador } from './orquestador';
 import { construirPeticion } from './prompt';
 import { validarRespuesta } from './validador';
 import { limpiarTextoKb } from './kb-consultas';
+import { contracciones, delLote } from './plan-comun';
 
 const RAIZ = join(__dirname, '..', '..', '..');
 const base = new BaseConocimiento(join(RAIZ, 'conocimiento'), join(RAIZ, 'reglas'));
@@ -391,5 +392,44 @@ describe('fuga de contenido interno (capturas del teléfono, 13/11)', () => {
     const r = await preguntar(q);
     expect(r.respuesta).not.toMatch(/generar una respuesta|tres fuentes|chatbot|reglas de funcionamiento|^\s*-\s*\d+\./im);
     expect(fallidas(r)).toEqual([]);
+  });
+});
+
+describe('estado general de los lotes (Fase 2 del pulido)', () => {
+  it.each(['qué plantas tengo enfermas', '¿Cómo están mis lotes?', '¿Hay algo grave?', '¿qué problemas hay en todos los lotes?', 'estado de mis lotes'])('"%s" → estado_general', async (q) => {
+    const r = await preguntar(q);
+    expect(r.intencion).toBe('estado_general');
+    expect(r.respuesta).toMatch(/plantas? con problemas activos/);
+    expect(r.respuesta).toMatch(/más urgente/);
+  });
+  it('con un lote elegido en la app responde solo ese lote', async () => {
+    const r = await preguntar('qué plantas tengo enfermas', { loteId: 4 });
+    expect(r.intencion).toBe('estado_lote');
+    expect(r.respuesta).toMatch(/Lote 4/);
+  });
+  it('"en todos los lotes" manda sobre el lote elegido', async () => {
+    const r = await preguntar('qué plantas tengo enfermas en todos los lotes', { loteId: 4 });
+    expect(r.intencion).toBe('estado_general');
+  });
+  it('sin afectaciones activas lo dice con naturalidad', async () => {
+    const r = await preguntar('qué plantas tengo enfermas', {}, orq(new ProveedorMock(), { afectaciones: [] }));
+    expect(r.respuesta).toMatch(/no hay plantas con problemas activos/);
+  });
+  it('lo más urgente es lo más severo y abierto', async () => {
+    const r = await preguntar('¿Hay algo grave?');
+    expect(r.respuesta).toMatch(/Lo más urgente es fumagina en la planta T001-L4-F02C02/);
+  });
+  it('si no queda claro qué busca, pregunta una cosa concreta y no vuelca fragmentos', async () => {
+    for (const q of ['¿Qué tratamiento me recomiendas para las enfermedades?', 'algo para mis plantas']) {
+      const r = await preguntar(q);
+      expect(r.respuesta.split('\n').filter((l) => /^\s*-/.test(l))).toEqual([]);
+      expect(r.respuesta).toMatch(/\?/);
+      expect(r.respuesta.split(/\s+/).length).toBeLessThan(40);
+    }
+  });
+  it('delLote concuerda con el nombre del lote', () => {
+    expect(delLote('Lote 1')).toBe('del Lote 1');
+    expect(delLote('Norte A')).toBe('de Norte A');
+    expect(contracciones('Estado de el lote')).toBe('Estado del lote');
   });
 });

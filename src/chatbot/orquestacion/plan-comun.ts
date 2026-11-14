@@ -45,3 +45,18 @@ export function num(x: number | null | undefined, unidad = ''): string {
 export function diasTxt(n: number): string {
   return `${n} ${n === 1 ? 'día' : 'días'}`;
 }
+
+/** "del Lote 1", "de Norte A" (concordancia con el nombre del lote). */
+export function delLote(nombre: string): string {
+  return /^(el )?lote\b/i.test(nombre) ? `del ${nombre.replace(/^el /i, '')}` : `de ${nombre}`;
+}
+
+/** Corrige contracciones al rellenar plantillas: "de el" → "del", "a el" → "al" (sin tocar "de El Carmen"). */
+export function contracciones(t: string): string {
+  return t.replace(/\bde el\b/g, 'del').replace(/\ba el\b/g, 'al').replace(/\bDe el\b/g, 'Del').replace(/\bA el\b/g, 'Al');
+}
+
+/** "a, b y c". */
+export function unirLista(xs: string[]): string {
+  return xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`;
+}

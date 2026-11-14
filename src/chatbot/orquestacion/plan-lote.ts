@@ -1,11 +1,11 @@
 import { normalizar } from '../conocimiento/texto';
 import { diaLocal, diasEntre, fechaCorta, sumarDias } from '../datos/fechas';
-import { TareaHistorial } from '../datos/tipos';
+import { AfectacionInfo, TareaHistorial } from '../datos/tipos';
 import { Borrador, nuevoBorrador } from './borrador';
 import { algunoCoincide, coincide } from './comprension';
 import { Intencion } from './intencion';
 import { citar, citarDatos, limpiarTextoKb, SeccionKb, seccionPorEtiqueta as seccionKb } from './kb-consultas';
-import { diasTxt, EntradaPlan, insumoTxt, num, plantilla } from './plan-comun';
+import { delLote, diasTxt, EntradaPlan, insumoTxt, num, plantilla, unirLista } from './plan-comun';
 import { lineaAfectacion } from './plan-tecnico';
 import { lineaSensor } from './plan-sensores';
 
@@ -290,3 +290,55 @@ export function planTendencias(ent: EntradaPlan): Borrador {
   cierre(ent, b, 'tendencias');
   return b;
 }
+
+const PESO_SEVERIDAD: Record<string, number> = { SEVERA: 3, MODERADA: 2, LEVE: 1 };
+
+/** Prioridad: más severa, abierta antes que en seguimiento, detectada hace más tiempo. */
+function masUrgente(a: AfectacionInfo, c: AfectacionInfo): number {
+  return (
+    (PESO_SEVERIDAD[c.severidad ?? ''] ?? 0) - (PESO_SEVERIDAD[a.severidad ?? ''] ?? 0) ||
+    (a.estado === 'ABIERTA' ? 0 : 1) - (c.estado === 'ABIERTA' ? 0 : 1) ||
+    a.fechaDeteccion.localeCompare(c.fechaDeteccion)
+  );
+}
+
+/** "¿Qué plantas tengo enfermas?" sin lote elegido: resumen humano de todos los lotes y lo más urgente primero. */
+export function planEstadoGeneral(ent: EntradaPlan): Borrador {
+  const b = nuevoBorrador('estado_general');
+  citarDatos(b, 'Bitácora fitosanitaria de todos los lotes');
+  const activas = (ent.datos?.afectaciones ?? []).filter((a) => a.estado === 'ABIERTA' || a.estado === 'EN_SEGUIMIENTO').sort(masUrgente);
+  const nombreLote = (id: number) => ent.lotes.find((l) => l.id === id)?.nombre ?? `lote ${id}`;
+  if (!activas.length) {
+    b.partes.push('Ahora mismo no hay plantas con problemas activos registrados en ningún lote. Todo lo que se detectó está resuelto o no hay detecciones.');
+    b.cierre = ent.textos.cierres.estado_general ?? null;
+    return b;
+  }
+  const porLote = new Map<number, AfectacionInfo[]>();
+  for (const a of activas) porLote.set(a.loteId, [...(porLote.get(a.loteId) ?? []), a]);
+  const plantas = new Set(activas.map((a) => a.planta)).size;
+  b.partes.push(
+    `Hay ${plantas} ${plantas === 1 ? 'planta con un problema activo' : 'plantas con problemas activos'} en ${porLote.size} ${porLote.size === 1 ? 'lote' : 'lotes'}.`,
+  );
+  const ordenLotes = [...porLote.entries()].sort((x, y) => masUrgente(x[1][0], y[1][0]));
+  const frases = ordenLotes.slice(0, 4).map(([id, afs]) => {
+    const items = afs.slice(0, 3).map((a) => `${a.nombre.toLowerCase()} en la planta ${a.planta}`);
+    const mas = afs.length > 3 ? ` y ${afs.length - 3} más` : '';
+    const n = nombreLote(id);
+    return `${/^lote\b/i.test(n) ? `En el ${n}` : `En ${n}`} hay ${unirLista(items)}${mas}.`;
+  });
+  b.partes.push(frases.join(' '));
+  if (ordenLotes.length > 4) b.partes.push(`Y hay ${ordenLotes.length - 4} lotes más con registros activos.`);
+  const u = activas[0];
+  const est = u.estado === 'ABIERTA' ? 'abierta' : 'en seguimiento';
+  b.partes.push(
+    `Lo más urgente es ${u.nombre.toLowerCase()} en la planta ${u.planta} (${nombreLote(u.loteId)}): severidad ${(u.severidad ?? 'sin dato').toLowerCase()}, ${est} desde el ${fechaCorta(u.fechaDeteccion)}. ` +
+      (u.estado === 'ABIERTA' ? 'Conviene revisarla primero y registrar su seguimiento.' : 'Ya tiene seguimiento; conviene confirmar cómo evoluciona.'),
+  );
+  b.hechos.push(...activas.map((a) => `${a.nombre} | planta ${a.planta} | ${nombreLote(a.loteId)} | ${(a.severidad ?? '').toLowerCase()} | ${a.estado} | ${fechaCorta(a.fechaDeteccion)}`));
+  b.registradas.push(...activas.map((a) => a.nombre));
+  b.cierre = ent.textos.cierres.estado_general ?? null;
+  const top = ent.lotes.find((l) => l.id === u.loteId);
+  b.sugerencias = top ? [`Estado ${delLote(top.nombre)}`, `Historial de tratamientos ${delLote(top.nombre)}`] : [];
+  return b;
+}
+

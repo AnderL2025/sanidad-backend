@@ -7,7 +7,7 @@ import { algunoCoincide, coincide } from './comprension';
 import { asistentePreguntoAntes, ultimoMensajeUsuario } from './conversacion';
 import { Aspecto } from './intencion';
 import { citar, citarDatos, comoLista, esInterna, limpiarTextoKb, nombreConCientifico, productosPara, SeccionKb, seccionesDe } from './kb-consultas';
-import { EntradaPlan, plantilla } from './plan-comun';
+import { EntradaPlan, plantilla, unirLista } from './plan-comun';
 
 const SECCIONES: Record<string, Record<Exclude<Aspecto, 'registros'>, string[]>> = {
   SANITARIA: {
@@ -275,24 +275,52 @@ export function planDesconocido(ent: EntradaPlan): Borrador {
   return b;
 }
 
-/** Consulta técnica sin entidad concreta: los fragmentos más relevantes de la base de conocimientos. */
+/** Prosa corta a partir de una sección: hasta `max` oraciones; las viñetas se unen en una frase. Sin títulos. */
+export function prosa(texto: string, max = 3): string {
+  const lineas = limpiarTextoKb(texto).split('\n').map((l) => l.replace(/^\s*[•\-–]\s*/, '').trim()).filter(Boolean);
+  const viñetas = limpiarTextoKb(texto).split('\n').filter((l) => /^\s*[•\-–]\s/.test(l)).length;
+  if (viñetas >= 2 && viñetas >= lineas.length - 1) {
+    const items = lineas.slice(0, 5).map((l) => l.replace(/\.$/, '')).map((l, i) => (i === 0 ? l : l.charAt(0).toLowerCase() + l.slice(1)));
+    return `${unirLista(items)}.`;
+  }
+  const oraciones = lineas.join(' ').split(/(?<=[.!?])\s+/);
+  return oraciones.slice(0, max).join(' ');
+}
+
+/**
+ * Consulta sin una enfermedad, plaga, producto o práctica concreta. Nunca vuelca fragmentos: si la coincidencia es clara,
+ * responde en prosa corta con una sola sección; si no, hace una pregunta concreta para entender qué se busca.
+ */
 export function planGeneral(ent: EntradaPlan): Borrador {
   const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote });
-  const res = ent.kb.recuperador.buscar(ent.pregunta.expandido, { limite: 8 });
+  const t = ent.textos;
+  const n = ent.pregunta.normal;
+  // Habla de sus propias plantas o lotes, o pide un tratamiento sin decir para qué: se pregunta en vez de adivinar.
+  const propio = algunoCoincide(n, ['tengo', 'mis', 'mi planta', 'mi lote', 'mi cultivo', 'mis plantas']);
+  const pideManejo = algunoCoincide(n, ['tratamiento*', 'trato', 'tratar', 'control*', 'recomiend*', 'que aplico', 'que hago', 'que le pongo', 'curar']);
+  const res = ent.kb.recuperador.buscar(ent.pregunta.expandido, { limite: 5 });
   const tope = res[0]?.puntaje ?? 0;
-  const secciones: SeccionKb[] = [];
-  for (const r of res.filter((x) => x.puntaje >= tope * 0.7).slice(0, 3)) {
-    for (const s of r.fragmento.secciones) if (s.texto && !esInterna(ent.kb, s.etiqueta) && secciones.length < 4) secciones.push({ etiqueta: s.etiqueta, texto: s.texto, fragmento: r.fragmento });
-  }
-  if (tope < 4 || !secciones.length) {
-    b.partes.push(ent.textos.sin_info_general);
-    b.cierre = ent.textos.cierres.consulta_tecnica;
+  const umbral = Number(t.aclaraciones?.puntaje_minimo_respuesta ?? 9);
+  if (propio || pideManejo || tope < umbral) {
+    const a = pideManejo && !propio ? t.aclaraciones?.tratamiento : t.aclaraciones?.general;
+    if (tope < 4 && !propio && !pideManejo) {
+      b.partes.push(t.sin_info_general);
+    } else if (a) {
+      b.partes.push(a.texto);
+      b.sugerencias = a.sugerencias ?? [];
+    } else b.partes.push(t.sin_info_general);
+    b.cierre = null;
     return b;
   }
-  b.partes.push('Según la base de conocimientos:');
-  for (const s of secciones) b.partes.push(`${(s.fragmento.entidad ?? s.fragmento.bloque).split(' — ')[0]}${s.etiqueta ? ` – ${s.etiqueta}` : ''}:\n${comoLista(s.texto)}`);
-  citar(b, secciones);
-  b.cierre = ent.textos.cierres.consulta_tecnica;
+  const f = res[0].fragmento;
+  const s = f.secciones.find((x) => x.texto && !esInterna(ent.kb, x.etiqueta) && /descripcion|recomendacion|informacion relevante|definicion/.test(normalizar(x.etiqueta))) ?? f.secciones.find((x) => x.texto && !esInterna(ent.kb, x.etiqueta));
+  if (!s) {
+    b.partes.push(t.sin_info_general);
+    return b;
+  }
+  b.partes.push(prosa(s.texto));
+  citar(b, [{ etiqueta: s.etiqueta, texto: s.texto, fragmento: f }]);
+  b.cierre = t.cierres.consulta_tecnica;
   return b;
 }
 

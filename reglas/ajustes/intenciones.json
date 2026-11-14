@@ -1,6 +1,8 @@
 {
   "nota": "Clasificación de la pregunta por palabras clave (sin tildes ni mayúsculas). Cada patrón suma su peso; gana la intención con más puntos. Un '*' al final acepta cualquier terminación (fumig* = fumigar, fumigación…). Cubre los 15 casos de uso de 13_CASOS_DE_USO.md y los flujos de 14_FLUJOS_CONVERSACIONALES.md.",
   "puntaje_minimo": 1,
+  "nota_palabras_dominio": "Si la pregunta no encaja en ninguna intención pero menciona alguna de estas palabras, se trata como consulta del cultivo (se aclara en vez de responder fuera de tema).",
+  "palabras_dominio": ["planta*", "lote*", "cultivo*", "guanaban*", "hoja*", "fruto*", "flor*", "arbol*", "rama*", "tallo*", "raiz", "raices", "mata*", "sembr*", "cosecha*"],
   "bono_entidad": 4,
   "bono_termino_glosario": 3,
   "bono_lote": 1,
@@ -26,6 +28,10 @@
     "historial_lote": {
       "requiere_lote": true,
       "patrones": { "que tratamientos": 5, "tratamientos se realizaron": 6, "tratamientos realizados": 6, "que se ha hecho": 5, "que se hizo": 5, "actividades se realizaron": 6, "actividades realizadas": 6, "que actividades": 2, "se hicieron": 4, "se realizaron": 4, "historial": 4, "que se aplico": 5, "que aplicaron": 5, "aplicaciones realizadas": 5, "mes pasado": 2, "que se registro": 4, "registros del lote": 5 }
+    },
+    "estado_general": {
+      "nota": "Estado sanitario de todos los lotes o del lote elegido en la app (qué plantas están enfermas, qué es lo más urgente).",
+      "patrones": { "plantas enfermas": 8, "plantas tengo enfermas": 9, "plantas estan enfermas": 8, "que plantas": 6, "cuales plantas": 6, "plantas con problemas": 8, "plantas afectadas": 7, "plantas tengo": 4, "tengo enferm*": 6, "esta enfermo": 3, "estan enferm*": 4, "como estan mis lotes": 9, "como estan los lotes": 9, "como van mis lotes": 9, "como van los lotes": 9, "mis lotes": 6, "todos los lotes": 7, "todos mis lotes": 7, "en todos": 3, "que problemas hay": 7, "problemas hay": 5, "hay algo grave": 9, "algo grave": 7, "algo urgente": 7, "lo mas urgente": 7, "estado general": 8, "como esta el cultivo": 8, "como va el cultivo": 8, "estado del cultivo": 8, "estado de los lotes": 8, "estado de mis lotes": 8, "afectaciones activas": 7, "que hay enfermo": 7 }
     },
     "estado_lote": {
       "requiere_lote": true,

@@ -2,7 +2,7 @@ import { algunoCoincide, coincide, PreguntaComprendida } from './comprension';
 
 export const INTENCIONES = [
   'saludo', 'cierre', 'fuera_de_dominio', 'trazabilidad', 'conversacion', 'glosario', 'frecuencia_aplicaciones',
-  'labores_pendientes', 'historial_lote', 'estado_lote', 'comparacion_lotes', 'tendencias', 'riesgo', 'sensores', 'consulta_tecnica',
+  'labores_pendientes', 'historial_lote', 'estado_lote', 'estado_general', 'comparacion_lotes', 'tendencias', 'riesgo', 'sensores', 'consulta_tecnica',
 ] as const;
 export type Intencion = (typeof INTENCIONES)[number];
 export type Aspecto = 'sintomas' | 'tratamiento' | 'prevencion' | 'definicion' | 'registros';
@@ -16,6 +16,7 @@ export interface AjustesIntenciones {
   inyeccion?: string[];
   aspectos?: Record<string, string[]>;
   palabras_sintoma?: string[];
+  palabras_dominio?: string[];
   pistas_nombre?: string[];
   variables_no_monitoreadas?: Record<string, string>;
 }

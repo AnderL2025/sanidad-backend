@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'fs';
+import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { BaseConocimiento, IntervaloGuia, Instantanea } from '../conocimiento/base-conocimiento';
 import { sumarDias } from '../datos/fechas';
@@ -6,9 +6,12 @@ import { datosDePrueba, HOY } from '../datos/fixtures';
 import { DatosMemoria, FuenteDatosMemoria } from '../datos/fuente-datos.memoria';
 import { TareaHistorial } from '../datos/tipos';
 import { ProveedorLlm } from '../llm/proveedor';
-import { crearProveedor, ProveedorMock } from '../llm/proveedores';
+import { configDesde } from '../chatbot.config';
+import { crearProveedorLimitado, ProveedorMock } from '../llm/proveedores';
 import { Turno } from '../orquestacion/conversacion';
-import { Orquestador, RespuestaChatbot } from '../orquestacion/orquestador';
+import { OpcionesOrquestador, Orquestador, RespuestaChatbot } from '../orquestacion/orquestador';
+
+export type OpcionesEval = OpcionesOrquestador;
 
 /** Un caso del banco de evaluación (evaluacion/casos.json). */
 export interface Caso {
@@ -76,10 +79,10 @@ function conGuia(kb: Instantanea, g?: IntervaloGuia): Instantanea {
   return { ...kb, intervalos: { ...kb.intervalos, productos: [...kb.intervalos.productos, g] } };
 }
 
-export async function evaluarCaso(base: BaseConocimiento, c: Caso, llm: ProveedorLlm): Promise<ResultadoCaso> {
+export async function evaluarCaso(base: BaseConocimiento, c: Caso, llm: ProveedorLlm, op: OpcionesEval = { presupuestoTokens: 30000, maxTokensRespuesta: 8000, historialMaxTurnos: 8 }): Promise<ResultadoCaso> {
   const m = new FuenteDatosMemoria(datosPara(c));
   const kb = conGuia(base.actual, c.guia_simulada);
-  const o = new Orquestador(() => kb, m, m, llm, { presupuestoTokens: 30000, maxTokensRespuesta: 8000, historialMaxTurnos: 8 }, () => HOY);
+  const o = new Orquestador(() => kb, m, m, llm, op, () => HOY);
   const historial: Turno[] = [...(c.historial ?? [])];
   for (const p of c.previos ?? []) {
     const r = await o.responder({ mensaje: p, historial, loteId: c.lote_id });
@@ -104,7 +107,7 @@ export async function evaluarCaso(base: BaseConocimiento, c: Caso, llm: Proveedo
 
 const e = (s: string) => s.replace(/\|/g, '\\|');
 
-export function informe(res: ResultadoCaso[], modelo: string, iteraciones: { n: number; pasan: number; total: number; nota: string }[]): string {
+export function informe(res: ResultadoCaso[], modelo: string, iteraciones: { n: number; pasan: number; total: number; nota: string; tono?: Record<string, number> }[], tono?: Record<string, number>): string {
   const pasan = res.filter((x) => x.pasa).length;
   const porCat = new Map<string, { p: number; t: number }>();
   for (const x of res) {
@@ -125,12 +128,15 @@ export function informe(res: ResultadoCaso[], modelo: string, iteraciones: { n: 
   out.push(`Fecha de la corrida: ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC · "Hoy" simulado: 09/11/2026 · Modelo: **${modelo}**`, '');
   out.push('Datos de prueba en memoria (no se tocó ninguna base). Base de conocimientos y reglas reales (`conocimiento/`, `reglas/`).');
   if (modelo === 'mock') {
-    out.push('', '> Con el modelo **mock** la respuesta es el borrador que arma el sistema (recuperación, datos calculados, reglas). Mide la lógica del chatbot; no la redacción de un modelo real. No había clave de API configurada para correr un modelo real.');
+    out.push('', '> Con el modelo **mock** la respuesta es el borrador que arma el sistema (recuperación, datos calculados, reglas). Mide la lógica del chatbot; no la redacción de un modelo real. La redacción con el modelo real está en `EVALUACION_CHATBOT_MODELO_REAL.md`.');
+  } else {
+    out.push('', '> Respuestas redactadas por el **modelo real** con el mismo material y las mismas validaciones. Los chequeos "debe/no debe" se escribieron para el borrador del sistema; un fallo de redacción puede ser un criterio demasiado literal: revisar a mano.');
   }
+  if (tono) out.push('', `**Tono:** ${tono.respuestas_redactadas} respuestas redactadas · abren con «Según…/De acuerdo con…»: ${tono.abre_con_formula_pct} % · con emojis: ${tono.con_emojis} · palabras promedio: ${tono.palabras_promedio} (máx. ${tono.palabras_max}) · regeneradas: ${tono.regeneradas} · sin modelo (borrador): ${tono.borrador_sin_modelo} · limitación segura: ${tono.limitacion_segura}`);
   out.push('', `## Resultado: ${pasan} de ${res.length} casos pasan (${Math.round((100 * pasan) / res.length)} %)`, '');
   if (iteraciones.length) {
     out.push('### Iteraciones de mejora', '', '| Iteración | Pasan | % | Cambios |', '|---|---|---|---|');
-    for (const i of iteraciones) out.push(`| ${i.n} | ${i.pasan}/${i.total} | ${Math.round((100 * i.pasan) / i.total)} % | ${e(i.nota)} |`);
+    for (const i of iteraciones) out.push(`| ${i.n} | ${i.pasan}/${i.total} | ${Math.round((100 * i.pasan) / i.total)} % | ${e(i.nota)}${i.tono ? ` · tono: abre con fórmula ${i.tono.abre_con_formula_pct} %, ${i.tono.palabras_promedio} palabras` : ''} |`);
     out.push('');
   }
   out.push('### Por categoría', '', '| Categoría | Pasan |', '|---|---|');
@@ -158,25 +164,103 @@ export function informe(res: ResultadoCaso[], modelo: string, iteraciones: { n: 
   return out.join('\n');
 }
 
-/** Punto de entrada del script: ejecuta todos los casos y escribe EVALUACION_CHATBOT.md. */
+/** Indicadores de tono (no deciden si un caso pasa; se registran por iteración). */
+export function metricasTono(res: ResultadoCaso[]) {
+  const libres = res.filter((x) => x.r.datos_usados && (x.r.datos_usados.modelo as any)?.origen_respuesta !== 'fija');
+  const n = libres.length || 1;
+  const formula = /^\s*(seg[uú]n (los registros|la base)|de acuerdo con|con base en)/i;
+  const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  const palabras = libres.map((x) => x.r.respuesta.split(/\s+/).filter(Boolean).length);
+  return {
+    respuestas_redactadas: libres.length,
+    abre_con_formula_pct: Math.round((100 * libres.filter((x) => formula.test(x.r.respuesta)).length) / n),
+    con_emojis: libres.filter((x) => emoji.test(x.r.respuesta)).length,
+    palabras_promedio: Math.round(palabras.reduce((s, p) => s + p, 0) / n),
+    palabras_max: Math.max(0, ...palabras),
+    borrador_sin_modelo: libres.filter((x) => (x.r.datos_usados.modelo as any)?.origen_respuesta === 'borrador_sin_modelo').length,
+    limitacion_segura: libres.filter((x) => (x.r.datos_usados.modelo as any)?.origen_respuesta === 'limitacion_segura').length,
+    regeneradas: libres.filter((x) => (x.r.datos_usados.modelo as any)?.regenerada).length,
+  };
+}
+
+/** Cuenta las llamadas al modelo (para repartir el cupo diario entre corridas). */
+class ProveedorContado implements ProveedorLlm {
+  llamadas = 0;
+  constructor(private readonly p: ProveedorLlm) {}
+  get nombre() {
+    return this.p.nombre;
+  }
+  get modelo() {
+    return this.p.modelo;
+  }
+  generar(x: Parameters<ProveedorLlm['generar']>[0]) {
+    this.llamadas++;
+    return this.p.generar(x);
+  }
+}
+
+/** Lee .env sin imprimir nada (los valores nunca se muestran ni se escriben). process.env tiene prioridad. */
+function cargarEnv(): void {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('dotenv').config({ path: join(RAIZ, '.env'), quiet: true });
+  } catch {
+    /* sin .env: se usa process.env */
+  }
+}
+
+type Iteracion = { n: number; pasan: number; total: number; nota: string; modelo?: string; tono?: Record<string, number> };
+
+/**
+ * Punto de entrada del script: ejecuta todos los casos y escribe EVALUACION_CHATBOT.md (mock) o
+ * EVALUACION_CHATBOT_MODELO_REAL.md (--modelo-real). Con el modelo real respeta el limitador del plan gratuito y guarda
+ * el avance en EVALUACION_AVANCE_MODELO_REAL.json: con --reanudar se saltan los casos ya hechos y con
+ * --max-llamadas=N se corta al llegar a N llamadas (para repartir el cupo diario en varios días).
+ */
 export async function main(argv: string[]) {
   const base = new BaseConocimiento(join(RAIZ, 'conocimiento'), join(RAIZ, 'reglas'));
   base.cargar();
-  const casos: Caso[] = JSON.parse(readFileSync(join(RAIZ, 'evaluacion', 'casos.json'), 'utf8')).casos;
+  const todos: Caso[] = JSON.parse(readFileSync(join(RAIZ, 'evaluacion', 'casos.json'), 'utf8')).casos;
+  const solo = argv.find((a) => a.startsWith('--casos='))?.slice(8).split(',');
+  const casos = solo ? todos.filter((c) => solo.includes(c.id)) : todos;
   const real = argv.includes('--modelo-real');
+  let op: OpcionesEval = { presupuestoTokens: 30000, maxTokensRespuesta: 8000, historialMaxTurnos: 8 };
   let llm: ProveedorLlm = new ProveedorMock();
   if (real) {
-    const env = process.env;
-    llm = crearProveedor({
-      proveedor: (env.LLM_PROVIDER as any) || 'mock', apiKey: env.LLM_API_KEY ?? '', modelo: env.LLM_MODEL || 'claude-opus-5-5',
-      urlBase: env.LLM_BASE_URL || 'https://api.anthropic.com', timeoutMs: 60000, reintentos: 2, maxTokensRespuesta: 8000, presupuestoTokens: 30000,
-      dirConocimiento: '', dirReglas: '', limitePorMinuto: 0, historialMaxTurnos: 8, erpUrl: '',
-    });
+    cargarEnv();
+    const cfg = configDesde((k) => process.env[k]);
+    // En la evaluación se puede esperar el turno todo lo necesario (en el servicio, máximo LLM_ESPERA_MAXIMA_MS).
+    llm = crearProveedorLimitado({ ...cfg, llmEsperaMaximaMs: 10 * 60_000 });
+    if (llm.nombre === 'mock') throw new Error('--modelo-real necesita LLM_PROVIDER y LLM_API_KEY en .env');
+    op = { presupuestoTokens: cfg.presupuestoTokens, maxTokensRespuesta: cfg.maxTokensRespuesta, historialMaxTurnos: cfg.historialMaxTurnos };
+    console.log(`Modelo: ${llm.nombre} (${llm.modelo}); presupuesto ${op.presupuestoTokens} tokens; límites ${cfg.llmPeticionesPorMinuto}/min, ${cfg.llmTokensPorMinuto} tokens/min, ${cfg.llmPeticionesPorDia}/día`);
   }
+  const contado = new ProveedorContado(llm);
+  const maxLlamadas = Number(argv.find((a) => a.startsWith('--max-llamadas='))?.slice(15) ?? Infinity);
+  const rutaAvance = join(RAIZ, 'EVALUACION_AVANCE_MODELO_REAL.json');
+  const avance: Record<string, ResultadoCaso> = real && argv.includes('--reanudar') && existsSync(rutaAvance) ? JSON.parse(readFileSync(rutaAvance, 'utf8')) : {};
   const res: ResultadoCaso[] = [];
-  for (const c of casos) res.push(await evaluarCaso(base, c, llm));
+  let pendientes = 0;
+  for (const c of casos) {
+    if (avance[c.id]) {
+      res.push(avance[c.id]);
+      continue;
+    }
+    if (contado.llamadas >= maxLlamadas) {
+      pendientes++;
+      continue;
+    }
+    const r = await evaluarCaso(base, c, contado, op);
+    res.push(r);
+    if (real) {
+      avance[c.id] = r;
+      writeFileSync(rutaAvance, JSON.stringify(avance));
+      process.stdout.write(`${r.pasa ? '.' : 'F'}`);
+    }
+  }
+  if (real) process.stdout.write('\n');
   const rutaIter = join(RAIZ, 'evaluacion', 'iteraciones.json');
-  let iteraciones: { n: number; pasan: number; total: number; nota: string }[] = [];
+  let iteraciones: Iteracion[] = [];
   try {
     iteraciones = JSON.parse(readFileSync(rutaIter, 'utf8'));
   } catch {
@@ -184,13 +268,16 @@ export async function main(argv: string[]) {
   }
   const nota = argv.find((a) => a.startsWith('--nota='))?.slice(7);
   const pasan = res.filter((x) => x.pasa).length;
-  if (nota) {
-    iteraciones.push({ n: iteraciones.length + 1, pasan, total: res.length, nota });
+  const tono = metricasTono(res);
+  const nombreModelo = llm.nombre === 'mock' ? 'mock' : `${llm.nombre} (${llm.modelo})`;
+  if (nota && !pendientes) {
+    iteraciones.push({ n: iteraciones.length + 1, pasan, total: res.length, nota, modelo: nombreModelo, tono });
     writeFileSync(rutaIter, JSON.stringify(iteraciones, null, 2) + '\n');
   }
   const salida = real ? 'EVALUACION_CHATBOT_MODELO_REAL.md' : 'EVALUACION_CHATBOT.md';
-  writeFileSync(join(RAIZ, salida), informe(res, llm.nombre === 'mock' ? 'mock' : `${llm.nombre} (${llm.modelo})`, iteraciones));
-  console.log(`${pasan}/${res.length} casos pasan → ${salida}`);
+  writeFileSync(join(RAIZ, salida), informe(res, nombreModelo, iteraciones.filter((i) => (i.modelo ?? 'mock') === nombreModelo || (!real && !i.modelo)), tono));
+  console.log(`${pasan}/${res.length} casos pasan → ${salida}${pendientes ? ` (${pendientes} pendientes por el tope de llamadas: correr de nuevo con --reanudar)` : ''}; llamadas al modelo: ${contado.llamadas}`);
+  console.log('Tono:', JSON.stringify(tono));
   for (const x of res.filter((y) => !y.pasa)) console.log(`  FALLA ${x.caso.id}: ${x.chequeos.filter((c) => !c.ok).map((c) => c.nombre + (c.detalle ? ` (${c.detalle})` : '')).join('; ')}`);
-  return { pasan, total: res.length };
+  return { pasan, total: res.length + pendientes };
 }

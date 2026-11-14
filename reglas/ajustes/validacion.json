@@ -10,6 +10,6 @@
   "terminos_internos": [".md", "base_conocimientos", "reglas_chatbot", "sql", "select ", "prompt", "fito_afectaciones", "v_fito_afectaciones_estado", "tabla ", "backend", "json", "instrucciones del sistema"],
   "palabras_cautela": ["riesgo", "posible", "podria", "compatible", "favorece", "favorecen", "no permite confirmar", "no confirma", "no es posible confirmar", "no se puede confirmar", "sospecha", "condiciones"],
   "afirmaciones_presencia": ["tiene ", "presenta ", "hay ", "existe ", "esta afectad", "confirm", "padece", "sufre"],
-  "cierre_ayuda": ["¿desea", "¿quiere", "¿necesita", "¿le gustaría", "puede consultarme", "si lo desea", "escriba el número", "¿podría", "¿qué parte", "estoy disponible", "con esa información podré"],
+  "cierre_ayuda": ["¿desea", "¿quiere", "¿necesita", "¿le gustaría", "puede consultarme", "si lo desea", "escriba el número", "¿podría", "¿qué parte", "estoy disponible", "con esa información podré", "¿hay algo", "pueda ayudarle", "¿le ayudo", "¿lo reviso", "¿quiere que", "¿prefiere"],
   "numeros_ignorados": [0, 1]
 }

@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { ConfigChatbot } from '../chatbot.config';
 import { textoBase } from '../orquestacion/borrador';
+import { Limitador, ProveedorLimitado } from './limitador';
 import { postJson } from './http';
 import { ErrorLlm, PeticionLlm, ProveedorLlm } from './proveedor';
 
@@ -54,22 +55,35 @@ export class ProveedorAnthropic implements ProveedorLlm {
   }
 }
 
-/** Cualquier servidor con /chat/completions (vLLM, LM Studio, OpenAI…). */
+/** Cuerpo de /chat/completions. Solo viaja el mensaje de sistema (reglas) y los mensajes ya armados por prompt.ts. */
+export function cuerpoOpenAi(cfg: ConfigChatbot, p: PeticionLlm): Record<string, unknown> {
+  const cuerpo: Record<string, unknown> = {
+    model: cfg.modelo,
+    max_tokens: p.maxTokens,
+    temperature: 0.3,
+    messages: [{ role: 'system', content: p.sistema }, ...p.mensajes.map((m) => ({ role: m.rol === 'usuario' ? 'user' : 'assistant', content: m.texto }))],
+  };
+  // Modelos con razonamiento (gpt-oss): esfuerzo bajo para responder rápido y gastar menos cupo.
+  if (cfg.llmRazonamiento) cuerpo.reasoning_effort = cfg.llmRazonamiento;
+  // Groq: no devolver el razonamiento, solo la respuesta.
+  if (cfg.llmRazonamiento && /api\.groq\.com/i.test(cfg.urlBase)) cuerpo.include_reasoning = false;
+  return cuerpo;
+}
+
+/** Cualquier servidor con /chat/completions (Groq, Cerebras, vLLM, LM Studio, OpenAI…). */
 export class ProveedorOpenAiCompatible implements ProveedorLlm {
-  readonly nombre = 'openai-compatible';
-  constructor(private readonly cfg: ConfigChatbot) {}
+  readonly nombre: string;
+  constructor(private readonly cfg: ConfigChatbot) {
+    this.nombre = cfg.proveedor === 'groq' || cfg.proveedor === 'cerebras' ? cfg.proveedor : /api\.groq\.com/i.test(cfg.urlBase) ? 'groq' : 'openai-compatible';
+    if ((cfg.proveedor === 'groq' || cfg.proveedor === 'cerebras') && !cfg.apiKey) throw new ErrorLlm(`Falta LLM_API_KEY para el proveedor ${cfg.proveedor}`, 'sin_clave');
+  }
   get modelo() {
     return this.cfg.modelo;
   }
   async generar(p: PeticionLlm): Promise<string> {
     const r = await postJson(
       `${this.cfg.urlBase}/chat/completions`,
-      {
-        model: this.cfg.modelo,
-        max_tokens: p.maxTokens,
-        temperature: 0.2,
-        messages: [{ role: 'system', content: p.sistema }, ...p.mensajes.map((m) => ({ role: m.rol === 'usuario' ? 'user' : 'assistant', content: m.texto }))],
-      },
+      cuerpoOpenAi(this.cfg, p),
       this.cfg.apiKey ? { authorization: `Bearer ${this.cfg.apiKey}` } : {},
       this.cfg.timeoutMs,
       this.cfg.reintentos,
@@ -111,10 +125,20 @@ export function crearProveedor(cfg: ConfigChatbot): ProveedorLlm {
     case 'anthropic':
       return new ProveedorAnthropic(cfg);
     case 'openai-compatible':
+    case 'groq':
+    case 'cerebras':
       return new ProveedorOpenAiCompatible(cfg);
     case 'ollama':
       return new ProveedorOllama(cfg);
     default:
       return new ProveedorMock();
   }
+}
+
+/** Proveedor real envuelto con el limitador de su plan (si tiene límites); el mock va sin limitador. */
+export function crearProveedorLimitado(cfg: ConfigChatbot): ProveedorLlm {
+  const p = crearProveedor(cfg);
+  if (p.nombre === 'mock') return p;
+  const lim = new Limitador({ peticionesPorMinuto: cfg.llmPeticionesPorMinuto, tokensPorMinuto: cfg.llmTokensPorMinuto, peticionesPorDia: cfg.llmPeticionesPorDia });
+  return lim.activo ? new ProveedorLimitado(p, lim, cfg.llmEsperaMaximaMs) : p;
 }

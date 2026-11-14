@@ -325,7 +325,7 @@ describe('instrucciones del modelo', () => {
     expect(p.peticion.sistema).toMatch(/PRIORIDAD_CONFLICTOS/);
     const chico = construirPeticion(kb, b, 'hola', [{ rol: 'usuario', texto: 'a'.repeat(4000) }], 8000, 1000);
     expect(chico.recortes.length).toBeGreaterThan(0);
-    expect(chico.peticion.sistema).toContain(kb.reglas.get('1_IDENTIDAD.md')!.slice(0, 100)); // las de "siempre" no se quitan
+    expect(chico.peticion.sistema).toContain('## Rol dentro del sistema'); // las de "siempre" no se quitan (en modo compacto, sus secciones)
   });
 });
 

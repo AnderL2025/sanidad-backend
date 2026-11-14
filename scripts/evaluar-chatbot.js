@@ -5,7 +5,9 @@
  *
  *   node scripts/evaluar-chatbot.js                       → con el modelo "mock"
  *   node scripts/evaluar-chatbot.js --nota="qué cambié"   → además registra la iteración en evaluacion/iteraciones.json
- *   LLM_PROVIDER=anthropic LLM_API_KEY=... node scripts/evaluar-chatbot.js --modelo-real
+ *   node scripts/evaluar-chatbot.js --modelo-real [--reanudar] [--max-llamadas=N] [--casos=C01,CU02]
+ *                                                         → con el modelo del .env (Groq: respeta 30/min, 8000 tokens/min y 1000/día;
+ *                                                           guarda el avance para seguir otro día con --reanudar)
  *                                                         → con un modelo real (escribe EVALUACION_CHATBOT_MODELO_REAL.md)
  */
 const path = require('path');
@@ -14,8 +16,11 @@ require('ts-node').register({ project: path.join(__dirname, '..', 'tsconfig.json
 const { main } = require('../src/chatbot/evaluacion/evaluar');
 
 main(process.argv.slice(2))
-  .then(({ pasan, total }) => process.exit(pasan === total ? 0 : 1))
+  .then(({ pasan, total }) => {
+    // exitCode (y no process.exit) para no cortar conexiones abiertas: en Windows eso aborta Node al salir.
+    process.exitCode = pasan === total ? 0 : 1;
+  })
   .catch((e) => {
     console.error(e);
-    process.exit(2);
+    process.exitCode = 2;
   });

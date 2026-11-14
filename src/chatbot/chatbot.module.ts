@@ -11,7 +11,7 @@ import { FuenteDatosPostgres } from './datos/fuente-datos.postgres';
 import { LaboresErpClient } from './datos/labores.client';
 import { LimiteChatbotGuard } from './limite.guard';
 import { PROVEEDOR_LLM } from './llm/proveedor';
-import { crearProveedor, ProveedorMock } from './llm/proveedores';
+import { crearProveedorLimitado, ProveedorMock } from './llm/proveedores';
 
 @Module({
   imports: [ConfigModule, AfectacionesModule, AuthModule],
@@ -23,8 +23,8 @@ import { crearProveedor, ProveedorMock } from './llm/proveedores';
       inject: [CONFIG_CHATBOT],
       useFactory: (cfg: ConfigChatbot) => {
         try {
-          const p = crearProveedor(cfg);
-          new Logger('Chatbot').log(`Modelo: ${p.nombre} (${p.modelo})`);
+          const p = crearProveedorLimitado(cfg);
+          new Logger('Chatbot').log(`Modelo: ${p.nombre} (${p.modelo}); límites: ${cfg.llmPeticionesPorMinuto || '∞'}/min, ${cfg.llmTokensPorMinuto || '∞'} tokens/min, ${cfg.llmPeticionesPorDia || '∞'}/día`);
           return p;
         } catch (e) {
           // Sin clave o mal configurado: el backend arranca igual y el chatbot responde con el borrador del sistema.

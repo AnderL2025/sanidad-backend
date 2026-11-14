@@ -26,6 +26,10 @@ export class ErrorLlm extends Error {
     message: string,
     readonly codigo: 'sin_clave' | 'timeout' | 'limite' | 'servidor' | 'peticion' | 'rechazo' | 'vacia' | 'red',
     readonly reintentable = false,
+    /** Espera pedida por el proveedor (Retry-After), en ms. */
+    readonly esperaMs?: number,
+    /** true = se agotó el cupo diario del proveedor. */
+    readonly diario = false,
   ) {
     super(message);
     this.name = 'ErrorLlm';

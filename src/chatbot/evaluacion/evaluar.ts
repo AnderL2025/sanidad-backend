@@ -89,6 +89,11 @@ export async function evaluarCaso(base: BaseConocimiento, c: Caso, llm: Proveedo
     historial.push({ rol: 'usuario', texto: p }, { rol: 'asistente', texto: r.respuesta, sugerencias: r.sugerencias });
   }
   const r = await o.responder({ mensaje: c.mensaje, historial, loteId: c.lote_id });
+  return chequear(c, r);
+}
+
+/** Aplica los criterios del caso (y las reglas de validación ya calculadas) a una respuesta. */
+export function chequear(c: Caso, r: RespuestaChatbot): ResultadoCaso {
   const ch: ResultadoCaso['chequeos'] = [];
   const k = c.criterios;
   if (k.intencion) {
@@ -241,16 +246,25 @@ export async function main(argv: string[]) {
   const avance: Record<string, ResultadoCaso> = real && argv.includes('--reanudar') && existsSync(rutaAvance) ? JSON.parse(readFileSync(rutaAvance, 'utf8')) : {};
   const res: ResultadoCaso[] = [];
   let pendientes = 0;
+  let cupoAgotado = false;
   for (const c of casos) {
     if (avance[c.id]) {
-      res.push(avance[c.id]);
+      // Respuesta ya obtenida: se vuelve a chequear con los criterios actuales, sin llamar al modelo.
+      res.push(chequear(c, avance[c.id].r));
       continue;
     }
-    if (contado.llamadas >= maxLlamadas) {
+    if (contado.llamadas >= maxLlamadas || cupoAgotado) {
       pendientes++;
       continue;
     }
     const r = await evaluarCaso(base, c, contado, op);
+    // Cupo diario del proveedor agotado: el caso no mide la redacción real; queda pendiente para --reanudar.
+    if (real && /cupo diario/i.test(String(r.r.datos_usados.error_modelo ?? ''))) {
+      cupoAgotado = true;
+      pendientes++;
+      console.log(`\nSe agotó el cupo diario del proveedor en ${c.id}; los casos restantes quedan pendientes (correr otro día con --reanudar).`);
+      continue;
+    }
     res.push(r);
     if (real) {
       avance[c.id] = r;
@@ -276,7 +290,7 @@ export async function main(argv: string[]) {
   }
   const salida = real ? 'EVALUACION_CHATBOT_MODELO_REAL.md' : 'EVALUACION_CHATBOT.md';
   writeFileSync(join(RAIZ, salida), informe(res, nombreModelo, iteraciones.filter((i) => (i.modelo ?? 'mock') === nombreModelo || (!real && !i.modelo)), tono));
-  console.log(`${pasan}/${res.length} casos pasan → ${salida}${pendientes ? ` (${pendientes} pendientes por el tope de llamadas: correr de nuevo con --reanudar)` : ''}; llamadas al modelo: ${contado.llamadas}`);
+  console.log(`${pasan}/${res.length} casos pasan → ${salida}${pendientes ? ` (${pendientes} pendientes por el tope de llamadas o el cupo diario: correr otro día con --reanudar)` : ''}; llamadas al modelo: ${contado.llamadas}`);
   console.log('Tono:', JSON.stringify(tono));
   for (const x of res.filter((y) => !y.pasa)) console.log(`  FALLA ${x.caso.id}: ${x.chequeos.filter((c) => !c.ok).map((c) => c.nombre + (c.detalle ? ` (${c.detalle})` : '')).join('; ')}`);
   return { pasan, total: res.length + pendientes };

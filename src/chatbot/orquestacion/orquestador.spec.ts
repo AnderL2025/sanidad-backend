@@ -297,9 +297,22 @@ describe('modelo real simulado: regeneración y errores', () => {
     expect(m.llamadas[1].mensajes.slice(-1)[0].texto).toMatch(/NO CUMPLIÓ/);
     expect(r.datos_usados.modelo).toMatchObject({ regenerada: true, origen_respuesta: 'falso' });
   });
-  it('si vuelve a fallar, responde un mensaje seguro de limitación', async () => {
+  it('si vuelve a fallar, entrega el borrador del sistema (ya validado) y lo advierte', async () => {
     const m = new ModeloFalso(['El lote tiene antracnosis.']);
     const r = await preguntar('¿Cómo están las condiciones ambientales del lote 1?', {}, orq(m));
+    expect(m.llamadas).toHaveLength(2);
+    expect(r.respuesta).not.toMatch(/El lote tiene antracnosis/);
+    expect(r.respuesta).toMatch(/humedad/i);
+    expect(fallidas(r)).toEqual([]);
+    expect(r.advertencias.join(' ')).toMatch(/no superó las validaciones/);
+    expect(r.datos_usados.modelo).toMatchObject({ origen_respuesta: 'borrador_validado' });
+  });
+  it('si tampoco el borrador cumple las reglas, responde el mensaje seguro de limitación', async () => {
+    const m = new ModeloFalso(['La humedad del lote.']);
+    const estricta = { ...kb, ajustes: { ...kb.ajustes, validacion: { ...kb.ajustes.validacion, terminos_internos: ['humedad'] } } };
+    const d = new FuenteDatosMemoria(datosDePrueba());
+    const o = new Orquestador(() => estricta, d, d, m, OP, () => HOY);
+    const r = await o.responder({ mensaje: '¿Cómo están las condiciones ambientales del lote 1?' });
     expect(r.respuesta).toMatch(/No existe suficiente información registrada/);
     expect(r.datos_usados.modelo).toMatchObject({ origen_respuesta: 'limitacion_segura' });
   });

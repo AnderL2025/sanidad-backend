@@ -12,6 +12,7 @@ import { leerRetryAfter, postJson } from './http';
 import { Limitador, ProveedorLimitado } from './limitador';
 import { ErrorLlm, PeticionLlm, ProveedorLlm } from './proveedor';
 import { crearProveedorLimitado, cuerpoOpenAi, ProveedorOpenAiCompatible } from './proveedores';
+import { limpiarSalidaModelo } from './salida';
 
 const RAIZ = join(__dirname, '..', '..', '..');
 const base = new BaseConocimiento(join(RAIZ, 'conocimiento'), join(RAIZ, 'reglas'));
@@ -194,5 +195,18 @@ describe('mensaje de sistema compacto (secciones de reglas)', () => {
   it('oculta correos, tokens, claves y números de identificación', () => {
     const t = ocultarDatosPersonales('a@b.com Bearer abc.def eyJa.b.c gsk_1234567890abcd 1312345678 y 26/10/2026 con 0.5 L y 84 %');
     expect(t).toBe('[correo] [token] [token] [clave] [número de identificación] y 26/10/2026 con 0.5 L y 84 %');
+  });
+});
+
+describe('limpieza de la salida del modelo (texto plano)', () => {
+  it('quita markdown y normaliza guiones y espacios tipográficos sin cambiar palabras ni números', () => {
+    const t = limpiarSalidaModelo('## Antracnosis\n\nEn el **Lote 1 (T001‑L1)** la humedad fue 92 % y se usó *Difenoconazol 250 EC*.\n* uno\n• dos\n\n\n¿Desea `más`?  ');
+    expect(t).toBe('Antracnosis\n\nEn el Lote 1 (T001-L1) la humedad fue 92 % y se usó Difenoconazol 250 EC.\n- uno\n- dos\n\n¿Desea más?');
+  });
+  it('escribe las fechas sin espacios alrededor de las barras', () => {
+    expect(limpiarSalidaModelo('La última fue el 20 / 10 / 2026.')).toBe('La última fue el 20/10/2026.');
+  });
+  it('no toca listas numeradas, guiones de lista ni multiplicaciones', () => {
+    expect(limpiarSalidaModelo('1. Uno\n- dos\n2 * 3')).toBe('1. Uno\n- dos\n2 * 3');
   });
 });

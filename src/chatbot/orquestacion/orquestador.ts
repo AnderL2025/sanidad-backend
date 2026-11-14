@@ -5,6 +5,7 @@ import { diaLocal, sumarDias } from '../datos/fechas';
 import { FuenteDatos, FuenteLabores } from '../datos/fuente-datos';
 import { LoteInfo } from '../datos/tipos';
 import { ErrorLlm, ProveedorLlm } from '../llm/proveedor';
+import { limpiarSalidaModelo } from '../llm/salida';
 import { Borrador, Fuente, nuevoBorrador, textoBase } from './borrador';
 import { algunoCoincide, comprender, valorConUnidad } from './comprension';
 import { contextoPrevio, loteEnTexto, numeroElegido, opcionesPrevias, recortarHistorial, terminoEnTexto, Turno } from './conversacion';
@@ -224,16 +225,28 @@ export class Orquestador {
         const pr = construirPeticion(kb, b, mensaje, historial, this.op.presupuestoTokens, this.op.maxTokensRespuesta);
         extra.tokens_estimados = pr.tokensEstimados;
         if (pr.recortes.length) extra.recortes = pr.recortes;
-        respuesta = await this.llm.generar(pr.peticion);
+        respuesta = limpiarSalidaModelo(await this.llm.generar(pr.peticion));
         validacion = validarRespuesta(kb, b, respuesta, contexto, productos);
         if (fallos(validacion).length) {
           regenerada = true;
           const pr2 = construirPeticion(kb, b, mensaje, historial, this.op.presupuestoTokens, this.op.maxTokensRespuesta, fallos(validacion).map((f) => f.detalle ?? f.regla));
-          respuesta = await this.llm.generar(pr2.peticion);
+          respuesta = limpiarSalidaModelo(await this.llm.generar(pr2.peticion));
           validacion = validarRespuesta(kb, b, respuesta, contexto, productos);
           if (fallos(validacion).length) {
-            origen = 'limitacion_segura';
-            respuesta = textos.limitacion_segura;
+            extra.reglas_falladas_modelo = fallos(validacion).map((f) => f.regla);
+            // Dos redacciones fallidas: se entrega el borrador del sistema si cumple las mismas reglas (está armado solo
+            // con datos y conocimiento verificados); si tampoco las cumple, el mensaje seguro de limitación.
+            const base = textoBase(b);
+            const vBase = validarRespuesta(kb, b, base, contexto, productos);
+            if (!fallos(vBase).length) {
+              origen = 'borrador_validado';
+              respuesta = base;
+              validacion = vBase;
+              b.advertencias.push('La redacción del modelo no superó las validaciones; la respuesta se armó directamente con la base de conocimientos y los registros.');
+            } else {
+              origen = 'limitacion_segura';
+              respuesta = textos.limitacion_segura;
+            }
           }
         }
       } catch (err) {

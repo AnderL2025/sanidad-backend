@@ -26,5 +26,73 @@
     "total": 75,
     "nota": "Autorrevisión 2 de Claude Code (no es una revisión humana): responde directo '¿fue correcto?' sin validar el registro (C10); discrepancias sin duplicar; cita de frecuencia solo de la ficha comparada; limitación de 'sin sensores' sin repetir y con cierre adecuado",
     "modelo": "mock"
+  },
+  {
+    "n": 5,
+    "pasan": 7,
+    "total": 20,
+    "nota": "Real 1 (muestra de 20): material como puntos y hechos, instrucciones de tono",
+    "modelo": "groq (openai/gpt-oss-120b)",
+    "tono": {
+      "respuestas_redactadas": 20,
+      "abre_con_formula_pct": 5,
+      "con_emojis": 0,
+      "palabras_promedio": 78,
+      "palabras_max": 178,
+      "borrador_sin_modelo": 0,
+      "limitacion_segura": 0,
+      "regeneradas": 0
+    }
+  },
+  {
+    "n": 6,
+    "pasan": 14,
+    "total": 20,
+    "nota": "Real 2 (muestra de 20): texto plano y normalización de guiones/fechas; no omitir datos ni limitaciones; sensores no confirman; no inventar medidas; reinspección no es intervalo; docente planifica; criterios con equivalentes",
+    "modelo": "groq (openai/gpt-oss-120b)",
+    "tono": {
+      "respuestas_redactadas": 20,
+      "abre_con_formula_pct": 0,
+      "con_emojis": 0,
+      "palabras_promedio": 83,
+      "palabras_max": 146,
+      "borrador_sin_modelo": 0,
+      "limitacion_segura": 1,
+      "regeneradas": 2
+    }
+  },
+  {
+    "n": 7,
+    "pasan": 17,
+    "total": 20,
+    "nota": "Real 3 (muestra de 20): prohibido advertido en la misma oración, ingrediente activo, aclaraciones de alcance; si el modelo falla dos veces se entrega el borrador validado; criterios equivalentes en C01, SS02 y FR02",
+    "modelo": "groq (openai/gpt-oss-120b)",
+    "tono": {
+      "respuestas_redactadas": 20,
+      "abre_con_formula_pct": 0,
+      "con_emojis": 0,
+      "palabras_promedio": 83,
+      "palabras_max": 204,
+      "borrador_sin_modelo": 0,
+      "limitacion_segura": 0,
+      "regeneradas": 0
+    }
+  },
+  {
+    "n": 8,
+    "pasan": 21,
+    "total": 21,
+    "nota": "Real 4 (banco completo, PARCIAL): regla de sensores reforzada; C09, C10 y C11 con criterios equivalentes (respuestas correctas). Se agotó el cupo diario de tokens de Groq en C15: 21 casos evaluados (11 redactados por el modelo y el resto respuestas fijas); los otros 54 quedan pendientes para --reanudar.",
+    "modelo": "groq (openai/gpt-oss-120b)",
+    "tono": {
+      "respuestas_redactadas": 11,
+      "abre_con_formula_pct": 0,
+      "con_emojis": 0,
+      "palabras_promedio": 72,
+      "palabras_max": 154,
+      "borrador_sin_modelo": 0,
+      "limitacion_segura": 0,
+      "regeneradas": 0
+    }
   }
 ]

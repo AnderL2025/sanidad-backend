@@ -13,6 +13,8 @@ En la carpeta del backend de Sanidad (`fitosanitario-backend`):
 | `conocimiento/intervalos_aplicacion.json` | Lo que la guía dice sobre cada cuánto aplicar un producto (copiado de `04_PRODUCTOS.md`). |
 | `reglas/*.md` | Cómo debe comportarse (identidad, restricciones, estilo…). |
 | `reglas/ajustes/*.json` | Cómo entiende las preguntas: palabras clave, modismos, textos fijos. |
+| `reglas/ajustes/identidad.json` | El nombre de la asistente (**Anona**) y cómo se presenta. Si se cambia el nombre, cambiarlo también en la app (`lib/config/asistente.dart`). |
+| `reglas/ajustes/prompt.json` › `secciones` | Con el proveedor gratuito (Groq) el modelo recibe solo estas secciones de cada regla, copiadas tal cual, para caber en su cupo. Si se agrega una regla importante, agregar aquí el título de su sección. |
 
 ## Corregir o agregar conocimiento
 
@@ -56,6 +58,11 @@ Si los usuarios dicen algo que el chatbot no entiende (por ejemplo "la mata est�
 
 `significa` debe usar palabras que estén en la base de conocimientos. Esto no agrega conocimiento: solo traduce.
 Recárguelo después de guardar.
+
+## Cambiar el nombre o la presentación de la asistente
+
+Edite `reglas/ajustes/identidad.json` (`nombre`, `presentacion`) y recargue. El saludo y el mensaje para el modelo usan
+ese archivo. En la app, cambie `lib/config/asistente.dart`.
 
 ## Comprobar que todo sigue bien
 

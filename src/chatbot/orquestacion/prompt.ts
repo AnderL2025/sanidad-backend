@@ -85,7 +85,9 @@ export function construirPeticion(kb: Instantanea, b: Borrador, mensaje: string,
   const pregunta = ocultarDatosPersonales(mensaje);
 
   // Nombre y presentación del asistente: reglas/ajustes/identidad.json.
-  const identidad = kb.ajustes.identidad?.para_el_modelo ? `# NOMBRE Y PRESENTACIÓN\n\n${kb.ajustes.identidad.para_el_modelo}\n\n---\n\n` : '';
+  // Trato configurable (identidad.json › trato): por defecto tú.
+  const trato = kb.ajustes.identidad?.trato === 'usted' ? 'Trata al usuario de usted, con respeto.' : 'Trata al usuario de tú, con calidez y respeto (sin modismos).';
+  const identidad = kb.ajustes.identidad?.para_el_modelo ? `# NOMBRE Y PRESENTACIÓN\n\n${kb.ajustes.identidad.para_el_modelo} ${trato}\n\n---\n\n` : '';
   const sistemaDe = () => identidad + [...siempre, ...porIntencion].map(regla).filter(Boolean).join('\n\n---\n\n') + `\n\n---\n\n${operacion}${conflictos}`;
   const materialDe = () =>
     JSON.stringify(

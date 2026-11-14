@@ -67,3 +67,21 @@ describe('respuestas del redactor: cortas, en tú, sin rótulos', () => {
     for (const p of r.respuesta.split(/\n\s*\n/)) expect(p.split(/\s+/).length).toBeLessThan(100);
   });
 });
+
+describe('identidad y trato (Fase 5 del pulido)', () => {
+  it('el mensaje del modelo se presenta como asistente experta en guanábana y trata de tú por defecto', () => {
+    const { construirPeticion } = require('./prompt');
+    const p = construirPeticion(kb, nuevoBorrador('consulta_tecnica'), 'hola', [], 6000, 1000).peticion.sistema;
+    expect(p).toMatch(/asistente experta en guanábana/);
+    expect(p).toMatch(/Trata al usuario de tú/);
+    expect(p).toMatch(/ingeniera agrónoma amable/);
+    const usted = { ...kb, ajustes: { ...kb.ajustes, identidad: { ...kb.ajustes.identidad, trato: 'usted' } } };
+    expect(construirPeticion(usted, nuevoBorrador('consulta_tecnica'), 'hola', [], 6000, 1000).peticion.sistema).toMatch(/Trata al usuario de usted/);
+  });
+  it('con trato usted, el redactor no convierte a tú', () => {
+    const b = nuevoBorrador('saludo', { fija: true });
+    const usted = { ...kb.ajustes, identidad: { ...kb.ajustes.identidad, trato: 'usted' } };
+    expect(humanizar(b, usted, 'hola').texto).toMatch(/su asistente|le ayudo|¿Qué le|Pregúnteme/);
+    expect(humanizar(b, kb.ajustes, 'hola').texto).toMatch(/tu asistente|te ayudo|Pregúntame/);
+  });
+});

@@ -7,7 +7,7 @@ import { algunoCoincide, coincide } from './comprension';
 import { asistentePreguntoAntes, ultimoMensajeUsuario } from './conversacion';
 import { Aspecto } from './intencion';
 import { citar, citarDatos, comoLista, esInterna, limpiarTextoKb, nombreConCientifico, productosPara, SeccionKb, seccionesDe } from './kb-consultas';
-import { EntradaPlan, plantilla, unirLista } from './plan-comun';
+import { conArticulo, EntradaPlan, plantilla, unirLista } from './plan-comun';
 
 const SECCIONES: Record<string, Record<Exclude<Aspecto, 'registros'>, string[]>> = {
   SANITARIA: {
@@ -111,18 +111,20 @@ function productos(ent: EntradaPlan, b: Borrador, e: EntidadKb) {
     const dosis = val(['dosis confirmada en la granja']);
     // Si la composición ya trae la dosis (p. ej. "20 cc … en 16 litros"), no se dice que falta.
     const dosisEnComposicion = !!ia && /\d+\s*(cc|ml|l|g|kg|litros?|gramos?)\b/i.test(ia);
+    // Una frase por producto: qué es, ingrediente activo y dosis; si no está confirmado en la granja, en la misma frase.
+    const tipoTxt = tipo ? limpiarTextoKb(tipo).replace(/\.$/, '') : '';
     const partes = [
-      tipo && limpiarTextoKb(tipo).replace(/\.$/, ''),
+      tipoTxt && tipoTxt.charAt(0).toLowerCase() + tipoTxt.slice(1),
       ia && `${dosisEnComposicion ? 'composición y dosis' : 'ingrediente activo'}: ${limpiarTextoKb(ia).replace(/\.$/, '')}`,
-      dosis ? `dosis registrada: ${limpiarTextoKb(dosis).replace(/\.$/, '')}` : dosisEnComposicion ? null : 'sin dosis registrada',
+      dosis ? `dosis confirmada: ${limpiarTextoKb(dosis).replace(/\.$/, '')}` : dosisEnComposicion ? null : 'sin dosis registrada',
     ].filter(Boolean);
-    lineas.push(`- ${p.entidad.nombre}: ${partes.join('; ')}.`);
     const evid = val(['evidencia utilizada']);
-    if (evid && /no se registra evidencia de uso confirmado/i.test(evid)) lineas.push(`  (Su uso no está confirmado en la granja; hay que validarlo con el técnico.)`);
+    const noConfirmado = !!evid && /no se registra evidencia de uso confirmado/i.test(evid);
+    lineas.push(`- ${p.entidad.nombre}: ${partes.join(', ')}.${noConfirmado ? ' Su uso no está confirmado en la granja; hay que validarlo con el técnico.' : ''}`);
     citar(b, p.secciones.filter((s) => ['tipo de producto', 'ingrediente activo', 'dosis confirmada en la granja', 'enfermedades que controla', 'plagas que controla', 'plaga que controla', 'enfermedades que ayuda a prevenir'].includes(normalizar(s.etiqueta))));
   }
   if (lineas.length) {
-    b.partes.push(`Como apoyo, después de las prácticas preventivas y culturales, estos son los productos registrados para ${e.nombre}:\n${lineas.join('\n')}`);
+    b.partes.push(`Estos son los productos registrados para ${e.nombre}, como apoyo a las prácticas preventivas y culturales:\n${lineas.join('\n')}`);
     b.partes.push('Úselos solo con las recomendaciones técnicas y el criterio del responsable del cultivo.');
   }
 }
@@ -151,21 +153,39 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
   const ss = visibles(ent, seccionesDe(ent.kb, e, SECCIONES[g][aspecto]));
   const ajenos = productosNoRegistrados(ent);
   if (ajenos.length) b.advertencias.push(`${ajenos.join(', ')} no está entre los productos registrados para la granja, así que no puedo recomendarlo; solo trabajo con los registrados.`);
+  // Si pregunta por el producto, los productos van primero (el recorte por largo nunca debe quitar lo que se preguntó).
+  const pidePorProducto = algunoCoincide(ent.pregunta.normal, ['producto*', 'que aplico', 'que aplicar', 'que se aplica', 'fungicida*', 'insecticida*', 'que le pongo', 'que le echo', 'quimico*', 'con que fumigo', 'que fumigo']);
   if (aspecto === 'tratamiento' && g === 'SANITARIA') {
-    b.partes.push(`Para ${nombre}, lo primero son las prácticas preventivas y culturales; los productos químicos son un complemento.`);
-    b.partes.push(...renderSecciones(ss));
+    if (pidePorProducto) {
+      productos(ent, b, e);
+      b.partes.push(`Recuerde que para ${nombre} lo primero son las prácticas preventivas y culturales; los productos químicos son un complemento.`);
+      citar(b, ss);
+    } else {
+      b.partes.push(`Para ${nombre}, lo primero son las prácticas preventivas y culturales; los productos químicos son un complemento.`);
+      b.partes.push(...renderSecciones(ss));
+      citar(b, ss);
+      productos(ent, b, e);
+    }
+  } else if (aspecto === 'definicion' && g === 'SANITARIA' && ss.length) {
+    // Definición: una frase directa (qué es) y lo esencial de la descripción; el resto se ofrece al cerrar.
+    const clasif = ss.find((s) => normalizar(s.etiqueta) === 'clasificacion');
+    const desc = ss.find((s) => normalizar(s.etiqueta) === 'descripcion');
+    const que = clasif ? limpiarTextoKb(clasif.texto).replace(/^[-•]\s*/, '').replace(/\.$/, '').trim() : '';
+    // Artículo por la terminación del sustantivo (enfermedad, plaga, infección → una; hongo, insecto → un).
+    const articulo = /^(un|una|el|la)\b/i.test(que) ? '' : /(a|dad|ci[oó]n|si[oó]n|tud|umbre)$/i.test(que.split(' ')[0]) ? 'una ' : 'un ';
+    b.partes.push(que ? `${nombre} es ${articulo}${que.charAt(0).toLowerCase()}${que.slice(1)}.` : `Le cuento sobre ${nombre}.`);
+    if (desc) b.partes.push(prosa(desc.texto, 2));
     citar(b, ss);
-    productos(ent, b, e);
   } else if (!ss.length) {
     b.partes.push(`No tengo información de ${aspecto === 'sintomas' ? 'síntomas' : 'ese tipo'} para ${e.nombre}.`);
   } else {
     const intro: Record<string, string> = {
       definicion: `Le cuento sobre ${nombre}.`,
-      sintomas: `Estos son los síntomas de ${nombre}:`,
-      prevencion: `Para prevenir ${nombre}:`,
-      tratamiento: `Sobre ${nombre}:`,
+      sintomas: `Así se reconoce ${conArticulo(e.nombre)}:`,
+      prevencion: `Para prevenir ${conArticulo(e.nombre)}:`,
+      tratamiento: '',
     };
-    b.partes.push(intro[aspecto]);
+    if (intro[aspecto]) b.partes.push(intro[aspecto]);
     b.partes.push(...renderSecciones(ss, aspecto === 'definicion'));
     citar(b, ss);
     if (g === 'PRODUCTO') {
@@ -240,11 +260,13 @@ export function planSintomas(ent: EntradaPlan): Borrador {
   const n = ent.pregunta.expandido;
   const clave = coincide(n, 'perforacion*') || coincide(n, 'orificio*') ? 'perforacion' : coincide(n, 'mancha*') ? 'mancha' : coincide(n, 'secamiento') || coincide(n, 'seca*') ? 'secamiento' : algunoCoincide(n, ['insecto*', 'larva*', 'bicho*', 'hormiga*']) ? 'insecto' : 'general';
   if (!previo) {
-    b.partes.push(`Para realizar un análisis más preciso necesito conocer:\n${(t.preguntas_sintomas[clave] ?? t.preguntas_sintomas.general).map((p: string) => `- ${p}`).join('\n')}`);
+    b.partes.push(`Para orientarle mejor: ${(t.preguntas_sintomas[clave] ?? t.preguntas_sintomas.general).slice(0, 3).join(' ')}`);
+    b.datosUsados.aclaracion = true;
+    b.cierre = null;
   } else {
-    b.partes.push('Se recomienda realizar una inspección para confirmar el diagnóstico y registrarla en el sistema.');
+    b.partes.push('Lo recomendable es hacer una inspección para confirmarlo y registrarla en Sanidad.');
+    b.cierre = t.cierres.sintomas;
   }
-  b.cierre = t.cierres.sintomas;
   b.sugerencias = entidades.slice(0, 2).map((e) => `Síntomas de ${e.nombre}`);
   return b;
 }
@@ -252,8 +274,10 @@ export function planSintomas(ent: EntradaPlan): Borrador {
 export function planIncompleta(ent: EntradaPlan): Borrador {
   const t = ent.textos.incompleta;
   const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote });
-  b.partes.push(`${t.texto}\n\nPor favor indique:\n${t.preguntas.map((p: string) => `- ${p}`).join('\n')}`);
-  b.cierre = t.cierre;
+  // Máximo 3 preguntas, en una sola frase y sin repetir la misma idea (caso «Mi planta está mal»).
+  b.partes.push(`${t.texto} ${t.preguntas.slice(0, 3).join(' ')}`);
+  b.cierre = t.cierre ?? null;
+  b.datosUsados.aclaracion = true;
   return b;
 }
 
@@ -308,6 +332,7 @@ export function planGeneral(ent: EntradaPlan): Borrador {
     } else if (a) {
       b.partes.push(a.texto);
       b.sugerencias = a.sugerencias ?? [];
+      b.datosUsados.aclaracion = true;
     } else b.partes.push(t.sin_info_general);
     b.cierre = null;
     return b;

@@ -8,9 +8,9 @@
   "sin_info_entidad": "No tengo información sobre esa enfermedad o plaga, así que no puedo darle síntomas, productos ni tratamientos para ella.",
   "sin_info_general": "No tengo información para responder eso.",
   "incompleta": {
-    "texto": "Necesito un poco más de información para ayudarle.",
-    "preguntas": ["¿Qué parte de la planta está afectada?", "¿Observa manchas?", "¿Hay insectos?", "¿Las hojas se caen?", "¿El problema está en hojas, flores o frutos?"],
-    "cierre": "Con esa información podré realizar un análisis más preciso."
+    "texto": "Cuénteme un poco más para ayudarle:",
+    "preguntas": ["¿Qué parte de la planta está afectada: hojas, flores, frutos o tallo?", "¿Ve manchas, insectos o caída de hojas?", "¿Desde cuándo lo nota?"],
+    "cierre": null
   },
   "preguntas_sintomas": {
     "mancha": ["¿Las manchas son pequeñas o grandes?", "¿Las hojas presentan secamiento?", "¿Las manchas aparecen únicamente en hojas o también en frutos?"],

@@ -71,3 +71,14 @@ export function gramatica(t: string): string {
     .replace(/\b([Ee])n (Lote \d)/g, '$1n el $2')
     .replace(/\b([Aa]) (Lote \d)/g, (_m, a: string, l: string) => `${a === 'A' ? 'Al' : 'al'} ${l}`);
 }
+
+/**
+ * Nombre común con artículo para usarlo dentro de una frase: "la antracnosis", "el cuatzo", "los ácaros",
+ * "la cochinilla harinosa", "el perforador del fruto". Heurística por la terminación de la primera palabra.
+ */
+export function conArticulo(nombre: string): string {
+  const n = nombre.replace(/\s*\(.*\)\s*$/, '').trim();
+  const primera = n.split(' ')[0].toLowerCase();
+  const art = /(is|a|ión|ion|dad|tud)$/.test(primera) ? 'la' : /s$/.test(primera) ? 'los' : 'el';
+  return `${art} ${n.charAt(0).toLowerCase()}${n.slice(1)}`;
+}

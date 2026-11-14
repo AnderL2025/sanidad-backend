@@ -6,6 +6,7 @@ import { FuenteDatos, FuenteLabores } from '../datos/fuente-datos';
 import { LoteInfo } from '../datos/tipos';
 import { ErrorLlm, ProveedorLlm } from '../llm/proveedor';
 import { limpiarSalidaModelo } from '../llm/salida';
+import { humanizar, pulir } from './humanizador';
 import { Borrador, Fuente, nuevoBorrador, textoBase } from './borrador';
 import { algunoCoincide, comprender, valorConUnidad } from './comprension';
 import { contextoPrevio, loteEnTexto, numeroElegido, opcionesPrevias, recortarHistorial, terminoEnTexto, Turno } from './conversacion';
@@ -225,29 +226,33 @@ export class Orquestador {
   private async cerrar(kb: Instantanea, b: Borrador, mensaje: string, historial: Turno[], productos: string[], ctx: ContextoConsulta | null, t0: number, extra: Record<string, unknown>): Promise<RespuestaChatbot> {
     const textos = kb.ajustes.respuestas;
     const contexto = this.contextoNumerico(kb, b, mensaje, historial);
-    let respuesta = textoBase(b);
+    // Redactor del sistema (humanizador): respuestas fijas, mock, modelo caído y respaldo validado.
+    const humano = humanizar(b, kb.ajustes, mensaje);
+    extra.recortada = humano.recortado || undefined;
+    let respuesta = humano.texto;
     let validacion: ResultadoRegla[] = [];
     let regenerada = false;
     let origen = b.fija ? 'fija' : this.llm.nombre;
     const fallos = (v: ResultadoRegla[]) => v.filter((x) => !x.cumple);
+    const pulirModelo = (t: string) => pulir(limpiarSalidaModelo(t), kb.ajustes.humanizador ?? {}, kb.ajustes.identidad?.trato);
 
-    if (!b.fija) {
+    if (!b.fija && this.llm.nombre !== 'mock') {
       try {
         const pr = construirPeticion(kb, b, mensaje, historial, this.op.presupuestoTokens, this.op.maxTokensRespuesta);
         extra.tokens_estimados = pr.tokensEstimados;
         if (pr.recortes.length) extra.recortes = pr.recortes;
-        respuesta = limpiarSalidaModelo(await this.llm.generar(pr.peticion));
+        respuesta = pulirModelo(await this.llm.generar(pr.peticion));
         validacion = validarRespuesta(kb, b, respuesta, contexto, productos);
         if (fallos(validacion).length) {
           regenerada = true;
           const pr2 = construirPeticion(kb, b, mensaje, historial, this.op.presupuestoTokens, this.op.maxTokensRespuesta, fallos(validacion).map((f) => f.detalle ?? f.regla));
-          respuesta = limpiarSalidaModelo(await this.llm.generar(pr2.peticion));
+          respuesta = pulirModelo(await this.llm.generar(pr2.peticion));
           validacion = validarRespuesta(kb, b, respuesta, contexto, productos);
           if (fallos(validacion).length) {
             extra.reglas_falladas_modelo = fallos(validacion).map((f) => f.regla);
             // Dos redacciones fallidas: se entrega el borrador del sistema si cumple las mismas reglas (está armado solo
             // con datos y conocimiento verificados); si tampoco las cumple, el mensaje seguro de limitación.
-            const base = textoBase(b);
+            const base = humano.texto;
             const vBase = validarRespuesta(kb, b, base, contexto, productos);
             if (!fallos(vBase).length) {
               origen = 'borrador_validado';
@@ -265,7 +270,7 @@ export class Orquestador {
         // El modelo no está disponible: se entrega el borrador del sistema (datos y conocimiento ya verificados).
         const m = err instanceof ErrorLlm ? err.message : (err as Error).message;
         this.registro?.warn(JSON.stringify({ evento: 'chatbot_llm_error', proveedor: this.llm.nombre, codigo: err instanceof ErrorLlm ? err.codigo : 'desconocido' }));
-        respuesta = textoBase(b);
+        respuesta = humano.texto;
         origen = 'borrador_sin_modelo';
         // El usuario no ve ningún aviso: la respuesta sale del redactor del sistema. Queda en el log y en datos_usados.
         extra.error_modelo = m;

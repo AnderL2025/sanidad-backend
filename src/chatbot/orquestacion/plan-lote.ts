@@ -5,9 +5,9 @@ import { Borrador, nuevoBorrador } from './borrador';
 import { algunoCoincide, coincide } from './comprension';
 import { Intencion } from './intencion';
 import { accionesDeAlerta, citar, citarDatos, limpiarTextoKb, SeccionKb, seccionPorEtiqueta as seccionKb } from './kb-consultas';
-import { delLote, diasTxt, EntradaPlan, insumoTxt, num, plantilla, unirLista } from './plan-comun';
+import { conArticulo, delLote, diasTxt, EntradaPlan, insumoTxt, num, plantilla, unirLista } from './plan-comun';
 import { lineaAfectacion } from './plan-tecnico';
-import { lineaSensor } from './plan-sensores';
+import { fraseSensor, lineaSensor } from './plan-sensores';
 
 const ESTADOS: Record<string, string> = { PENDIENTE: 'pendiente', EN_PROCESO: 'en proceso', FINALIZADA: 'finalizada', CANCELADA: 'cancelada' };
 
@@ -53,25 +53,27 @@ export function planEstadoLote(ent: EntradaPlan): Borrador {
   const lote = ent.lote!;
   citarDatos(b, `Bitácora fitosanitaria de ${lote.nombre}`);
   respuestaACorreccion(ent, b);
-  b.partes.push(`Así está ${lote.nombre} (${lote.codigo}):`);
+  const enLote = /^lote\b/i.test(lote.nombre) ? `En el ${lote.nombre}` : `En ${lote.nombre}`;
   if (!r || r.total === 0) {
-    b.partes.push(`No existen registros fitosanitarios para ${lote.nombre}.`);
+    b.partes.push(`${enLote} no hay registros fitosanitarios todavía.`);
   } else {
     const act = r.activas.map(lineaAfectacion);
+    const est = (a: { estado: string }) => (a.estado === 'ABIERTA' ? 'abierta' : 'en seguimiento');
+    const desc = r.activas.map((a) => `${a.nombre.toLowerCase()} en la planta ${a.planta} (${(a.severidad ?? 'sin severidad').toLowerCase()}, ${est(a)} desde el ${fechaCorta(a.fechaDeteccion)})`);
     b.partes.push(
       r.activas.length
-        ? `Afectaciones activas: ${r.activas.length} (${r.enfermedadesActivas} enfermedad(es) y ${r.plagasActivas} plaga(s)):\n${act.join('\n')}`
-        : 'No hay afectaciones activas.',
+        ? `${enLote} hay ${r.activas.length === 1 ? 'un problema activo' : `${r.activas.length} problemas activos`}: ${unirLista(desc)}.${r.resueltas ? ` Ya se ${r.resueltas === 1 ? 'resolvió 1 afectación' : `resolvieron ${r.resueltas} afectaciones`}.` : ''}`
+        : `${enLote} no hay problemas activos.${r.resueltas ? ` Las ${r.resueltas} afectaciones registradas ya están resueltas.` : ''}`,
     );
     b.hechos.push(...act);
-    b.partes.push(`Afectaciones resueltas: ${r.resueltas}.`);
     if (r.tratamientos.length) {
-      const t = r.tratamientos.slice(0, 3).map((x) => `- ${fechaCorta(x.dia)}: ${insumoTxt(ent.kb, x.insumo)}${x.dosis != null ? ` (${num(x.dosis)} ${x.unidad ?? ''})`.trimEnd() : ''} para ${x.objetivo} en ${x.planta}.`);
-      b.partes.push(`Últimos tratamientos registrados:\n${t.join('\n')}`);
-      b.hechos.push(...t);
-    } else b.partes.push('No hay tratamientos registrados.');
+      const x = r.tratamientos[0];
+      const t = `El último tratamiento fue el ${fechaCorta(x.dia)} con ${insumoTxt(ent.kb, x.insumo)}${x.dosis != null ? ` (${num(x.dosis)} ${x.unidad ?? ''})`.trimEnd() : ''} para ${x.objetivo.toLowerCase()} en la planta ${x.planta}.`;
+      b.partes.push(t);
+      b.hechos.push(t);
+    }
     if (r.ultimoSeguimiento) {
-      const s = `Último seguimiento: ${fechaCorta(r.ultimoSeguimiento.dia)}, ${r.ultimoSeguimiento.objetivo} en ${r.ultimoSeguimiento.planta}, resultado ${(r.ultimoSeguimiento.resultado ?? 'sin dato').toLowerCase().replace('_', ' ')}.`;
+      const s = `El último seguimiento fue el ${fechaCorta(r.ultimoSeguimiento.dia)} (${r.ultimoSeguimiento.objetivo.toLowerCase()} en la planta ${r.ultimoSeguimiento.planta}, resultado ${(r.ultimoSeguimiento.resultado ?? 'sin dato').toLowerCase().replace('_', ' ')}).`;
       b.partes.push(s);
       b.hechos.push(s);
     }
@@ -85,14 +87,16 @@ export function planEstadoLote(ent: EntradaPlan): Borrador {
   }
   if (ent.datos?.sensores) {
     if (ent.datos.sensores.length) {
-      b.partes.push(`Condiciones ambientales:\n${ent.datos.sensores.map((s) => lineaSensor(s)).join('\n')}`);
+      const frases = ent.datos.sensores.map((s) => fraseSensor(s)).join(' ');
+      b.partes.push(`Sobre el ambiente: ${frases.charAt(0).toLowerCase()}${frases.slice(1)}`);
+      b.hechos.push(...ent.datos.sensores.map((s) => lineaSensor(s)));
       b.extraContexto.push(...ent.datos.sensores.map((s) => JSON.stringify(s)));
       citarDatos(b, `Sensores de ${lote.nombre}`);
     }
   }
   if (ent.datos?.labores?.ok) {
     const del = ent.datos.labores.labores.filter((l) => !l.lote || normalizar(l.lote).includes(normalizar(lote.nombre)) || normalizar(l.lote).includes(normalizar(lote.codigo)));
-    if (del.length) b.partes.push(`Labores fitosanitarias pendientes:\n${del.map((l) => `- ${l.tipo}${l.fechaInicio ? ` (${fechaCorta(l.fechaInicio)})` : ''}${l.observacion ? `: ${l.observacion}` : ''}`).join('\n')}`);
+    if (del.length) b.partes.push(`Tiene pendiente: ${unirLista(del.map(laborTxt))}.`);
     citarDatos(b, 'Labores pendientes del ERP agronómico');
   }
   for (const d of ent.datos?.discrepancias ?? []) b.advertencias.push(d);
@@ -178,14 +182,32 @@ export function planFrecuencia(ent: EntradaPlan): Borrador {
   } else {
     const t = f.total;
     const lista = f.aplicaciones.map((a) => `- ${fechaCorta(a.dia)}: ${a.tipoTarea ?? 'tratamiento de la bitácora'}${a.insumos.length ? ` con ${a.insumos.map((x) => insumoTxt(ent.kb, x)).join(', ')}` : ''}${a.objetivo ? ` (para ${a.objetivo})` : ' (la tarea no especifica qué se trataba)'}.`);
-    b.partes.push(`En ${lote.nombre} se hicieron ${t.cantidad} ${t.cantidad === 1 ? 'aplicación' : 'aplicaciones'}${sobre} en ${t.dias.length} ${t.dias.length === 1 ? 'día' : 'días distintos'}:\n${lista.join('\n')}`);
+    const enL = /^lote\b/i.test(lote.nombre) ? `En el ${lote.nombre}` : `En ${lote.nombre}`;
+    const con = (a: (typeof f.aplicaciones)[number]) => (a.insumos.length ? a.insumos.map((x) => insumoTxt(ent.kb, x)).join(' y ') : 'un tratamiento');
+    if (f.aplicaciones.length <= 3) {
+      // Pocas aplicaciones: una frase con fecha, producto y para qué.
+      const items = f.aplicaciones.map((a) => `el ${fechaCorta(a.dia)} con ${con(a)}${a.objetivo ? ` para ${a.objetivo.toLowerCase()}` : ''}`);
+      b.partes.push(`${enL} se ${t.cantidad === 1 ? 'hizo una aplicación' : `hicieron ${t.cantidad} aplicaciones`}${sobre}: ${unirLista(items)}.`);
+    } else {
+      // Muchas: resumen por producto con el rango de fechas (el detalle queda en los hechos).
+      const grupos = new Map<string, string[]>();
+      for (const a of f.aplicaciones) grupos.set(con(a), [...(grupos.get(con(a)) ?? []), a.dia]);
+      const res = [...grupos].map(([p, dias]) => `${dias.length} de ${p}${dias.length > 1 ? ` entre el ${fechaCorta(dias[0])} y el ${fechaCorta(dias[dias.length - 1])}` : ` el ${fechaCorta(dias[0])}`}`);
+      const [unico] = grupos.size === 1 ? [...grupos] : [];
+      b.partes.push(
+        unico
+          ? `${enL} se aplicó ${unico[0]} ${t.cantidad} veces${sobre}, entre el ${fechaCorta(unico[1][0])} y el ${fechaCorta(unico[1][unico[1].length - 1])}.`
+          : `${enL} se hicieron ${t.cantidad} aplicaciones${sobre}: ${unirLista(res)}.`,
+      );
+    }
     b.hechos.push(...lista);
     if (t.intervaloMedio != null) {
-      const s = `Entre una aplicación y otra pasaron ${unirLista(t.intervalos.map(String))} días, es decir, en promedio se aplicó cada ${num(t.intervaloMedio)} días. La última fue el ${fechaCorta(t.ultima!)} (${t.diasDesdeUltima === 0 ? 'hoy' : `hace ${diasTxt(t.diasDesdeUltima!)}`}).`;
+      const iguales = t.intervalos.every((x) => x === t.intervalos[0]);
+      const s = `${iguales ? `Se aplicó cada ${t.intervalos[0]} días` : `Entre una aplicación y otra pasaron ${unirLista(t.intervalos.map(String))} días, es decir, en promedio se aplicó cada ${num(t.intervaloMedio)} días`}. La última fue el ${fechaCorta(t.ultima!)} (${t.diasDesdeUltima === 0 ? 'hoy' : `hace ${diasTxt(t.diasDesdeUltima!)}`}).`;
       b.partes.push(s);
       b.hechos.push(s);
     } else {
-      const s = `Solo hay una fecha de aplicación (${fechaCorta(t.ultima!)}, ${t.diasDesdeUltima === 0 ? 'hoy' : `hace ${diasTxt(t.diasDesdeUltima!)}`}); no es posible calcular un intervalo.`;
+      const s = `Como solo hay una aplicación (${t.diasDesdeUltima === 0 ? 'hoy' : `hace ${diasTxt(t.diasDesdeUltima!)}`}), todavía no se puede calcular cada cuánto se aplica.`;
       b.partes.push(s);
       b.hechos.push(s);
     }
@@ -212,7 +234,7 @@ export function planFrecuencia(ent: EntradaPlan): Borrador {
         }
       }
     }
-    if (f.sinObjetivo > 0) b.limitaciones.push(`${f.sinObjetivo} tarea(s) de aplicación no especifican qué enfermedad o plaga se trataba; no es posible asociarlas a un problema concreto.`);
+    if (f.sinObjetivo > 0) b.limitaciones.push(f.sinObjetivo === 1 ? 'Una de las aplicaciones no dice qué enfermedad o plaga se trataba, así que no puedo asociarla a un problema concreto.' : `${f.sinObjetivo} aplicaciones no dicen qué enfermedad o plaga se trataba, así que no puedo asociarlas a un problema concreto.`);
     if (f.origen === 'bitacora') b.limitaciones.push('Para este cálculo solo conté los tratamientos registrados en Sanidad, no otras tareas del ERP.');
   }
   b.partes.push('Antes de repetir una aplicación química conviene revisar las plantas y reforzar las prácticas preventivas.');
@@ -220,6 +242,14 @@ export function planFrecuencia(ent: EntradaPlan): Borrador {
   for (const d of ent.datos?.discrepancias ?? []) b.advertencias.push(d);
   cierre(ent, b, 'frecuencia_aplicaciones');
   return b;
+}
+
+/** "tratamiento del perforador en el Lote 1, desde el 28/10/2026" (sin el código suelto del ERP). */
+function laborTxt(x: { tipo: string; lote: string | null; fechaInicio: string | null; observacion: string | null }): string {
+  const obs = (x.observacion ?? '').replace(/\s*·\s*T\d+-L\d+\s*$/i, '').trim();
+  const que = obs || x.tipo;
+  const lote = x.lote ? (/^lote\b/i.test(x.lote) ? ` en el ${x.lote}` : ` en ${x.lote}`) : '';
+  return `${que.charAt(0).toLowerCase()}${que.slice(1)}${lote}${x.fechaInicio ? `, desde el ${fechaCorta(x.fechaInicio)}` : ''}`;
 }
 
 export function planLabores(ent: EntradaPlan): Borrador {
@@ -239,12 +269,18 @@ export function planLabores(ent: EntradaPlan): Borrador {
     const lista = ent.lote ? l.labores.filter((x) => !x.lote || normalizar(x.lote).includes(normalizar(ent.lote!.nombre))) : l.labores;
     if (!lista.length) b.partes.push(`No tiene labores fitosanitarias pendientes${ent.lote ? ` en ${ent.lote.nombre}` : ''}.`);
     else {
-      const det = lista.map((x) => `- ${x.tipo}${x.lote ? ` – ${x.lote}` : ''}${x.fechaInicio ? ` (desde ${fechaCorta(x.fechaInicio)})` : ''}, ${ESTADOS[x.estado] ?? x.estado.toLowerCase()}${x.observacion ? `: ${x.observacion}` : ''}.`);
-      b.partes.push(`Sus labores fitosanitarias pendientes son:\n${det.join('\n')}`);
+      const det = lista.map((x) => `${x.tipo} | ${x.lote ?? ''} | ${x.fechaInicio ? fechaCorta(x.fechaInicio) : ''} | ${ESTADOS[x.estado] ?? x.estado.toLowerCase()} | ${x.observacion ?? ''}`);
+      b.partes.push(
+        lista.length === 1
+          ? `Tiene una labor pendiente: ${laborTxt(lista[0])}.`
+          : lista.length <= 2
+            ? `Tiene ${lista.length} labores pendientes: ${unirLista(lista.map(laborTxt))}.`
+            : `Tiene ${lista.length} labores pendientes:\n${lista.slice(0, 6).map((x) => `- ${laborTxt(x).charAt(0).toUpperCase()}${laborTxt(x).slice(1)}.`).join('\n')}`,
+      );
       b.hechos.push(...det);
     }
   }
-  b.partes.push('Las labores las planifica el docente en el ERP agronómico; desde aquí solo se consultan.');
+  b.partes.push('Las labores las planifica el docente en el ERP; yo solo se las muestro.');
   b.limitaciones.push(...(ent.datos?.avisos ?? []));
   cierre(ent, b, 'labores_pendientes');
   return b;
@@ -282,9 +318,15 @@ export function planTendencias(ent: EntradaPlan): Borrador {
     b.partes.push(`No existen detecciones de ${tipo} registradas desde el ${fechaCorta(desde)}.`);
   } else {
     const lineas = t.slice(0, 6).map((x) => `- ${x.nombre}: ${x.veces} detección(es) en ${x.lotes.length} lote(s); la última el ${fechaCorta(x.ultima)}.`);
-    const empate = t.length > 1 && t[1].veces === t[0].veces;
-    b.partes.push(empate ? `Desde el ${fechaCorta(desde)}, varias ${tipo} empatan como las más frecuentes, con ${t[0].veces} detecciones cada una.` : `Desde el ${fechaCorta(desde)}, la más frecuente fue ${t[0].nombre}, con ${t[0].veces} detección(es).`);
-    b.partes.push(`Frecuencia de ${tipo} registradas (sin anuladas):\n${lineas.join('\n')}`);
+    const top = t.filter((x) => x.veces === t[0].veces);
+    const veces = (n: number) => (n === 1 ? 'una vez' : `${n} veces`);
+    b.partes.push(
+      top.length > 1
+        ? `Desde el ${fechaCorta(desde)}, ${unirLista(top.map((x) => conArticulo(x.nombre)))} empatan como las más frecuentes: se detectaron ${veces(t[0].veces)} cada una.`
+        : `Desde el ${fechaCorta(desde)}, la más frecuente fue ${conArticulo(t[0].nombre)}: se detectó ${veces(t[0].veces)}.`,
+    );
+    const resto = t.slice(top.length, 5).map((x) => `${conArticulo(x.nombre)} (${veces(x.veces)})`);
+    if (resto.length) b.partes.push(`Después le ${resto.length === 1 ? 'sigue' : 'siguen'} ${unirLista(resto)}. No cuento los registros anulados.`);
     b.hechos.push(...lineas);
     ent = { ...ent, entidad: ent.kb.entidades.find((e) => normalizar(e.nombre) === normalizar(t[0].nombre)) ?? ent.entidad };
   }

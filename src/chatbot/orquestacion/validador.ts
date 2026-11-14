@@ -80,7 +80,8 @@ export function validarRespuesta(kb: Instantanea, b: Borrador, respuesta: string
 
   // 4. Fuera de dominio: no responde el tema ajeno.
   if (b.intencion === 'fuera_de_dominio') {
-    const ok = n.includes('guanabana') && n.includes('fitosanitari') && numeros(respuesta).length === 0;
+    // Respuesta corta y amable: menciona el cultivo de guanábana y no responde el tema ajeno (sin cifras).
+    const ok = (n.includes('guanabana') || n.includes('cultivo')) && numeros(respuesta).length === 0;
     res.push({ regla: 'fuera_de_dominio', cumple: ok, detalle: ok ? undefined : 'no se limita a indicar el alcance del asistente' });
   }
 

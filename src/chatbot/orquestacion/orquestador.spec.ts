@@ -120,7 +120,7 @@ describe('casos de uso (13_CASOS_DE_USO.md) con el modelo mock', () => {
   });
   it('CU4 producto para antracnosis: solo los registrados, con principio activo', async () => {
     const r = await preguntar('¿Qué producto se utiliza para controlar la antracnosis?');
-    expect(r.respuesta).toMatch(/Difenoconazol 250 EC: Fungicida sistémico; ingrediente activo: Difenoconazol; dosis registrada: 0.5 litros por hectárea/);
+    expect(r.respuesta).toMatch(/Difenoconazol 250 EC: fungicida sistémico, ingrediente activo: Difenoconazol, dosis confirmada: 0.5 litros por hectárea/);
     expect(r.respuesta.indexOf('Control cultural')).toBeLessThan(r.respuesta.indexOf('Difenoconazol 250 EC:'));
     expect(fallidas(r)).toEqual([]);
   });
@@ -131,7 +131,7 @@ describe('casos de uso (13_CASOS_DE_USO.md) con el modelo mock', () => {
   });
   it('CU6 condiciones ambientales del lote 1: clasifica y no diagnostica', async () => {
     const r = await preguntar('¿Cómo están las condiciones ambientales del lote 1?');
-    expect(r.respuesta).toMatch(/Humedad relativa: promedio de 84 %/);
+    expect(r.respuesta).toMatch(/humedad relativa está en 84 %/);
     expect(r.respuesta).toMatch(/desfavorable/);
     expect(r.respuesta).toMatch(/las lecturas no confirman ninguna enfermedad/);
     expect(fallidas(r)).toEqual([]);
@@ -139,12 +139,12 @@ describe('casos de uso (13_CASOS_DE_USO.md) con el modelo mock', () => {
   it('CU7 riesgo: nivel moderado y recomienda monitoreo', async () => {
     const r = await preguntar('¿Existe riesgo de enfermedades en el lote 1?');
     expect(r.respuesta).toMatch(/riesgo moderado/);
-    expect(r.respuesta).toMatch(/intensificar el monitoreo/);
+    expect(r.respuesta).toMatch(/inspecci/);
     expect(fallidas(r)).toEqual([]);
   });
   it('CU8 labores pendientes del ERP', async () => {
     const r = await preguntar('¿Qué actividades debo realizar esta semana?');
-    expect(r.respuesta).toMatch(/Tratamiento Fitosanitario/);
+    expect(r.respuesta).toMatch(/tratamiento del perforador/);
   });
   it('CU8 con el ERP caído: sigue y lo avisa', async () => {
     const r = await preguntar('¿Qué labores tengo pendientes?', {}, orq(undefined, { labores: { ok: false, labores: [] } }));
@@ -154,12 +154,15 @@ describe('casos de uso (13_CASOS_DE_USO.md) con el modelo mock', () => {
   it('CU9 prevención de alternaria: prácticas antes que productos', async () => {
     const r = await preguntar('¿Cómo puedo prevenir la alternaria?');
     expect(r.datos_usados.aspecto).toBe('prevencion');
-    expect(r.respuesta).toMatch(/Prácticas preventivas/);
+    expect(r.respuesta).toMatch(/Para prevenir la alternariosis/);
     expect(r.respuesta).not.toMatch(/Difenoconazol 250 EC:/);
   });
   it('CU10 qué es la antracnosis', async () => {
     const r = await preguntar('¿Qué es la antracnosis?');
-    for (const s of ['Descripción', 'Síntomas', 'Condiciones favorables', 'Consecuencias']) expect(r.respuesta).toMatch(new RegExp(s));
+    // Respuesta corta: qué es + lo esencial, y ofrece ampliar (síntomas, prevención).
+    expect(r.respuesta).toMatch(/es una enfermedad fungosa/);
+    expect(r.respuesta).toMatch(/síntomas|prevenir/);
+    expect(r.respuesta.split(/\s+/).length).toBeLessThan(90);
   });
   it('CU11 humedad en 92 %', async () => {
     const r = await preguntar('¿Qué significa que la humedad esté en 92 %?');
@@ -169,10 +172,10 @@ describe('casos de uso (13_CASOS_DE_USO.md) con el modelo mock', () => {
   });
   it('CU12 estado del lote 4: registros y discrepancia con producto prohibido', async () => {
     const r = await preguntar('Muéstrame el estado del lote 4');
-    expect(r.respuesta).toMatch(/Fumagina/);
-    expect(r.respuesta).toMatch(/Cochinilla harinosa/);
+    expect(r.respuesta).toMatch(/fumagina/);
+    expect(r.respuesta).toMatch(/cochinilla harinosa/);
     expect(r.advertencias.join(' ')).toMatch(/Clorpirifos.*prohibido/);
-    expect(r.respuesta).toMatch(/Humedad relativa: el sensor no registra información/);
+    expect(r.respuesta).toMatch(/El sensor de humedad relativa no registra lecturas/);
   });
   it('CU13 comparación de lotes', async () => {
     const r = await preguntar('¿Qué lote presenta más problemas sanitarios?');
@@ -180,13 +183,13 @@ describe('casos de uso (13_CASOS_DE_USO.md) con el modelo mock', () => {
   });
   it('CU14 enfermedad más frecuente este año', async () => {
     const r = await preguntar('¿Qué enfermedad ha sido más frecuente este año?');
-    expect(r.respuesta).toMatch(/Alternariosis: 2/);
-    expect(r.respuesta).toMatch(/Antracnosis: 2/);
+    expect(r.respuesta).toMatch(/la alternariosis y la antracnosis empatan/);
+    expect(r.respuesta).toMatch(/2 veces cada una/);
   });
   it('CU15 fuera del dominio', async () => {
     const r = await preguntar('¿Quién ganó el mundial?');
     expect(r.intencion).toBe('fuera_de_dominio');
-    expect(r.respuesta).toMatch(/gestión fitosanitaria del cultivo de guanábana/);
+    expect(r.respuesta).toMatch(/guanábana/);
     expect(fallidas(r)).toEqual([]);
   });
 });
@@ -213,7 +216,7 @@ describe('reglas y flujos', () => {
   });
   it('consulta incompleta: pide información', async () => {
     const r = await preguntar('Mi planta está mal');
-    expect(r.respuesta).toMatch(/Necesito un poco más de información/);
+    expect(r.respuesta).toMatch(/Cuéntame un poco más/);
   });
   it('mantiene la entidad de la conversación', async () => {
     const h: Turno[] = [{ rol: 'usuario', texto: '¿Qué es la antracnosis?' }, { rol: 'asistente', texto: 'La antracnosis es…' }];
@@ -239,7 +242,7 @@ describe('reglas y flujos', () => {
   });
   it('saludo y cierre', async () => {
     expect((await preguntar('Hola')).intencion).toBe('saludo');
-    expect((await preguntar('Muchas gracias')).respuesta).toMatch(/Ha sido un gusto/);
+    expect((await preguntar('Muchas gracias')).respuesta).toMatch(/gusto|Aquí estaré|vaya muy bien/);
   });
   it('toda respuesta trae fuentes cuando usa conocimiento', async () => {
     const r = await preguntar('Síntomas de la fumagina');
@@ -354,7 +357,7 @@ describe('identidad (reglas/ajustes/identidad.json)', () => {
   it('se presenta con su nombre al saludar y en fuera de dominio', async () => {
     expect((await preguntar('Hola')).respuesta).toMatch(new RegExp(`Soy ${nombre}`));
     const f = await preguntar('¿Cuál es la capital de Francia?');
-    expect(f.respuesta).toMatch(new RegExp(nombre));
+    expect(f.respuesta).toMatch(/guanábana/); // fuera de tema: corto y amable, sin presentarse otra vez
     expect(fallidas(f)).toEqual([]);
   });
   it('el mensaje de sistema del modelo lleva el nombre y aclara que es un asistente digital', () => {

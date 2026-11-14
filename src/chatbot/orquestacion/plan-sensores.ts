@@ -26,6 +26,18 @@ export function lineaSensor(a: AnalisisSensor): string {
   return `- ${nombre}: promedio de ${num(dia.promedio, a.unidad)} el ${fechaCorta(dia.dia)}; ${ult}. Clasificación: ${CLASE[a.clasificacion] ?? a.clasificacion}, ${a.motivo}.${tend}`;
 }
 
+/** Una frase natural por sensor (para mostrar); `lineaSensor` queda como dato completo para el modelo y la validación. */
+export function fraseSensor(a: AnalisisSensor): string {
+  const art = /^ph/i.test(a.nombre) ? 'El' : 'La';
+  const nombre = /^ph/i.test(a.nombre) ? 'pH' : a.nombre.toLowerCase();
+  if (a.sinDatos || !a.ultima) return `El sensor de ${nombre} no registra lecturas.`;
+  const valor = /^ph$/i.test(a.unidad ?? '') ? num(a.ultima.valor) : num(a.ultima.valor, a.unidad);
+  const vieja = a.vigente ? '' : ` (última lectura del ${fechaCorta(a.ultima.fecha)}, no está actualizada)`;
+  if (a.sinRango) return `${art} ${nombre} marca ${valor}${vieja}; todavía no hay un rango validado para interpretarlo.`;
+  const tend = a.tendencia === 'sube' ? ' y va en aumento' : a.tendencia === 'baja' ? ' y va bajando' : a.tendencia === 'estable' ? ' y se mantiene estable' : '';
+  return `${art} ${nombre} está en ${valor}${vieja}: ${CLASE[a.clasificacion] ?? a.clasificacion}, ${a.motivo}${tend}.`;
+}
+
 function nombreLote(ent: EntradaPlan, id: number) {
   const l = ent.lotes.find((x) => x.id === id);
   return l ? `${l.nombre} (${l.codigo})` : `lote ${id}`;
@@ -130,7 +142,7 @@ export function planSensores(ent: EntradaPlan, intencion: Intencion = 'sensores'
       for (const id of lotes) {
         const del = ss.filter((s) => s.loteId === id);
         const lineas = del.map(lineaSensor);
-        b.partes.push(`Lecturas de los sensores en ${nombreLote(ent, id)}:\n${lineas.join('\n')}`);
+        b.partes.push(`En ${nombreLote(ent, id)}, ${del.map(fraseSensor).map((f, i) => (i === 0 ? f.charAt(0).toLowerCase() + f.slice(1) : f)).join(' ')}`);
         b.hechos.push(...lineas);
         citarDatos(b, `Sensores de ${nombreLote(ent, id)}`);
       }

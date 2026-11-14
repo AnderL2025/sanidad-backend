@@ -25,7 +25,9 @@ export function construirPeticion(kb: Instantanea, b: Borrador, mensaje: string,
   if (b.conocimiento.length > fragmentos.length) recortes.push(`fragmentos: ${b.conocimiento.length} → ${fragmentos.length}`);
   let turnos = [...historial];
 
-  const sistemaDe = () => [...siempre, ...porIntencion].map((f) => kb.reglas.get(f)!).join('\n\n---\n\n') + `\n\n---\n\n${operacion}${conflictos}`;
+  // Nombre y presentación del asistente: reglas/ajustes/identidad.json.
+  const identidad = kb.ajustes.identidad?.para_el_modelo ? `# NOMBRE Y PRESENTACIÓN\n\n${kb.ajustes.identidad.para_el_modelo}\n\n---\n\n` : '';
+  const sistemaDe = () => identidad + [...siempre, ...porIntencion].map((f) => kb.reglas.get(f)!).join('\n\n---\n\n') + `\n\n---\n\n${operacion}${conflictos}`;
   const materialDe = () =>
     JSON.stringify(
       {

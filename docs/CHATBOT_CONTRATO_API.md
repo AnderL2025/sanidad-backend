@@ -1,4 +1,7 @@
-# Chatbot fitosanitario – contrato de la API
+# Anona (chatbot fitosanitario) – contrato de la API
+
+La asistente se llama **Anona** (por *Annona muricata*, la guanábana); su nombre y presentación están en
+`reglas/ajustes/identidad.json`. Si la web muestra el nombre, puede tomarlo de ahí o del saludo.
 
 Servicio del backend de Sanidad (`fitosanitario-backend`, NestJS). Lo usan la app móvil y la pantalla web.
 La lógica del chatbot está solo aquí: los clientes envían la pregunta y muestran la respuesta.
@@ -27,7 +30,8 @@ El administrador del servidor define los orígenes permitidos en el `.env` del b
 CORS_ORIGENES=https://web-sanidad.ejemplo,http://localhost:5173
 ```
 
-Si la variable está vacía, se acepta cualquier origen (comportamiento anterior). Cabeceras permitidas: `Authorization`,
+Si la variable está vacía, se acepta cualquier origen (comportamiento anterior). **Esto solo es aceptable en desarrollo:
+antes de entregar o publicar hay que fijar `CORS_ORIGENES`** con los orígenes reales de la web. Cabeceras permitidas: `Authorization`,
 `Content-Type`. Pide al responsable del backend que agregue el origen de tu web.
 
 ---

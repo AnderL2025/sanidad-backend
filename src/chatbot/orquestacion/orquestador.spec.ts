@@ -328,3 +328,23 @@ describe('instrucciones del modelo', () => {
     expect(chico.peticion.sistema).toContain(kb.reglas.get('1_IDENTIDAD.md')!.slice(0, 100)); // las de "siempre" no se quitan
   });
 });
+
+describe('identidad (reglas/ajustes/identidad.json)', () => {
+  const nombre = kb.ajustes.identidad.nombre as string;
+  it('el nombre sale de un solo archivo y se aplica a los textos fijos', () => {
+    expect(nombre).toBe('Anona');
+    expect(JSON.stringify(kb.ajustes.respuestas)).not.toMatch(/\{nombre\}|\{presentacion\}/);
+  });
+  it('se presenta con su nombre al saludar y en fuera de dominio', async () => {
+    expect((await preguntar('Hola')).respuesta).toMatch(new RegExp(`Soy ${nombre}`));
+    const f = await preguntar('¿Cuál es la capital de Francia?');
+    expect(f.respuesta).toMatch(new RegExp(nombre));
+    expect(fallidas(f)).toEqual([]);
+  });
+  it('el mensaje de sistema del modelo lleva el nombre y aclara que es un asistente digital', () => {
+    const p = construirPeticion(kb, nuevoBorrador('consulta_tecnica'), 'hola', [], 30000, 1000);
+    expect(p.peticion.sistema).toMatch(/Te llamas Anona/);
+    expect(p.peticion.sistema).toMatch(/asistente digital/);
+    expect(p.peticion.sistema).not.toMatch(/\{nombre\}/);
+  });
+});

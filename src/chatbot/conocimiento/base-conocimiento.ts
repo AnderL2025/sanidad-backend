@@ -106,6 +106,28 @@ export function verificarIntervalos(iv: { fuente: string; productos: IntervaloGu
   return p;
 }
 
+export interface Identidad {
+  nombre: string;
+  presentacion: string;
+  para_el_modelo: string;
+}
+
+const IDENTIDAD_POR_DEFECTO: Identidad = { nombre: 'el asistente', presentacion: '', para_el_modelo: '' };
+
+/**
+ * Reemplaza {nombre} y {presentacion} (de ajustes/identidad.json) en los textos fijos de respuestas.json y en
+ * el texto para el modelo. Así el nombre del asistente vive en un solo archivo.
+ */
+export function aplicarIdentidad(ajustes: Record<string, any>): void {
+  const id: Identidad = { ...IDENTIDAD_POR_DEFECTO, ...(ajustes.identidad ?? {}) };
+  const sust = (s: string) => s.replace(/\{nombre\}/g, id.nombre).replace(/\{presentacion\}/g, id.presentacion);
+  const recorrer = (x: any): any =>
+    typeof x === 'string' ? sust(x) : Array.isArray(x) ? x.map(recorrer) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, recorrer(v)])) : x;
+  id.presentacion = sust(id.presentacion);
+  ajustes.identidad = { ...id, para_el_modelo: sust(id.para_el_modelo) };
+  if (ajustes.respuestas) ajustes.respuestas = recorrer(ajustes.respuestas);
+}
+
 /**
  * Carga los archivos .md y .json de conocimiento/ y reglas/ y arma el índice. Cada carga produce una
  * instantánea nueva que reemplaza a la anterior solo si todo salió bien (recargar nunca deja el chatbot a medias).
@@ -132,6 +154,7 @@ export class BaseConocimiento {
     if (existsSync(dirAjustes)) {
       for (const f of readdirSync(dirAjustes).filter((x) => x.endsWith('.json'))) ajustes[f.replace(/\.json$/, '')] = leerJson(join(dirAjustes, f));
     }
+    aplicarIdentidad(ajustes);
     const indice = ajustes.indice ?? {};
     const prefijos: Record<string, string> = indice.categorias_por_prefijo ?? {};
     const categoria = (archivo: string) =>

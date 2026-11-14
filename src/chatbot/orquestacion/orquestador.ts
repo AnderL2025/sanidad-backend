@@ -5,6 +5,8 @@ import { diaLocal, sumarDias } from '../datos/fechas';
 import { FuenteDatos, FuenteLabores } from '../datos/fuente-datos';
 import { LoteInfo } from '../datos/tipos';
 import { ErrorLlm, ProveedorLlm } from '../llm/proveedor';
+import { normalizar } from '../conocimiento/texto';
+import { CacheRespuestas } from '../llm/cache';
 import { limpiarSalidaModelo } from '../llm/salida';
 import { humanizar, pulir } from './humanizador';
 import { Borrador, Fuente, nuevoBorrador, textoBase } from './borrador';
@@ -39,6 +41,8 @@ export interface OpcionesOrquestador {
   presupuestoTokens: number;
   maxTokensRespuesta: number;
   historialMaxTurnos: number;
+  /** Caché de respuestas del modelo (opcional): las preguntas repetidas no gastan cupo. */
+  cache?: CacheRespuestas;
 }
 
 export interface Registro {
@@ -236,7 +240,18 @@ export class Orquestador {
     const fallos = (v: ResultadoRegla[]) => v.filter((x) => !x.cumple);
     const pulirModelo = (t: string) => pulir(limpiarSalidaModelo(t), kb.ajustes.humanizador ?? {}, kb.ajustes.identidad?.trato);
 
-    if (!b.fija && this.llm.nombre !== 'mock') {
+    // Caché: misma pregunta (normalizada), misma intención y mismo resumen de datos → misma respuesta, sin gastar cupo.
+    // La clave es un hash (sin texto de la pregunta ni datos personales).
+    const cache = this.op.cache?.activa ? this.op.cache : undefined;
+    const claveCache = cache
+      ? CacheRespuestas.clave([normalizar(mensaje), b.intencion, b.aspecto, b.entidad?.nombre ?? null, b.lote?.id ?? null, textoBase(b), historial.slice(-2).map((t) => normalizar(t.texto)), kb.version])
+      : '';
+    const enCache = cache && !b.fija && this.llm.nombre !== 'mock' ? cache.obtener(claveCache) : null;
+    if (enCache) {
+      respuesta = enCache;
+      origen = `${this.llm.nombre} (caché)`;
+      extra.cache = true;
+    } else if (!b.fija && this.llm.nombre !== 'mock') {
       try {
         const pr = construirPeticion(kb, b, mensaje, historial, this.op.presupuestoTokens, this.op.maxTokensRespuesta);
         extra.tokens_estimados = pr.tokensEstimados;
@@ -275,8 +290,13 @@ export class Orquestador {
         // El usuario no ve ningún aviso: la respuesta sale del redactor del sistema. Queda en el log y en datos_usados.
         extra.error_modelo = m;
       }
+      // Qué modelo de la cadena respondió (si hay respaldo).
+      const ultimo = (this.llm as { ultimoModelo?: string | null }).ultimoModelo;
+      if (ultimo) extra.modelo_que_respondio = ultimo;
     }
     if (!validacion.length) validacion = validarRespuesta(kb, b, respuesta, contexto, productos);
+    // Solo se guarda una redacción del modelo que pasó todas las reglas (nunca el respaldo).
+    if (cache && !enCache && !b.fija && origen === this.llm.nombre && !fallos(validacion).length) cache.guardar(claveCache, respuesta);
 
     const datos_usados: Record<string, unknown> = {
       lote: b.lote ? { id: b.lote.id, codigo: b.lote.codigo, nombre: b.lote.nombre } : null,

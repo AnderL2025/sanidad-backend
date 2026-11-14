@@ -28,6 +28,13 @@ export const envValidationSchema = Joi.object({
   LLM_PETICIONES_POR_DIA: Joi.number().integer().min(0).max(10000000).allow('').optional(),
   LLM_ESPERA_MAXIMA_MS: Joi.number().integer().min(0).max(600000).allow('').optional(),
   LLM_RAZONAMIENTO: Joi.string().valid('low', 'medium', 'high').allow('').optional(),
+  // Modelos de respaldo del mismo proveedor, separados por coma (vacío = los del perfil; "ninguno" = sin respaldo).
+  LLM_MODELOS_RESPALDO: Joi.string().allow('').optional(),
+  // Segunda clave opcional (Cerebras), último respaldo. Nunca subirla.
+  CEREBRAS_API_KEY: Joi.string().allow('').optional(),
+  // Caché de respuestas del modelo: máximo de entradas (0 = sin caché) y minutos de vigencia.
+  CHATBOT_CACHE_MAXIMO: Joi.number().integer().min(0).max(100000).allow('').optional(),
+  CHATBOT_CACHE_MINUTOS: Joi.number().integer().min(1).max(100000).allow('').optional(),
   CHATBOT_DIR_CONOCIMIENTO: Joi.string().allow('').optional(),
   CHATBOT_DIR_REGLAS: Joi.string().allow('').optional(),
   CHATBOT_LIMITE_POR_MINUTO: Joi.number().integer().min(1).max(600).default(20),

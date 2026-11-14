@@ -9,6 +9,7 @@
  */
 export function limpiarSalidaModelo(t: string): string {
   return t
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
     .replace(/[‐‑‒]/g, '-')
     .replace(/[    ]/g, ' ')
     .replace(/\b(\d{1,2}) ?\/ ?(\d{1,2}) ?\/ ?(\d{4})\b/g, '$1/$2/$3')

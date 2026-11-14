@@ -1,3 +1,4 @@
+import { CacheRespuestas } from './llm/cache';
 import { Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { CONFIG_CHATBOT, ConfigChatbot } from './chatbot.config';
 import { BaseConocimientoService } from './conocimiento/base-conocimiento.service';
@@ -23,7 +24,12 @@ export class ChatbotService {
       datos,
       labores,
       llm,
-      { presupuestoTokens: cfg.presupuestoTokens, maxTokensRespuesta: cfg.maxTokensRespuesta, historialMaxTurnos: cfg.historialMaxTurnos },
+      {
+        presupuestoTokens: cfg.presupuestoTokens,
+        maxTokensRespuesta: cfg.maxTokensRespuesta,
+        historialMaxTurnos: cfg.historialMaxTurnos,
+        cache: cfg.cacheMaximo > 0 ? new CacheRespuestas(cfg.cacheMaximo, cfg.cacheMinutos) : undefined,
+      },
       () => new Date(),
       { log: (m) => this.log.log(m), warn: (m) => this.log.warn(m) },
     );

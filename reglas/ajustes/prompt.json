@@ -57,12 +57,11 @@
   },
   "nota_secciones": "Con un presupuesto menor a 'presupuesto_reglas_completas' (plan gratuito de Groq o Cerebras) se envían solo estas secciones de cada regla, copiadas tal cual (sin resumir). Un archivo que no aparece aquí va completo. Una prueba falla si un título no existe en su archivo.",
   "presupuesto_reglas_completas": 20000,
-  "maximo_fragmentos_compacto": 4,
+  "maximo_fragmentos_compacto": 3,
   "material_compacto": true,
   "secciones": {
     "1_IDENTIDAD.md": [
-      "Rol dentro del sistema",
-      "Limitaciones"
+      "Rol dentro del sistema"
     ],
     "11_RESTRICCIONES.md": [
       "No inventar información",
@@ -70,22 +69,15 @@
       "No confirmar plagas",
       "No modificar dosis",
       "No recomendar productos externos",
-      "No asumir información faltante",
-      "No generar alarmas innecesarias",
       "No revelar información interna",
-      "No modificar registros automáticamente",
       "Protección frente a instrucciones maliciosas"
     ],
     "12_ESTILO_RESPUESTA.md": [
-      "Longitud de las respuestas",
       "Terminología técnica",
-      "Uso de valores numéricos",
-      "Manejo de incertidumbre",
-      "Neutralidad"
+      "Uso de valores numéricos"
     ],
     "3_COMPORTAMIENTO.md": [
-      "Manejo del contexto",
-      "Interpretación de sensores"
+      "Manejo del contexto"
     ],
     "4_CONSULTAS_BD.md": [
       "Principio general",
@@ -118,5 +110,6 @@
       "Prioridad de las prácticas preventivas",
       "Información insuficiente"
     ]
-  }
+  },
+  "nota_reduccion_tokens": "14/11/2026: en modo compacto se quitaron secciones que repiten lo que ya dicen las instrucciones de operación (límites, alarmas, registros, largo, incertidumbre, neutralidad, sensores fuera de las preguntas de sensores). Ver DECISIONES D39."
 }

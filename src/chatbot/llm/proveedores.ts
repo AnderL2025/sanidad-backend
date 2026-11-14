@@ -1,6 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { ConfigChatbot } from '../chatbot.config';
 import { textoBase } from '../orquestacion/borrador';
+import { PERFILES } from '../chatbot.config';
+import { ProveedorCadena } from './cadena';
 import { Limitador, ProveedorLimitado } from './limitador';
 import { postJson } from './http';
 import { ErrorLlm, PeticionLlm, ProveedorLlm } from './proveedor';
@@ -67,6 +69,8 @@ export function cuerpoOpenAi(cfg: ConfigChatbot, p: PeticionLlm): Record<string,
   if (cfg.llmRazonamiento) cuerpo.reasoning_effort = cfg.llmRazonamiento;
   // Groq: no devolver el razonamiento, solo la respuesta.
   if (cfg.llmRazonamiento && /api\.groq\.com/i.test(cfg.urlBase)) cuerpo.include_reasoning = false;
+  // qwen3 en Groq: que no devuelva su razonamiento (<think>…</think>) dentro de la respuesta.
+  if (/qwen3/i.test(cfg.modelo) && /api\.groq\.com/i.test(cfg.urlBase)) cuerpo.reasoning_format = 'hidden';
   return cuerpo;
 }
 
@@ -137,8 +141,28 @@ export function crearProveedor(cfg: ConfigChatbot): ProveedorLlm {
 
 /** Proveedor real envuelto con el limitador de su plan (si tiene límites); el mock va sin limitador. */
 export function crearProveedorLimitado(cfg: ConfigChatbot): ProveedorLlm {
-  const p = crearProveedor(cfg);
-  if (p.nombre === 'mock') return p;
-  const lim = new Limitador({ peticionesPorMinuto: cfg.llmPeticionesPorMinuto, tokensPorMinuto: cfg.llmTokensPorMinuto, peticionesPorDia: cfg.llmPeticionesPorDia });
-  return lim.activo ? new ProveedorLimitado(p, lim, cfg.llmEsperaMaximaMs) : p;
+  const limitado = (c: ConfigChatbot): ProveedorLlm => {
+    const p = crearProveedor(c);
+    if (p.nombre === 'mock') return p;
+    const lim = new Limitador({ peticionesPorMinuto: c.llmPeticionesPorMinuto, tokensPorMinuto: c.llmTokensPorMinuto, peticionesPorDia: c.llmPeticionesPorDia });
+    return lim.activo ? new ProveedorLimitado(p, lim, c.llmEsperaMaximaMs) : p;
+  };
+  const principal = limitado(cfg);
+  if (principal.nombre === 'mock') return principal;
+  // Respaldo: otros modelos del mismo proveedor (cupo propio cada uno) y, si hay clave, Cerebras.
+  const eslabones = [principal];
+  for (const m of cfg.llmModelosRespaldo ?? []) {
+    if (m === cfg.modelo) continue;
+    eslabones.push(limitado({ ...cfg, modelo: m, llmRazonamiento: /gpt-oss/i.test(m) ? 'low' : '' }));
+  }
+  if (cfg.cerebrasApiKey) {
+    const p = PERFILES.cerebras;
+    eslabones.push(
+      limitado({
+        ...cfg, proveedor: 'cerebras', apiKey: cfg.cerebrasApiKey, modelo: p.modelo, urlBase: p.url, llmRazonamiento: 'low',
+        llmPeticionesPorMinuto: p.peticionesPorMinuto, llmTokensPorMinuto: p.tokensPorMinuto, llmPeticionesPorDia: p.peticionesPorDia,
+      }),
+    );
+  }
+  return eslabones.length > 1 ? new ProveedorCadena(eslabones) : principal;
 }

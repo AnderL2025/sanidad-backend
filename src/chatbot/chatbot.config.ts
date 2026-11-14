@@ -27,6 +27,13 @@ export interface ConfigChatbot {
   llmEsperaMaximaMs: number;
   /** Esfuerzo de razonamiento para modelos que lo admiten (gpt-oss): low | medium | high | '' (no se envía). */
   llmRazonamiento: string;
+  /** Modelos de respaldo del mismo proveedor, en orden (cada uno con su propio cupo). */
+  llmModelosRespaldo: string[];
+  /** Segunda clave opcional (Cerebras): último respaldo antes del redactor del sistema. */
+  cerebrasApiKey: string;
+  /** Caché de respuestas del modelo (0 = sin caché). */
+  cacheMaximo: number;
+  cacheMinutos: number;
 }
 
 export const CONFIG_CHATBOT = Symbol('CONFIG_CHATBOT');
@@ -40,6 +47,8 @@ interface Perfil {
   peticionesPorDia: number;
   presupuestoTokens: number;
   maxTokensRespuesta: number;
+  /** Modelos de respaldo por defecto (mismo proveedor, cupo propio). */
+  respaldo?: string[];
 }
 
 const SIN_LIMITE = { peticionesPorMinuto: 0, tokensPorMinuto: 0, peticionesPorDia: 0, presupuestoTokens: 30000, maxTokensRespuesta: 8000 };
@@ -55,7 +64,7 @@ export const PERFILES: Record<NombreProveedor, Perfil> = {
   anthropic: { modelo: 'claude-opus-5-5', url: 'https://api.anthropic.com', ...SIN_LIMITE },
   'openai-compatible': { modelo: 'gpt-4o-mini', url: 'https://api.openai.com/v1', ...SIN_LIMITE },
   ollama: { modelo: 'llama3.1', url: 'http://localhost:11434', ...SIN_LIMITE },
-  groq: { modelo: 'openai/gpt-oss-120b', url: 'https://api.groq.com/openai/v1', peticionesPorMinuto: 30, tokensPorMinuto: 8000, peticionesPorDia: 1000, presupuestoTokens: 6000, maxTokensRespuesta: 1200 },
+  groq: { modelo: 'openai/gpt-oss-120b', url: 'https://api.groq.com/openai/v1', peticionesPorMinuto: 30, tokensPorMinuto: 8000, peticionesPorDia: 1000, presupuestoTokens: 6000, maxTokensRespuesta: 1200, respaldo: ['openai/gpt-oss-20b', 'qwen/qwen3.8-27b'] },
   cerebras: { modelo: 'gpt-oss-120b', url: 'https://api.cerebras.ai/v1', peticionesPorMinuto: 30, tokensPorMinuto: 60000, peticionesPorDia: 14400, presupuestoTokens: 6000, maxTokensRespuesta: 1200 },
 };
 
@@ -102,6 +111,15 @@ export function configDesde(get: (k: string) => string | undefined): ConfigChatb
     llmPeticionesPorDia: num('LLM_PETICIONES_POR_DIA', perfil.peticionesPorDia),
     llmEsperaMaximaMs: num('LLM_ESPERA_MAXIMA_MS', 20000),
     llmRazonamiento: get('LLM_RAZONAMIENTO') ?? (/gpt-oss/i.test(modelo) ? 'low' : ''),
+    // Vacío = los del perfil (Groq: gpt-oss-20b y qwen3.8-27b, verificados el 14/11/2026); "ninguno" = sin respaldo.
+    llmModelosRespaldo: (() => {
+      const v = get('LLM_MODELOS_RESPALDO');
+      if (v == null || v.trim() === '') return perfil.respaldo ?? [];
+      return v.trim().toLowerCase() === 'ninguno' ? [] : v.split(',').map((x) => x.trim()).filter(Boolean);
+    })(),
+    cerebrasApiKey: get('CEREBRAS_API_KEY') ?? '',
+    cacheMaximo: num('CHATBOT_CACHE_MAXIMO', 300),
+    cacheMinutos: num('CHATBOT_CACHE_MINUTOS', 720),
   };
 }
 

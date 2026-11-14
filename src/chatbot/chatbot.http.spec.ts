@@ -23,7 +23,7 @@ const CFG: ConfigChatbot = {
   proveedor: 'mock', apiKey: '', modelo: 'mock', urlBase: '', timeoutMs: 1000, reintentos: 0, maxTokensRespuesta: 1000,
   presupuestoTokens: 30000, dirConocimiento: join(RAIZ, 'conocimiento'), dirReglas: join(RAIZ, 'reglas'), limitePorMinuto: 3,
   historialMaxTurnos: 8, erpUrl: '', llmPeticionesPorMinuto: 0, llmTokensPorMinuto: 0, llmPeticionesPorDia: 0, llmEsperaMaximaMs: 0,
-  llmRazonamiento: '',
+  llmRazonamiento: '', llmModelosRespaldo: [], cerebrasApiKey: '', cacheMaximo: 0, cacheMinutos: 0,
 };
 
 /** Sesión falsa: "Bearer docente" / "Bearer estudiante-N"; sin token → 401 (como el guard real). */

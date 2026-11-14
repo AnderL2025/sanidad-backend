@@ -137,28 +137,36 @@ export function planHistorial(ent: EntradaPlan): Borrador {
   const h = ent.datos?.historial;
   respuestaACorreccion(ent, b);
   const realizadas = (h?.tareas ?? []).filter((t) => t.estado === 'FINALIZADA' && enPeriodo(diaLocal(t.fechaFinalizacion ?? t.fechaInicio ?? '1970-01-01')));
-  b.partes.push(`Actividades registradas en ${lote.nombre} (${lote.codigo})${per ? ` durante ${per.nombre} (${fechaCorta(per.desde)} al ${fechaCorta(per.hasta)})` : ''}:`);
+  const enL = /^lote\b/i.test(lote.nombre) ? `En el ${lote.nombre}` : `En ${lote.nombre}`;
+  const cuando = per ? ` durante ${per.nombre} (del ${fechaCorta(per.desde)} al ${fechaCorta(per.hasta)})` : '';
+  // "el 15/10/2026, poda sanitaria" / "el 20/10/2026, tratamiento de antracnosis con Difenoconazol 250 EC (0.5 L)".
+  const frase = (t: TareaHistorial) => {
+    const f = t.fechaFinalizacion ?? t.fechaInicio;
+    const que = (t.observacion ?? '').replace(/\s*·.*$/, '').trim() || t.tipo;
+    const ins = t.insumos.map((i) => `${insumoTxt(ent.kb, i.nombre)}${i.cantidad != null ? ` (${num(i.cantidad)} ${i.unidad ?? ''})`.replace(' )', ')') : ''}`);
+    return `el ${f ? fechaCorta(f) : 'sin fecha'}, ${que.charAt(0).toLowerCase()}${que.slice(1)}${ins.length ? ` con ${unirLista(ins)}` : ''}`;
+  };
   if (h && h.origen !== 'bitacora') {
     citarDatos(b, `Historial de tareas de ${lote.nombre} (ERP agronómico, solo lectura)`);
-    if (!realizadas.length) b.partes.push('No se encontraron actividades realizadas en ese periodo.');
+    if (!realizadas.length) b.partes.push(`${enL} no hay actividades realizadas${cuando}.`);
     else {
-      const det = realizadas.slice(0, 10).map((x) => lineaTarea(x, ent.kb));
-      b.partes.push(`Tareas realizadas (${realizadas.length}), de la más reciente a la más antigua:\n${det.join('\n')}`);
-      b.hechos.push(...det);
-      if (realizadas.length > 10) {
+      b.hechos.push(...realizadas.slice(0, 10).map((x) => lineaTarea(x, ent.kb)));
+      if (realizadas.length <= 4) {
+        b.partes.push(`${enL} se hicieron ${realizadas.length === 1 ? 'una actividad' : `${realizadas.length} actividades`}${cuando}: ${unirLista(realizadas.map(frase))}.`);
+      } else {
         const porTipo = new Map<string, number>();
         realizadas.forEach((t) => porTipo.set(t.tipo, (porTipo.get(t.tipo) ?? 0) + 1));
-        b.partes.push(`Resumen por tipo: ${[...porTipo].map(([k, v]) => `${k}: ${v}`).join(', ')}.`);
+        b.partes.push(`${enL} se hicieron ${realizadas.length} actividades${cuando}: ${unirLista([...porTipo].map(([k, v]) => `${v} de ${k.toLowerCase()}`))}. Las más recientes: ${unirLista(realizadas.slice(-3).map(frase))}.`);
       }
     }
   }
   const tratos = (ent.datos?.resumen?.tratamientos ?? []).filter((t) => enPeriodo(t.dia));
   citarDatos(b, `Bitácora fitosanitaria de ${lote.nombre}`);
   if (tratos.length) {
-    const t = tratos.map((x) => `- ${fechaCorta(x.dia)}: tratamiento de ${x.objetivo} en ${x.planta} con ${insumoTxt(ent.kb, x.insumo)}${x.dosis != null ? ` (${num(x.dosis)} ${x.unidad ?? ''})`.trimEnd() : ''}.`);
-    b.partes.push(`Tratamientos registrados:\n${t.join('\n')}`);
+    const t = tratos.map((x) => `el ${fechaCorta(x.dia)}, ${x.objetivo.toLowerCase()} en la planta ${x.planta} con ${insumoTxt(ent.kb, x.insumo)}${x.dosis != null ? ` (${num(x.dosis)} ${x.unidad ?? ''})`.replace(' )', ')') : ''}`);
+    b.partes.push(`${tratos.length === 1 ? 'Tratamiento registrado' : 'Tratamientos registrados'} en Sanidad: ${unirLista(t)}.`);
     b.hechos.push(...t);
-  } else b.partes.push('No hay tratamientos registrados en ese periodo.');
+  } else b.partes.push(`No hay tratamientos registrados${cuando}.`);
   for (const d of ent.datos?.discrepancias ?? []) b.advertencias.push(d);
   b.limitaciones.push(...(ent.datos?.avisos ?? []));
   cierre(ent, b, 'historial_lote');
@@ -296,11 +304,19 @@ export function planComparacion(ent: EntradaPlan): Borrador {
     const lineas = c.map((x) => `- ${x.nombre} (${x.codigo}): ${x.total} afectación(es) registradas (${x.enfermedades} de enfermedades y ${x.plagas} de plagas), ${x.activas} activa(s), ${x.tratamientos} tratamiento(s)${x.masFrecuente ? `; la más frecuente: ${x.masFrecuente}` : ''}.`);
     const top = c[0];
     const empate = c.length > 1 && c[1].total === top.total;
-    b.partes.push(empate ? `Después de analizar los registros, varios lotes tienen la misma cantidad de afectaciones (${top.total}).` : `Después de analizar los registros, el lote con mayor cantidad de afectaciones es ${top.nombre} (${top.codigo}), con ${top.total}.`);
-    b.partes.push(`Comparación de lotes (no incluye registros anulados):\n${lineas.join('\n')}`);
+    const art = (n: string) => (/^lote\b/i.test(n) ? `el ${n}` : n);
+    const afect = (n: number) => `${n} ${n === 1 ? 'afectación' : 'afectaciones'}`;
+    b.partes.push(
+      empate
+        ? `Varios lotes empatan con ${afect(top.total)} cada uno.`
+        : `El lote con más problemas es ${art(top.nombre)} (${top.codigo}), con ${afect(top.total)} (${top.activas} ${top.activas === 1 ? 'activa' : 'activas'}${top.masFrecuente ? `; la más frecuente es ${conArticulo(top.masFrecuente)}` : ''}).`,
+    );
+    const resto = (empate ? c : c.slice(1)).map((x) => `${art(x.nombre)}, ${afect(x.total)} (${x.activas} ${x.activas === 1 ? 'activa' : 'activas'})`);
+    const sin = (ent.datos?.comparacion ?? []).filter((x) => x.total === 0).map((x) => art(x.nombre));
+    b.partes.push(
+      `${resto.length ? `Le ${resto.length === 1 ? 'sigue' : 'siguen'} ${unirLista(resto)}.` : ''}${sin.length ? ` ${unirLista(sin).replace(/^el/, 'El')} no ${sin.length === 1 ? 'tiene' : 'tienen'} registros.` : ''} No cuento los registros anulados.`.trim(),
+    );
     b.hechos.push(...lineas);
-    const sin = (ent.datos?.comparacion ?? []).filter((x) => x.total === 0).map((x) => x.nombre);
-    if (sin.length) b.partes.push(`Sin registros fitosanitarios: ${sin.join(', ')}.`);
     ent = { ...ent, lote: ent.lotes.find((l) => l.id === top.loteId) ?? null };
   }
   cierre(ent, b, 'comparacion_lotes');

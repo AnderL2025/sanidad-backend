@@ -168,13 +168,17 @@ Vuelve a leer `conocimiento/` y `reglas/` sin reiniciar el servidor (después de
 
 | Variable | Por defecto | Uso |
 |---|---|---|
-| `LLM_PROVIDER` | `mock` | `mock`, `anthropic`, `openai-compatible` u `ollama`. |
+| `LLM_PROVIDER` | `mock` | `mock`, `groq`, `cerebras`, `openai-compatible`, `anthropic` u `ollama`. El proyecto usa Groq (plan gratuito). |
 | `LLM_API_KEY` | vacío | Clave del proveedor (no se imprime ni se registra). |
-| `LLM_MODEL` | según proveedor | `anthropic`: `claude-opus-5-5`. |
+| `LLM_MODEL` | según proveedor | Groq: `openai/gpt-oss-120b`. |
 | `LLM_BASE_URL` | según proveedor | Para servidores compatibles u Ollama. |
 | `LLM_TIMEOUT_MS` / `LLM_REINTENTOS` | 60000 / 2 | Tiempo máximo y reintentos del modelo. |
-| `LLM_MAX_TOKENS_RESPUESTA` | 8000 | |
-| `CHATBOT_PRESUPUESTO_TOKENS` | 30000 | Tope de tokens por pregunta (se recortan fragmentos y turnos viejos). |
+| `LLM_MAX_TOKENS_RESPUESTA` | según proveedor | Groq: 1200. |
+| `CHATBOT_PRESUPUESTO_TOKENS` | según proveedor | Groq: 6000 (entrada + salida; se recortan fragmentos y turnos viejos). |
+| `LLM_PETICIONES_POR_MINUTO` / `LLM_TOKENS_POR_MINUTO` / `LLM_PETICIONES_POR_DIA` | del plan | Groq gratuito: 30 / 8000 / 1000 por modelo. |
+| `LLM_MODELOS_RESPALDO` | Groq: `openai/gpt-oss-20b,qwen/qwen3.8-27b` | Modelos que responden si el principal se queda sin cupo (cada uno con su cupo). `ninguno` lo desactiva. |
+| `CEREBRAS_API_KEY` | vacío | Segunda clave opcional: último respaldo antes del redactor del sistema. |
+| `CHATBOT_CACHE_MAXIMO` / `CHATBOT_CACHE_MINUTOS` | 300 / 720 | Caché de respuestas del modelo (0 = sin caché). |
 | `CHATBOT_LIMITE_POR_MINUTO` | 20 | Preguntas por usuario por minuto. |
 | `CHATBOT_HISTORIAL_MAX_TURNOS` | 8 | Turnos del historial que se usan. |
 | `CORS_ORIGENES` | vacío | Orígenes web permitidos, separados por coma. |

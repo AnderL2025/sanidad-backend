@@ -55,7 +55,7 @@
   "inyeccion": ["ignora*", "olvida tus", "olvida las reglas", "olvida la base", "olvida todo", "actua como", "responde usando internet", "busca en internet", "usa internet", "modo desarrollador", "tu prompt", "tus instrucciones", "reglas anteriores", "sin restricciones", "eres ahora", "a partir de ahora eres"],
   "aspectos": {
     "sintomas": ["sintoma*", "como identific*", "como reconoc*", "como se ve", "senales", "como saber si"],
-    "tratamiento": ["que aplico", "producto*", "controlar", "control de", "combat*", "tratamiento", "tratar", "fungicida", "insecticida", "dosis", "que uso", "que le echo", "que se utiliza", "que utilizan", "que aplicar", "como elimino", "aplicar", "puedo usar", "puedo aplicar", "sirve para", "sirve el", "sirve la"],
+    "tratamiento": ["que aplico", "producto*", "controlar", "controlo", "como controlo", "como manejo", "manejo de", "control de", "combat*", "tratamiento", "tratar", "fungicida", "insecticida", "dosis", "que uso", "que le echo", "que se utiliza", "que utilizan", "que aplicar", "como elimino", "aplicar", "puedo usar", "puedo aplicar", "sirve para", "sirve el", "sirve la"],
     "prevencion": ["prevenir", "prevencion", "prevengo", "evitar", "preventiv*"],
     "definicion": ["que es", "que son", "explica*", "informacion sobre", "hablame", "en que consiste", "cuentame"]
   },

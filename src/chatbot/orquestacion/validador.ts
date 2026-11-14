@@ -70,6 +70,11 @@ export function validarRespuesta(kb: Instantanea, b: Borrador, respuesta: string
       if (ents.length && afirma.some((a) => on.includes(` ${a}`)) && !cautela.some((c) => on.includes(c))) malas.push(o);
     }
     res.push({ regla: 'sin_diagnostico_por_sensores', cumple: malas.length === 0, detalle: malas.length ? `afirma una enfermedad solo por sensores: "${malas[0]}"` : undefined });
+    // Si habla de riesgo a partir de las lecturas, debe aclarar que no confirman una enfermedad (pedido expreso del usuario).
+    if (/riesgo (moderado|alto|bajo|de enfermedades)|(aumenta|incrementa)n? (el|la probabilidad|el riesgo)|indican? un riesgo|hay (un )?riesgo/.test(n)) {
+      const aclara = /no (se )?(confirma|confirman|permite confirmar|permiten confirmar|significa que (haya|exista)|indica que (haya|exista)|se puede confirmar|es posible confirmar|basta|bastan)|para confirmar(la|lo)? hay que (revisar|inspeccionar)/.test(n);
+      res.push({ regla: 'sensores_no_confirman', cumple: aclara, detalle: aclara ? undefined : 'habla de riesgo por sensores sin aclarar que las lecturas no confirman ninguna enfermedad' });
+    }
   }
 
   // 3. Los números citados existen en el contexto (no se inventan dosis, fechas ni lecturas).

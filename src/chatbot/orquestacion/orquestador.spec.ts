@@ -108,15 +108,15 @@ describe('casos de uso (13_CASOS_DE_USO.md) con el modelo mock', () => {
   it('CU1 manchas negras: compatibles, sin confirmar, pide más datos', async () => {
     const r = await preguntar('Tengo manchas negras en las hojas');
     expect(r.respuesta).toMatch(/no puedo confirmar|conviene inspeccionar/);
-    expect(r.respuesta).toMatch(/Alternariosis/);
+    expect(r.respuesta).toMatch(/alternariosis/i);
     expect(r.respuesta).toMatch(/¿Las manchas son pequeñas o grandes\?/);
     expect(fallidas(r)).toEqual([]);
   });
   it('CU2 perforaciones en frutos: varias plagas posibles', async () => {
     const r = await preguntar('Mis frutos tienen perforaciones');
     expect(r.respuesta).toMatch(/varias plagas/);
-    expect(r.respuesta).toMatch(/Perforador del fruto/);
-    expect(r.respuesta).toMatch(/Avispa de la guanábana/);
+    expect(r.respuesta).toMatch(/perforador del fruto/i);
+    expect(r.respuesta).toMatch(/avispa de la guanábana/i);
   });
   it('CU4 producto para antracnosis: solo los registrados, con principio activo', async () => {
     const r = await preguntar('¿Qué producto se utiliza para controlar la antracnosis?');

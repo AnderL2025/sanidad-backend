@@ -124,8 +124,9 @@ function productos(ent: EntradaPlan, b: Borrador, e: EntidadKb) {
     citar(b, p.secciones.filter((s) => ['tipo de producto', 'ingrediente activo', 'dosis confirmada en la granja', 'enfermedades que controla', 'plagas que controla', 'plaga que controla', 'enfermedades que ayuda a prevenir'].includes(normalizar(s.etiqueta))));
   }
   if (lineas.length) {
-    b.partes.push(`Estos son los productos registrados para ${e.nombre}, como apoyo a las prácticas preventivas y culturales:\n${lineas.join('\n')}`);
-    b.partes.push('Úselos solo con las recomendaciones técnicas y el criterio del responsable del cultivo.');
+    // La advertencia de uso va en el mismo bloque que la lista: si el recorte quita la lista, no queda suelta.
+    const uso = lineas.length === 1 ? 'Úselo solo con las recomendaciones técnicas y el criterio del responsable del cultivo.' : 'Úselos solo con las recomendaciones técnicas y el criterio del responsable del cultivo.';
+    b.partes.push(`Estos son los productos registrados para ${conArticulo(e.nombre)}, como apoyo a las prácticas preventivas y culturales:\n${lineas.join('\n')}\n${uso}`);
   }
 }
 
@@ -152,13 +153,18 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
   const g = grupo(e);
   const ss = visibles(ent, seccionesDe(ent.kb, e, SECCIONES[g][aspecto]));
   const ajenos = productosNoRegistrados(ent);
-  if (ajenos.length) b.advertencias.push(`${ajenos.join(', ')} no está entre los productos registrados para la granja, así que no puedo recomendarlo; solo trabajo con los registrados.`);
+  if (ajenos.length) {
+    // «¿Puedo usar X?» con un producto no registrado: lo primero que se responde es que no.
+    const aviso = `No puedo recomendar ${ajenos.join(', ')}: no está entre los productos registrados para la granja; solo trabajo con los registrados.`;
+    b.advertencias.push(aviso);
+    b.partes.unshift(aviso);
+  }
   // Si pregunta por el producto, los productos van primero (el recorte por largo nunca debe quitar lo que se preguntó).
   const pidePorProducto = algunoCoincide(ent.pregunta.normal, ['producto*', 'que aplico', 'que aplicar', 'que se aplica', 'fungicida*', 'insecticida*', 'que le pongo', 'que le echo', 'quimico*', 'con que fumigo', 'que fumigo']);
   if (aspecto === 'tratamiento' && g === 'SANITARIA') {
     if (pidePorProducto) {
       productos(ent, b, e);
-      b.partes.push(`Recuerde que para ${nombre} lo primero son las prácticas preventivas y culturales; los productos químicos son un complemento.`);
+      b.partes.push(`Recuerde que para ${conArticulo(e.nombre)} lo primero son las prácticas preventivas y culturales; los productos químicos son un complemento.`);
       citar(b, ss);
     } else {
       b.partes.push(`Para ${nombre}, lo primero son las prácticas preventivas y culturales; los productos químicos son un complemento.`);
@@ -255,7 +261,9 @@ export function planSintomas(ent: EntradaPlan): Borrador {
   for (const e of entidades) {
     const ss = visibles(ent, seccionesDe(ent.kb, e, ['Síntomas'])).slice(0, 1);
     citar(b, ss);
-    b.partes.push(`${nombreConCientifico(e)} (compatibilidad ${e === entidades[0] ? nivel : 'baja'}):\n${ss.length ? comoLista(ss[0].texto, 4) : '- Sin síntomas registrados.'}`);
+    const probable = e === entidades[0] && nivel !== 'baja' ? 'Lo más probable es' : 'Podría ser';
+    const conCientifico = nombreConCientifico(e);
+    b.partes.push(`${probable} ${conArticulo(e.nombre)}${conCientifico.slice(e.nombre.length)}:\n${ss.length ? comoLista(ss[0].texto, 4) : '- Sin síntomas registrados.'}`);
   }
   const n = ent.pregunta.expandido;
   const clave = coincide(n, 'perforacion*') || coincide(n, 'orificio*') ? 'perforacion' : coincide(n, 'mancha*') ? 'mancha' : coincide(n, 'secamiento') || coincide(n, 'seca*') ? 'secamiento' : algunoCoincide(n, ['insecto*', 'larva*', 'bicho*', 'hormiga*']) ? 'insecto' : 'general';
@@ -296,6 +304,7 @@ export function planDesconocido(ent: EntradaPlan): Borrador {
   b.partes.push(ent.textos.sin_info_entidad);
   b.partes.push('Si observa síntomas en la planta, puede describirlos (por ejemplo, manchas, perforaciones o secamiento y en qué parte aparecen) para compararlos con las enfermedades y plagas registradas.');
   b.cierre = '¿Desea describir los síntomas que observa?';
+  b.datosUsados.aclaracion = true;
   return b;
 }
 

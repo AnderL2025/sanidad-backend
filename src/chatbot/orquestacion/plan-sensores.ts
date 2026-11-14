@@ -166,7 +166,7 @@ export function planRiesgo(ent: EntradaPlan): Borrador {
   const r = ent.datos?.resumen;
   const factores: string[] = [];
   if (r) {
-    if (r.activas.length) factores.push(`${r.activas.length} afectación(es) activa(s) registradas en el lote`);
+    if (r.activas.length) factores.push(`${r.activas.length} ${r.activas.length === 1 ? "afectación activa registrada" : "afectaciones activas registradas"} en el lote`);
     for (const x of r.reincidencias) factores.push(`${x.nombre} registrada ${x.veces} veces (posible reincidencia)`);
   }
   if (nivel) {
@@ -175,7 +175,7 @@ export function planRiesgo(ent: EntradaPlan): Borrador {
   } else {
     b.partes.unshift('No es posible estimar el riesgo ambiental actual porque no hay lecturas recientes de humedad relativa con rango validado.');
   }
-  if (factores.length) b.partes.push(`Otros factores del historial considerados:\n${factores.map((f) => `- ${f}`).join('\n')}`);
+  if (factores.length) b.partes.push(`También tuve en cuenta el historial: ${unirLista(factores)}.`);
   b.partes.push('Se recomienda intensificar el monitoreo durante los próximos días antes de decidir cualquier aplicación.');
   return b;
 }

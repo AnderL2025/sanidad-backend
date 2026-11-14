@@ -94,5 +94,22 @@
       "limitacion_segura": 0,
       "regeneradas": 0
     }
+  },
+  {
+    "n": 9,
+    "pasan": 11,
+    "total": 15,
+    "nota": "Real 5 – pulido (muestra de 15 preguntas, 14 llamadas, dentro del cupo): humanizador, sin fuentes, tú, cadena de respaldo, caché. 0 reglas de validación falladas; 7/15 con los criterios viejos y 11/15 con criterios equivalentes (fúngica, no tengo rango…). Omisiones: «lo más urgente» (EG01), «las lecturas no confirman» (CU07), ingrediente activo (CU04), aclaración de anulados (CU13). Las dos primeras se corrigieron después (instrucción + regla sensores_no_confirman) y solo se verificaron con mock.",
+    "modelo": "groq (openai/gpt-oss-120b → openai/gpt-oss-20b → qwen/qwen3.8-27b)",
+    "tono": {
+      "respuestas_redactadas": 14,
+      "abre_con_formula_pct": 0,
+      "con_emojis": 0,
+      "palabras_promedio": 52,
+      "palabras_max": 79,
+      "borrador_sin_modelo": 0,
+      "limitacion_segura": 0,
+      "regeneradas": 0
+    }
   }
 ]

@@ -61,14 +61,20 @@ export function bloqueAProsa(parte: string, conectores: Record<string, string> =
   const m = /^(.{2,80}?):\s*$/.exec(lineas[0].trim());
   if (!m || lineas.length < 2) return parte;
   const titulo = m[1].trim();
-  const cuerpo = lineas.slice(1).filter((l) => l.trim());
+  let cuerpo = lineas.slice(1).filter((l) => l.trim());
+  // Frases sueltas al final de una lista (p. ej. "Úselos solo con…"): van después, como párrafo aparte.
+  let cola = '';
+  while (cuerpo.length > 1 && !/^\s*[-•]\s/.test(cuerpo[cuerpo.length - 1]) && cuerpo.slice(0, -1).some((l) => /^\s*[-•]\s/.test(l))) {
+    cola = `${cuerpo.pop()!.trim()} ${cola}`.trim();
+  }
+  if (cola) return `${bloqueAProsa([lineas[0], ...cuerpo].join('\n'), conectores)}\n\n${cola}`;
   const viñetas = cuerpo.filter((l) => /^\s*[-•]\s/.test(l));
   const conector = conectores[normalizar(titulo)];
   if (viñetas.length === cuerpo.length && viñetas.length) {
     const items = viñetas.map((l) => l.replace(/^\s*[-•]\s*/, '').replace(/\.$/, '').trim());
     // Preguntas: en una sola frase, sin viñetas (máximo 3).
     if (items.every((x) => x.endsWith('?'))) return `${titulo}: ${items.slice(0, 3).join(' ')}`;
-    const largos = items.some((x) => palabras(x) > 14);
+    const largos = items.some((x) => palabras(x) > 18);
     if (largos) {
       const intro = conector != null ? (conector.endsWith(':') ? conector : `${conector}:`) : `${titulo}:`;
       return `${intro.trim()}\n${items.slice(0, 4).map((x) => `- ${x}.`).join('\n')}`.trim();
@@ -144,7 +150,7 @@ export function humanizar(b: Borrador, ajustes: Record<string, any>, clave: stri
   }
 
   // Contenido: cada parte en prosa, hasta el presupuesto de palabras (lo primero siempre entra).
-  const tope = cfg.max_palabras?.[b.intencion] ?? cfg.max_palabras?.por_defecto ?? 90;
+  const tope = (b.aspecto ? cfg.max_palabras?.[b.aspecto] : undefined) ?? cfg.max_palabras?.[b.intencion] ?? cfg.max_palabras?.por_defecto ?? 90;
   const partes = unirIntroducciones(b.partes.map((p) => bloqueAProsa(p, cfg.conectores)).filter((p) => p.trim()));
   const dentro: string[] = [];
   let usadas = 0;
@@ -169,7 +175,10 @@ export function humanizar(b: Borrador, ajustes: Record<string, any>, clave: stri
   const clavesCierre = [b.aspecto, b.intencion].filter(Boolean) as string[];
   // Una aclaración ya termina en pregunta: no lleva otro cierre.
   const esAclaracion = !!b.datosUsados.aclaracion;
-  const cierre = esAclaracion
+  // Un cierre propio del planificador (p. ej. "sin sensores: ¿revisamos el estado del lote?") manda sobre las variantes.
+  const genericos = Object.values((ajustes.respuestas?.cierres ?? {}) as Record<string, string>);
+  const propio = !!b.cierre && !genericos.includes(b.cierre);
+  const cierre = esAclaracion || propio
     ? (b.cierre ?? undefined)
     : recortado
       ? variante(cfg.ofrecer_mas, k)

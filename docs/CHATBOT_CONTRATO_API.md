@@ -98,8 +98,19 @@ el cliente debe reenviar el `historial`. No se aceptan campos extra (responde 40
 | `datos_usados` | Detalle técnico: lote, entidad, resumen de datos, modelo y resultado de la validación. | No es para el usuario final; útil para depurar. |
 
 **Intenciones:** `saludo`, `cierre`, `fuera_de_dominio`, `consulta_tecnica`, `glosario`, `estado_lote`, `estado_general`, `historial_lote`,
-`frecuencia_aplicaciones`, `labores_pendientes`, `sensores`, `riesgo`, `comparacion_lotes`, `tendencias`, `trazabilidad`,
-`conversacion`.
+`frecuencia_aplicaciones`, `labores_pendientes`, `sensores`, `sensores_funcionamiento`, `granja`, `riesgo`,
+`comparacion_lotes`, `tendencias`, `trazabilidad`, `conversacion`.
+
+Desde el 14/11/2026 (pulido 2):
+
+- `sensores_funcionamiento`: cómo funcionan los sensores de la granja (circuito por lote, qué miden, sincronización,
+  quién cambia los rangos). `granja`: lotes, circuitos y responsables.
+- La respuesta puede terminar **sin pregunta** cuando no hay un siguiente paso útil (lecturas viejas, producto, diagnóstico).
+- `sugerencias` son etiquetas cortas (sin el código del lote); la app las muestra en hasta 2 líneas. En una guía paso a
+  paso («¿Dónde lo ves? 1) en el fruto…») las sugerencias son las opciones y el usuario puede responder con el número.
+- `datos_usados` agrega (solo para depurar): `seguimiento` (si el mensaje era «sí», «¿por qué?», «más fácil», «¿y en el
+  otro lote?» o «¿cuáles?», y la pregunta completa que se respondió), `otro_lote`, `terminos_explicados`,
+  `partes_ya_dichas` y, en `sensores`, `rango_configurado` de cada sensor. La forma de la petición no cambia.
 
 ### Opciones numeradas
 

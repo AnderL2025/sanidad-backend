@@ -363,6 +363,18 @@ export function planSensores(ent: EntradaPlan, intencion: Intencion = 'sensores'
     }
   }
   b.limitaciones.push(...(ent.datos?.avisos ?? []).filter((a) => !b.limitaciones.includes(a) && !/circuito/.test(a)));
+  // "¿Qué riego necesitan?": solo lo que dice la práctica «Manejo del riego» de la base (nada de aspersión ni sombra).
+  if (algunoCoincide(txt, ['riego', 'regar', 'riego*', 'riega*', 'agua'])) {
+    const e = ent.kb.entidades.find((x) => /manejo del riego/i.test(x.nombreCompleto));
+    const f = e ? ent.kb.fragmentos.find((x) => x.archivo === e.archivo && x.bloque === e.bloque && x.secciones.some((s) => /recomendaciones/i.test(s.etiqueta))) : null;
+    const s = f?.secciones.find((x) => /recomendaciones/i.test(x.etiqueta));
+    if (f && s) {
+      const items = s.texto.split('\n').map((l) => l.replace(/^\s*[-•]\s*/, '').replace(/\.$/, '').trim()).filter(Boolean).map((l) => l.charAt(0).toLowerCase() + l.slice(1));
+      b.partes.unshift(`Sobre el riego no hay una cantidad fija para la granja. Lo recomendado es ${unirLista(items.slice(0, 4))}.`);
+      b.datosUsados.protegidas = [b.partes[0]];
+      citar(b, [{ etiqueta: s.etiqueta, texto: s.texto, fragmento: f } as SeccionKb]);
+    }
+  }
   // "¿Entonces mis plantas tienen antracnosis?": las lecturas nunca confirman una enfermedad (9_REGLAS_SENSORES.md, regla 10).
   const e = ent.entidad;
   if (e && (e.tipo === 'ENFERMEDAD' || e.tipo === 'PLAGA')) {

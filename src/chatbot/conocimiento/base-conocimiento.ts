@@ -197,6 +197,14 @@ export class BaseConocimiento {
 
     const glosario = glosarioDesde(fragmentos);
     const entidades = entidadesDesde(fragmentos, glosario);
+    // Nombres populares respaldados por la base (reglas/ajustes/nombres_comunes.json): se entienden como la entidad.
+    for (const n of (ajustes.nombres_comunes?.nombres ?? []) as { popular: string; entidad: string }[]) {
+      const ne = normalizar(n.entidad);
+      const e = entidades.find((x) => normalizar(x.nombre) === ne || normalizar(x.nombreCompleto).startsWith(ne));
+      const a = normalizar(n.popular);
+      if (e && !e.alias.includes(a)) e.alias.push(a);
+      else if (!e) avisos.push(`nombres_comunes.json: no existe la entidad "${n.entidad}"`);
+    }
     const sinonimos: string[][] = [
       ...glosario.map((g) => g.alias),
       ...entidades.map((e) => e.alias),

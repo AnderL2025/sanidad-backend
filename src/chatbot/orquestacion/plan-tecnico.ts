@@ -7,7 +7,7 @@ import { algunoCoincide, coincide } from './comprension';
 import { asistentePreguntoAntes, ultimoMensajeUsuario } from './conversacion';
 import { Aspecto } from './intencion';
 import { citar, citarDatos, comoLista, esInterna, limpiarTextoKb, nombreConCientifico, productosPara, SeccionKb, seccionesDe } from './kb-consultas';
-import { conArticulo, EntradaPlan, plantilla, unirLista } from './plan-comun';
+import { conArticulo, EntradaPlan, insumoTxt, plantilla, unirLista } from './plan-comun';
 
 const SECCIONES: Record<string, Record<Exclude<Aspecto, 'registros'>, string[]>> = {
   SANITARIA: {
@@ -69,7 +69,7 @@ function registrosDelLote(ent: EntradaPlan, b: Borrador, e: EntidadKb) {
   const tratos = regs.flatMap((a) => a.eventos.filter((x) => x.tipo === 'TRATAMIENTO' && x.estado !== 'ANULADO'));
   if (tratos.length) {
     const u = tratos.sort((x, y) => y.fecha.localeCompare(x.fecha))[0];
-    const t = `Última aplicación registrada para ${e.nombre}: ${fechaCorta(u.fecha)}${u.insumo ? `, ${u.insumo}` : ''}${u.dosis != null ? ` (${u.dosis} ${u.dosisUnidad ?? ''})`.trimEnd() : ''}.`;
+    const t = `Última aplicación registrada para ${e.nombre}: ${fechaCorta(u.fecha)}${u.insumo ? `, ${insumoTxt(ent.kb, u.insumo)}` : ''}${u.dosis != null ? ` (${u.dosis} ${u.dosisUnidad ?? ''})`.trimEnd() : ''}.`;
     b.partes.push(t);
     b.hechos.push(t);
   }
@@ -138,13 +138,19 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
     // Consulta ambigua sobre una entidad: opciones numeradas (14_FLUJOS_CONVERSACIONALES.md).
     const m = t.menu_entidad;
     b.menu = true;
-    b.partes.push(plantilla(m.pregunta, { entidad: e.nombre }));
-    b.sugerencias = m.opciones.map((o: any) => plantilla(o.texto, { entidad: e.nombre }));
-    if (ent.lote && m.opcion_registros) b.sugerencias.push(plantilla(m.opcion_registros.texto, { entidad: e.nombre, lote: ent.lote.nombre }));
+    b.partes.push(plantilla(m.pregunta, { entidad: conArticulo(e.nombre) }));
+    b.sugerencias = m.opciones.map((o: any) => plantilla(o.texto, { entidad: conArticulo(e.nombre) }));
+    if (ent.lote && m.opcion_registros) b.sugerencias.push(plantilla(m.opcion_registros.texto, { entidad: conArticulo(e.nombre), lote: ent.lote.nombre }));
     return b;
   }
   if (aspecto === 'registros') {
-    b.partes.push(`Registros de ${e.nombre}:`);
+    // "¿Fue correcto lo que apliqué?" con un producto prohibido registrado: se responde primero que no (C10).
+    const disc = ent.datos?.discrepancias ?? [];
+    if (disc.length && algunoCoincide(ent.pregunta.normal, ['fue correct*', 'estuvo bien', 'hice bien', 'es correct*', 'esta bien', 'estuvo correct*'])) {
+      b.partes.push('No, esa aplicación no puede considerarse correcta: el producto que se aplicó está prohibido o sin registro vigente en Ecuador. El registro queda como constancia de lo que se hizo; lo recomendable es avisar al docente responsable y revisar el lote.');
+    }
+    for (const d of disc) b.advertencias.push(d);
+    b.partes.push(`Registros de ${conArticulo(e.nombre)}:`);
     registrosDelLote(ent, b, e);
     if (!ent.lote) b.limitaciones.push('Indique el lote para revisar sus registros.');
     b.cierre = t.cierres.estado_lote;
@@ -167,7 +173,7 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
       b.partes.push(`Recuerde que para ${conArticulo(e.nombre)} lo primero son las prácticas preventivas y culturales; los productos químicos son un complemento.`);
       citar(b, ss);
     } else {
-      b.partes.push(`Para ${nombre}, lo primero son las prácticas preventivas y culturales; los productos químicos son un complemento.`);
+      b.partes.push(`Para ${conArticulo(e.nombre)}, lo primero son las prácticas preventivas y culturales; los productos químicos son un complemento.`);
       b.partes.push(...renderSecciones(ss));
       citar(b, ss);
       productos(ent, b, e);
@@ -179,7 +185,7 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
     const que = clasif ? limpiarTextoKb(clasif.texto).replace(/^[-•]\s*/, '').replace(/\.$/, '').trim() : '';
     // Artículo por la terminación del sustantivo (enfermedad, plaga, infección → una; hongo, insecto → un).
     const articulo = /^(un|una|el|la)\b/i.test(que) ? '' : /(a|dad|ci[oó]n|si[oó]n|tud|umbre)$/i.test(que.split(' ')[0]) ? 'una ' : 'un ';
-    b.partes.push(que ? `${nombre} es ${articulo}${que.charAt(0).toLowerCase()}${que.slice(1)}.` : `Le cuento sobre ${nombre}.`);
+    b.partes.push(que ? `${nombreEnFrase(e)} es ${articulo}${que.charAt(0).toLowerCase()}${que.slice(1)}.` : `Le cuento sobre ${nombre}.`);
     if (desc) b.partes.push(prosa(desc.texto, 2));
     citar(b, ss);
   } else if (!ss.length) {
@@ -202,7 +208,7 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
   }
   registrosDelLote(ent, b, e);
   b.cierre = t.cierres[aspecto] ?? t.cierres.consulta_tecnica;
-  b.sugerencias = (t.sugerencias[aspecto] ?? []).map((s: string) => plantilla(s, { entidad: e.nombre, lote: ent.lote?.nombre ?? 'el lote' }));
+  b.sugerencias = (t.sugerencias[aspecto] ?? []).map((s: string) => plantilla(s, { entidad: conArticulo(e.nombre), lote: ent.lote?.nombre ?? 'el lote' }));
   return b;
 }
 
@@ -275,7 +281,7 @@ export function planSintomas(ent: EntradaPlan): Borrador {
     b.partes.push('Lo recomendable es hacer una inspección para confirmarlo y registrarla en Sanidad.');
     b.cierre = t.cierres.sintomas;
   }
-  b.sugerencias = entidades.slice(0, 2).map((e) => `Síntomas de ${e.nombre}`);
+  b.sugerencias = entidades.slice(0, 2).map((e) => `Síntomas de ${conArticulo(e.nombre)}`);
   return b;
 }
 
@@ -411,4 +417,69 @@ export function planConversacion(ent: EntradaPlan): Borrador {
   }
   b.cierre = ent.textos.cierres.conversacion;
   return b;
+}
+
+interface OpcionDescripcion {
+  entidad: string;
+  rasgo: string;
+  respaldo: string;
+}
+interface Descripcion {
+  palabras: string[];
+  opciones: OpcionDescripcion[];
+}
+
+/** Descripción coloquial ("el bichito blanco del tronco") de reglas/ajustes/nombres_comunes.json, si la pregunta la usa. */
+export function descripcionColoquial(ent: EntradaPlan): Descripcion | null {
+  const lista: Descripcion[] = ent.kb.ajustes.nombres_comunes?.descripciones ?? [];
+  const t = ent.pregunta.normal;
+  return lista.find((d) => d.palabras.every((grupo) => grupo.split('|').some((p) => (p.includes(' ') ? p.split(' ').every((w) => coincide(t, w)) : coincide(t, p))))) ?? null;
+}
+
+/** Nombre popular que usó el usuario para la entidad ("avispa de la semilla" → Avispa de la guanábana). */
+export function nombrePopularUsado(ent: EntradaPlan, e: EntidadKb): string | null {
+  const t = ent.pregunta.normal;
+  if (coincide(t, normalizar(e.nombre))) return null;
+  const n = ((ent.kb.ajustes.nombres_comunes?.nombres ?? []) as { popular: string; entidad: string }[]).find(
+    (x) => normalizar(e.nombreCompleto).startsWith(normalizar(x.entidad)) && coincide(t, normalizar(x.popular)),
+  );
+  return n && normalizar(n.popular) !== normalizar(e.nombre) && !normalizar(e.nombre).startsWith(normalizar(n.popular)) ? n.popular : null;
+}
+
+/**
+ * Guía cuando el usuario describe algo sin nombrarlo: 2 o 3 opciones con su rasgo (de la base), una pregunta para
+ * confirmar y, si alguna ya está registrada en sus lotes, se le recuerda (Fases 3 y 4 del pulido 2).
+ */
+export function planOpciones(ent: EntradaPlan, d: Descripcion): Borrador {
+  const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote, aspecto: 'sintomas' });
+  const opciones = d.opciones
+    .map((o) => ({ o, e: ent.kb.entidades.find((x) => normalizar(x.nombreCompleto).startsWith(normalizar(o.entidad))) }))
+    .filter((x): x is { o: OpcionDescripcion; e: EntidadKb } => !!x.e);
+  const items = opciones.map(({ o, e }, i) => `${i + 1}) ${conArticulo(e.nombre)}, ${o.rasgo}`);
+  b.partes.push(`Por lo que cuentas, puede ser una de estas ${opciones.length === 2 ? 'dos' : 'tres'}: ${items.join('; ')}.`);
+  for (const { o, e } of opciones) {
+    const f = ent.kb.fragmentos.find((x) => x.archivo === e.archivo && x.texto.includes(o.respaldo)) ?? ent.kb.fragmentos.find((x) => x.texto.includes(o.respaldo));
+    if (f) citar(b, [{ etiqueta: f.secciones[0]?.etiqueta ?? f.bloque, texto: '', fragmento: f }]);
+  }
+  // Conectar con lo ya registrado en sus lotes.
+  const regs = (ent.datos?.afectaciones ?? []).filter((a) => (a.estado === 'ABIERTA' || a.estado === 'EN_SEGUIMIENTO') && opciones.some(({ e }) => normalizar(a.nombre) === normalizar(e.nombre)));
+  if (regs.length) {
+    const r = regs[0];
+    b.partes.push(`En tus lotes ya hay ${r.nombre.toLowerCase()} ${/^(el|los) /.test(conArticulo(r.nombre)) ? 'registrado' : 'registrada'} en la planta ${r.planta}${regs.length > 1 ? ` y en ${regs.length - 1} ${regs.length - 1 === 1 ? 'planta más' : 'plantas más'}` : ''}. ¿Es una de esas plantas?`);
+    b.hechos.push(...regs.map((a) => lineaAfectacion(a)));
+    b.registradas.push(...regs.map((a) => a.nombre));
+  }
+  b.partes.push('¿Cuál se parece más a lo que ves? Puedes responder con el número.');
+  b.datosUsados.aclaracion = true;
+  b.cierre = null;
+  b.sinCierre = true;
+  b.sugerencias = opciones.map(({ e }) => `Cómo reconocer ${conArticulo(e.nombre)}`);
+  return b;
+}
+
+/** "El cuatzo", "La antracnosis (Colletotrichum gloeosporioides)": artículo y científico solo si es corto. */
+export function nombreEnFrase(e: EntidadKb): string {
+  const c = e.nombreCientifico && e.nombreCientifico.length <= 40 ? ` (${e.nombreCientifico.replace(/\.$/, '')})` : '';
+  const n = conArticulo(e.nombre);
+  return `${n.charAt(0).toUpperCase()}${n.slice(1)}${c}`;
 }

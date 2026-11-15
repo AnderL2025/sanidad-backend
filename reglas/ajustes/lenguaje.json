@@ -1,0 +1,75 @@
+{
+  "nota": "Lenguaje para quien recién aprende. 'explicaciones': la primera vez que un término aparece en la conversación, Anona lo explica en una frase simple. Cada explicación se arma SOLO con frases de la base de conocimientos: 'respaldo' son los textos exactos de conocimiento/ que la sostienen (una prueba automática falla si alguno deja de estar en la base). 'jerga': palabras técnicas que se cambian por otras sencillas en cualquier respuesta. Para agregar un término, ver docs/COMO_ACTUALIZAR_CONOCIMIENTO.md.",
+  "max_explicaciones_por_respuesta": 1,
+  "explicaciones": [
+    {
+      "termino": "fumagina",
+      "patron": "fumagina",
+      "texto": "La fumagina es una capa negra parecida al hollín que se forma sobre hojas, ramas y frutos. No ataca directamente a la planta, pero tapa la luz y suele aparecer cuando hay cochinillas.",
+      "respaldo": ["Capa negra semejante al hollín sobre hojas, ramas jóvenes y frutos", "El hongo no invade directamente los tejidos de la planta, pero la capa negra que forma sobre la superficie reduce la entrada de luz", "melaza excretada por insectos chupadores (cochinillas, áfidos)"]
+    },
+    {
+      "termino": "melaza",
+      "patron": "melaza|mielada",
+      "texto": "La melaza es una sustancia azucarada que sueltan insectos chupadores como las cochinillas.",
+      "respaldo": ["Sustancia azucarada excretada por insectos chupadores (cochinillas, escamas)"]
+    },
+    {
+      "termino": "necrosis",
+      "patron": "necrosis|necr[oó]tic[oa]s?",
+      "texto": "La necrosis es la muerte del tejido de la planta; se ve como zonas secas o muertas.",
+      "respaldo": ["Muerte del tejido vegetal"]
+    },
+    {
+      "termino": "aborto floral",
+      "patron": "aborto floral",
+      "texto": "El aborto floral es cuando la flor se cae antes de terminar de desarrollarse.",
+      "respaldo": ["Pérdida o caída de la flor antes de completar su desarrollo normal"]
+    },
+    {
+      "termino": "defoliación",
+      "patron": "defoliaci[oó]n",
+      "texto": "La defoliación es la caída de muchas hojas de la planta a la vez.",
+      "respaldo": ["Caída masiva o generalizada de las hojas de la planta"]
+    },
+    {
+      "termino": "inóculo",
+      "patron": "in[oó]culo",
+      "texto": "El inóculo es el material enfermo (hojas, ramas, flores o frutos afectados) desde donde el hongo se propaga.",
+      "respaldo": ["Fuente de propagación de hongos u otros organismos fitopatógenos, constituida principalmente por material vegetal enfermo (hojas, ramas, flores y frutos afectados)"]
+    },
+    {
+      "termino": "oomiceto",
+      "patron": "oomicetos?",
+      "texto": "Un oomiceto es un organismo parecido a un hongo; a ese grupo pertenece el que causa la pudrición de la raíz y el cuello.",
+      "respaldo": ["Clasificación de organismo similar a un hongo, a la que pertenece Phytophthora spp., agente causal de la pudrición radicular y del cuello"]
+    },
+    {
+      "termino": "fungicida de contacto",
+      "patron": "fungicidas? de contacto",
+      "texto": "Un fungicida de contacto forma una barrera sobre la superficie de la planta; no entra en el tejido ni cura una infección que ya empezó.",
+      "respaldo": ["Fungicida que actúa formando una barrera sobre la superficie de la planta, sin penetrar el tejido vegetal ni tener acción curativa sobre infecciones ya establecidas"]
+    },
+    {
+      "termino": "fungicida sistémico",
+      "patron": "fungicidas? sist[eé]micos?",
+      "texto": "Un fungicida sistémico es absorbido por la planta y actúa desde dentro.",
+      "respaldo": ["Fungicida que es absorbido por la planta y actúa internamente"]
+    }
+  ],
+  "nota_jerga": "Se reemplazan en cualquier respuesta (también en la del modelo). Expresiones regulares sin distinguir mayúsculas; el reemplazo respeta la mayúscula inicial.",
+  "jerga": [
+    ["la sintomatolog[ií]a", "lo que se ve"],
+    ["sintomatolog[ií]a", "lo que se ve"],
+    ["la progresi[oó]n", "el avance"],
+    ["progresi[oó]n", "avance"],
+    ["agente causal", "causante"],
+    ["etiolog[ií]a", "causa"],
+    ["fitopat[oó]genos", "organismos que causan enfermedades"],
+    ["pat[oó]genos", "organismos que causan enfermedades"],
+    ["fitopat[oó]geno", "organismo que causa la enfermedad"],
+    ["pat[oó]geno", "organismo que causa la enfermedad"]
+  ],
+  "nota_estilo": "Reglas de estilo que se miden en la verificación (scripts/verificar-chatbot-contra-bd.js): frases de máximo ~20 palabras, un asunto por párrafo, sin viñetas con títulos ni guiones anidados, listas solo para comparar 2 o 3 opciones.",
+  "max_palabras_frase": 25
+}

@@ -29,12 +29,22 @@ En la carpeta del backend de Sanidad (`fitosanitario-backend`):
 
 ## Cambiar un rango de sensor
 
+Hay dos rangos distintos:
+
+- **El rango configurado en la granja** (lo aceptable y lo que dispara las alertas del módulo de sensores): lo cambia el
+  docente en el módulo de sensores y queda en la base de datos (`sensores.umbral_min` y `umbral_max`). Anona lo lee en
+  cada consulta: no hay que tocar ningún archivo.
+- **El rango ideal de la guía** (hoy solo la temperatura, 25 a 28 °C): se cambia así:
+
 1. Corrija el rango en `conocimiento/06_SENSORES.md` (es la fuente).
 2. Copie el mismo número en `conocimiento/rangos_sensores.json`, en el campo `min` o `max`, y copie la frase exacta del
    `.md` en `cita`.
 3. Recárguelo (paso 3 de la sección anterior). Si el número del `.json` no coincide con la frase del `.md`, la recarga lo muestra en `avisos` y la prueba
    automática falla: así no quedan dos versiones distintas.
-4. pH y luminosidad no tienen rangos: si el técnico los valida, se agregan primero al `.md` y luego al `.json`.
+4. La humedad del suelo, el pH y la luminosidad no tienen rango en la guía: si el técnico los valida, se agregan primero
+   al `.md` y luego al `.json` (quitando `sin_rango_validado`). La luminosidad tiene `no_se_trabaja`: el módulo ya no la usa.
+5. Si el responsable del módulo confirma que el sensor HUMEDAD mide el aire y no el suelo, cambie en el `.json` el
+   `nombre` de `HUMEDAD` y quite `solo_rango_configurado`; el código no cambia.
 
 Las categorías *favorable / aceptable / desfavorable / crítica* y los días seguidos que cuentan como "varios días"
 están en `rangos_sensores.json` y son una propuesta: el técnico puede cambiar esos números allí.
@@ -46,6 +56,28 @@ Si la guía llega a fijar un intervalo (por ejemplo "aplicar cada 14 días"):
 1. Escríbalo en la ficha del producto en `04_PRODUCTOS.md`, en `Frecuencia de aplicación`.
 2. En `conocimiento/intervalos_aplicacion.json` ponga `"intervalo_dias": 14` y copie la frase en `cita`.
 3. Recárguelo. Desde ese momento el chatbot compara la frecuencia real del lote con ese intervalo.
+
+## Agregar un nombre popular (apodo) de una plaga o enfermedad
+
+Archivo: `reglas/ajustes/nombres_comunes.json`. No hace falta tocar código.
+
+1. Si el apodo ya está en `pendientes_de_validar` y el ingeniero lo confirma, muévalo a `nombres`.
+2. Cada entrada de `nombres` tiene tres campos:
+   - `popular`: cómo lo dice la gente (por ejemplo `"chanchito blanco"`), en minúsculas.
+   - `entidad`: el nombre de la ficha tal como está en `02_ENFERMEDADES.md` o `03_PLAGAS.md` (por ejemplo `"Cochinilla harinosa"`).
+   - `respaldo`: una frase copiada tal cual de la base de conocimientos que lo justifique. Si el apodo lo confirmó el
+     ingeniero y no está escrito en la base, primero agréguelo a la ficha (por ejemplo en «Nombre común») y copie esa frase.
+3. Para descripciones como «el bichito blanco del tronco» use `descripciones`: las palabras que deben aparecer (una
+   alternativa por `|`, `*` para cualquier terminación) y 2 o 3 opciones, cada una con su rasgo y su respaldo. Anona
+   nunca elige sola: muestra las opciones y pregunta cuál se parece más.
+4. Recargue y corra las pruebas (sección «Comprobar que todo sigue bien»): si el `respaldo` no está en la base o la
+   `entidad` no existe, la prueba falla y la recarga lo avisa.
+
+## Explicar un término técnico la primera vez
+
+Archivo: `reglas/ajustes/lenguaje.json`, lista `explicaciones`. Cada término tiene `patron` (cómo aparece en el texto),
+`texto` (la explicación en una o dos frases sencillas) y `respaldo` (las frases exactas de la base que la sostienen; la
+prueba falla si no están). En `jerga` van las palabras técnicas que se cambian por otras sencillas.
 
 ## Enseñarle una forma de hablar
 

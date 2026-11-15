@@ -1,5 +1,7 @@
 import { join } from 'path';
-import { BaseConocimiento } from '../conocimiento/base-conocimiento';
+import { BaseConocimiento, citaPresente } from '../conocimiento/base-conocimiento';
+import { explicarTerminos, sinJerga } from './lenguaje';
+import { pulir } from './humanizador';
 import { datosDePrueba, HOY } from '../datos/fixtures';
 import { DatosMemoria, FuenteDatosMemoria } from '../datos/fuente-datos.memoria';
 import { ErrorLlm, PeticionLlm, ProveedorLlm } from '../llm/proveedor';
@@ -85,10 +87,10 @@ describe('opciones numeradas', () => {
   it('consulta ambigua sobre una enfermedad → menú; "2" → tratamiento', async () => {
     const r1 = await preguntar('alternaria');
     expect(r1.datos_usados.menu).toBe(true);
-    expect(r1.sugerencias).toEqual(['Síntomas de Alternariosis', 'Tratamiento de Alternariosis', 'Prevención de Alternariosis']);
-    expect(r1.respuesta).toMatch(/1\. Síntomas de Alternariosis/);
+    expect(r1.sugerencias).toEqual(['Síntomas de la alternariosis', 'Tratamiento de la alternariosis', 'Prevención de la alternariosis']);
+    expect(r1.respuesta).toMatch(/1\. Síntomas de la alternariosis/);
     const r2 = await preguntar('2', { historial: [{ rol: 'usuario', texto: 'alternaria' }, { rol: 'asistente', texto: r1.respuesta, sugerencias: r1.sugerencias }] });
-    expect(r2.datos_usados.opcion_elegida).toEqual({ numero: 2, texto: 'Tratamiento de Alternariosis' });
+    expect(r2.datos_usados.opcion_elegida).toEqual({ numero: 2, texto: 'Tratamiento de la alternariosis' });
     expect(r2.datos_usados.aspecto).toBe('tratamiento');
     expect(r2.respuesta).toMatch(/Difenoconazol 250 EC/);
   });
@@ -326,7 +328,7 @@ describe('modelo real simulado: regeneración y errores', () => {
   it('si el modelo no responde, entrega el borrador y lo advierte', async () => {
     const m = new ModeloFalso([new ErrorLlm('El modelo no respondió en 30000 ms', 'timeout', true)]);
     const r = await preguntar('¿Qué es la antracnosis?', {}, orq(m));
-    expect(r.respuesta).toMatch(/Antracnosis/);
+    expect(r.respuesta).toMatch(/antracnosis/i);
     expect(r.advertencias.join(' ')).not.toMatch(/modelo|no está disponible/); // solo en el log
     expect(r.datos_usados.modelo).toMatchObject({ origen_respuesta: 'borrador_sin_modelo' });
   });
@@ -533,5 +535,46 @@ describe('funcionamiento de los sensores y la granja (pulido 2, Fase 2)', () => 
   });
   it('contracciones: "mediría el" no se convierte en "mediríal"', () => {
     expect(contracciones('donde mediría el árbol, va a el lote')).toBe('donde mediría el árbol, va al lote');
+  });
+});
+
+describe('lenguaje y nombres comunes (pulido 2, Fase 3)', () => {
+  const todo = [...kb.textos.values()].join('\n');
+  it('cada apodo, descripción y explicación tiene respaldo textual en la base', () => {
+    const nc = kb.ajustes.nombres_comunes;
+    const faltan: string[] = [];
+    for (const n of nc.nombres) if (!citaPresente(todo, n.respaldo)) faltan.push(n.popular);
+    for (const d of nc.descripciones) for (const o of d.opciones) if (!citaPresente(todo, o.respaldo)) faltan.push(o.entidad);
+    for (const e of kb.ajustes.lenguaje.explicaciones) for (const r of e.respaldo) if (!citaPresente(todo, r)) faltan.push(e.termino);
+    expect(faltan).toEqual([]);
+    expect(kb.avisos).toEqual([]);
+  });
+  it('apodo respaldado: "avispa de la semilla" lleva a la avispa de la guanábana y lo aclara', async () => {
+    const r = await preguntar('¿Qué hago con la avispa de la semilla?');
+    expect(r.respuesta).toMatch(/Avispa de la semilla es como también se conoce a la avispa de la guanábana/);
+    expect(r.datos_usados.entidad).toBe('Avispa de la guanábana');
+  });
+  it('descripción coloquial: opciones con su rasgo y pregunta de confirmación (nunca elige sola)', async () => {
+    const r = await preguntar('Hay un bichito blanco en el tronco');
+    expect(r.respuesta).toMatch(/1\) la cochinilla harinosa/);
+    expect(r.respuesta).toMatch(/2\) el picudo de la guanábana/);
+    expect(r.respuesta).toMatch(/¿Cuál se parece más a lo que ves\?/);
+    const h: Turno[] = [{ rol: 'usuario', texto: 'Hay un bichito blanco en el tronco' }, { rol: 'asistente', texto: r.respuesta, sugerencias: r.sugerencias }];
+    const r2 = await preguntar('1', { historial: h });
+    expect(r2.datos_usados.entidad).toBe('Cochinilla harinosa');
+    expect(r2.datos_usados.aspecto).toBe('sintomas');
+  });
+  it('explica la fumagina la primera vez que aparece, y no la segunda', () => {
+    const cfg = kb.ajustes.lenguaje;
+    const x = explicarTerminos('En el lote hay fumagina en dos plantas. Conviene revisar.', '¿Qué hay en el lote 4?', [], cfg);
+    expect(x.texto).toMatch(/fumagina en dos plantas\. La fumagina es una capa negra parecida al hollín/);
+    const y = explicarTerminos('En el lote hay fumagina.', '¿y ahora?', [{ rol: 'asistente', texto: x.texto }], cfg);
+    expect(y.explicados).toEqual([]);
+  });
+  it('cambia la jerga por palabras sencillas', () => {
+    expect(sinJerga('La sintomatología indica progresión del patógeno.', kb.ajustes.lenguaje)).toBe('Lo que se ve indica avance del organismo que causa la enfermedad.');
+  });
+  it('pulir: sin negritas ni viñetas anidadas', () => {
+    expect(pulir('- **Malatión**: insecticida\n  - Dosis: 20 cc\n  - Cuándo: al ver la plaga', {}, 'tu')).toBe('- Malatión: insecticida; dosis: 20 cc; cuándo: al ver la plaga');
   });
 });

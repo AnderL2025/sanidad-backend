@@ -9,16 +9,17 @@ import { normalizar } from '../conocimiento/texto';
 import { CacheRespuestas } from '../llm/cache';
 import { limpiarSalidaModelo } from '../llm/salida';
 import { humanizar, pulir } from './humanizador';
+import { AjustesLenguaje, explicarTerminos, sinJerga } from './lenguaje';
 import { Borrador, Fuente, nuevoBorrador, textoBase } from './borrador';
 import { algunoCoincide, comprender, valorConUnidad } from './comprension';
 import { contextoPrevio, loteEnTexto, numeroElegido, opcionesPrevias, recortarHistorial, terminoEnTexto, Turno } from './conversacion';
 import { AjustesIntenciones, clasificarIntencion, Intencion } from './intencion';
 import { limpiarTextoKb } from './kb-consultas';
-import { EntradaPlan, gramatica } from './plan-comun';
+import { conArticulo, EntradaPlan, gramatica } from './plan-comun';
 import { menuLote, periodo, planComparacion, planEstadoGeneral, planEstadoLote, planFrecuencia, planHistorial, planLabores, planTendencias } from './plan-lote';
 import { planRiesgo, planSensores } from './plan-sensores';
 import { planFuncionamiento, planGranja } from './plan-granja';
-import { nombreDesconocido, planConversacion, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planSintomas, planTrazabilidad } from './plan-tecnico';
+import { descripcionColoquial, nombreDesconocido, nombrePopularUsado, planConversacion, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planOpciones, planSintomas, planTrazabilidad } from './plan-tecnico';
 import { construirPeticion } from './prompt';
 import { ResultadoRegla, validarRespuesta } from './validador';
 
@@ -206,12 +207,18 @@ export class Orquestador {
       }
       case 'consulta_tecnica':
       default: {
-        await this.conDatos(ent, { afectaciones: !!ent.lote });
+        const desc = ent.entidad ? null : descripcionColoquial(ent);
+        await this.conDatos(ent, { afectaciones: !!ent.lote || !!desc });
         if (ent.entidad) {
           let aspecto = ent.intencion.aspecto;
           if (!aspecto && ent.lote && loteEnTexto(ent.pregunta.original, ent.lotes).lote) aspecto = 'registros';
-          return planEntidad(ent, ent.entidad, aspecto);
+          const b = planEntidad(ent, ent.entidad, aspecto);
+          // "avispa de la semilla": se aclara una vez que es el mismo nombre de la guía.
+          const popular = nombrePopularUsado(ent, ent.entidad);
+          if (popular) b.partes.unshift(`${popular.charAt(0).toUpperCase()}${popular.slice(1)} es como también se conoce a ${conArticulo(ent.entidad.nombre)}.`);
+          return b;
         }
+        if (desc) return planOpciones(ent, desc);
         if (nombreDesconocido(ent)) return planDesconocido(ent);
         if (sintomas) return planSintomas(ent);
         // Consulta vaga sin síntomas ni nombre ("le cayó el hongo", "mi planta está mal"): pedir información (Flujo 11).
@@ -304,6 +311,16 @@ export class Orquestador {
     if (!validacion.length) validacion = validarRespuesta(kb, b, respuesta, contexto, productos);
     // Solo se guarda una redacción del modelo que pasó todas las reglas (nunca el respaldo).
     if (cache && !enCache && !b.fija && origen === this.llm.nombre && !fallos(validacion).length) cache.guardar(claveCache, respuesta);
+
+    // Lenguaje para quien recién aprende: sin jerga y, la primera vez, el término técnico explicado (texto de la base).
+    const lng: AjustesLenguaje = kb.ajustes.lenguaje ?? {};
+    respuesta = sinJerga(respuesta, lng);
+    const yaDefinido = b.intencion === 'glosario' || b.aspecto === 'definicion' || b.fija || b.menu;
+    if (!yaDefinido && origen !== 'limitacion_segura') {
+      const x = explicarTerminos(respuesta, mensaje, historial, lng);
+      respuesta = x.texto;
+      if (x.explicados.length) extra.terminos_explicados = x.explicados;
+    }
 
     const datos_usados: Record<string, unknown> = {
       lote: b.lote ? { id: b.lote.id, codigo: b.lote.codigo, nombre: b.lote.nombre } : null,

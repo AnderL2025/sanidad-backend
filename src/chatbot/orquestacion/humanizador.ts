@@ -113,6 +113,9 @@ export function pulir(t: string, cfg: AjustesHumanizador, trato: string | undefi
   return gramatica(
     aplicarTrato(
       plurales(t)
+        // Sin negritas ni viñetas anidadas: el subpunto se une a su línea ("- Producto X; dosis: …").
+        .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+        .replace(/\n[ \t]+[-•*]\s+([^\n]+)/g, (_m, s: string) => `; ${s.charAt(0).toLowerCase()}${s.slice(1).replace(/\.$/, '')}`)
         .replace(/\s+[—–]\s+/g, ', ')
         .replace(/ +\n/g, '\n')
         .replace(/\n{3,}/g, '\n\n')

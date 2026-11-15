@@ -1,0 +1,53 @@
+{
+  "nota": "Nombres populares ↔ nombre usado en la base de conocimientos. Solo se incluyen los que la base respalda: 'respaldo' es el texto exacto de conocimiento/ que lo sostiene (una prueba falla si deja de estar). Los que no tienen respaldo van en 'pendientes_de_validar' y Anona NO los usa hasta que el ingeniero los confirme y los pase a 'nombres'. Cómo agregar uno: docs/COMO_ACTUALIZAR_CONOCIMIENTO.md.",
+  "nombres": [
+    { "popular": "cuatzo", "entidad": "Cuatzo", "respaldo": "Cuatzo (nombre local; coleóptero presente en flores de guanábana)" },
+    { "popular": "cuatzos", "entidad": "Cuatzo", "respaldo": "insectos conocidos localmente como \"cuatzos\"" },
+    { "popular": "avispa de la semilla", "entidad": "Avispa de la guanábana", "respaldo": "Insecticidas para perforador del fruto y avispa de la semilla" },
+    { "popular": "barrenador de semillas", "entidad": "Avispa de la guanábana", "respaldo": "Avispa de la guanábana (barrenador de semillas)" },
+    { "popular": "barrenador del tronco", "entidad": "Picudo de la guanábana", "respaldo": "Picudo de la guanábana (también: barrenador del tronco, gorgojo barrenador)" },
+    { "popular": "gorgojo barrenador", "entidad": "Picudo de la guanábana", "respaldo": "Picudo de la guanábana (también: barrenador del tronco, gorgojo barrenador)" },
+    { "popular": "picudo", "entidad": "Picudo de la guanábana", "respaldo": "Picudo de la guanábana (también: barrenador del tronco, gorgojo barrenador)" },
+    { "popular": "cochinilla", "entidad": "Cochinilla harinosa", "respaldo": "Las cochinillas son insectos chupadores de pequeño tamaño, cubiertos por una secreción cerosa blanca con apariencia de algodón" },
+    { "popular": "hormigas negras", "entidad": "Hormigas cortadoras y hormigas asociadas al cultivo", "respaldo": "se reportó la presencia constante de hormigas negras" }
+  ],
+  "nota_descripciones": "Descripciones coloquiales que no nombran una plaga o enfermedad. Llevan a 2 o 3 opciones y Anona pregunta cuál se parece más (nunca elige sola). 'frase' acepta '*' al final de una palabra; todas las palabras deben aparecer en la pregunta (en cualquier orden). Cada opción cita el rasgo de la base que la justifica.",
+  "descripciones": [
+    {
+      "palabras": ["bich* blanc*", "tronco|rama*|tallo"],
+      "opciones": [
+        { "entidad": "Cochinilla harinosa", "rasgo": "un insecto pequeño cubierto de una cera blanca como algodón, que se agrupa en frutos, ramas y hojas", "respaldo": "Se agrupan sobre frutos, ramas tiernas, pecíolos y hojas" },
+        { "entidad": "Picudo de la guanábana", "rasgo": "un insecto que perfora el tronco y las ramas y deja galerías por dentro", "respaldo": "insecto barrenador que afecta el tronco y las ramas, formando galerías internas en los tejidos leñosos" }
+      ]
+    },
+    {
+      "palabras": ["bich* blanc*|insecto* blanc*|algodon*"],
+      "opciones": [
+        { "entidad": "Cochinilla harinosa", "rasgo": "un insecto pequeño cubierto de una cera blanca como algodón, que se agrupa en frutos, ramas y hojas", "respaldo": "Se agrupan sobre frutos, ramas tiernas, pecíolos y hojas" },
+        { "entidad": "Escama hemisférica", "rasgo": "un insecto en forma de escama, de color marrón y sin el algodón blanco, que se queda fijo en hojas y ramas", "respaldo": "diferenciándola de la cochinilla harinosa por la ausencia de recubrimiento algodonoso" }
+      ]
+    },
+    {
+      "palabras": ["gusano*|larva*", "fruto*|fruta*|guanabana*"],
+      "opciones": [
+        { "entidad": "Perforador del fruto", "rasgo": "una larva que entra al fruto, come la pulpa y las semillas y deja galerías y pudrición", "respaldo": "cuyas larvas penetran el fruto alimentándose de la pulpa y las semillas, generando galerías internas y pudrición" },
+        { "entidad": "Avispa de la guanábana", "rasgo": "una avispa que pone sus huevos en frutos jóvenes; las larvas se comen las semillas y luego salen perforando el fruto", "respaldo": "las larvas se alimentan de las semillas y luego emergen perforando el fruto" }
+      ]
+    },
+    {
+      "palabras": ["bich*|insecto*|gusano*", "flor*"],
+      "opciones": [
+        { "entidad": "Cuatzo", "rasgo": "un insecto que se mete en las flores, se come sus partes y hace que la flor se caiga", "respaldo": "Los individuos fueron encontrados dentro de las flores alimentándose de las estructuras florales" },
+        { "entidad": "Polilla de la guanábana", "rasgo": "una mariposa cuyas larvas comen las flores y los frutos muy pequeños", "respaldo": "Las larvas de esta mariposa se alimentan de las flores y de los frutos muy pequeños de la guanábana" }
+      ]
+    }
+  ],
+  "pendientes_de_validar": [
+    { "popular": "cacho", "posible": "Cuatzo", "motivo": "Aparece solo en las palabras clave de la ficha del cuatzo; no se sabe si es un apodo." },
+    { "popular": "chanchito blanco", "posible": "Cochinilla harinosa", "motivo": "Nombre popular en otros países; no aparece en la base." },
+    { "popular": "piojo harinoso", "posible": "Cochinilla harinosa", "motivo": "No aparece en la base." },
+    { "popular": "arriera", "posible": "Hormigas cortadoras y hormigas asociadas al cultivo", "motivo": "No aparece en la base." },
+    { "popular": "gusano del fruto", "posible": "Perforador del fruto", "motivo": "No aparece como nombre en la base; hoy se trata como descripción (se pregunta entre perforador y avispa)." },
+    { "popular": "mancha negra", "posible": "Antracnosis", "motivo": "Puede ser antracnosis, alternariosis o fumagina; no aparece como nombre en la base." }
+  ]
+}

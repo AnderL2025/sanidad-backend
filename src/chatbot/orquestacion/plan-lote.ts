@@ -156,7 +156,17 @@ export function planHistorial(ent: EntradaPlan): Borrador {
   citarDatos(b, `Bitácora fitosanitaria de ${lote.nombre}`);
   if (tratos.length) {
     const t = tratos.map((x) => `el ${fechaCorta(x.dia)}, ${x.objetivo.toLowerCase()} en la planta ${x.planta} con ${insumoTxt(ent.kb, x.insumo)}${x.dosis != null ? ` (${num(x.dosis)} ${x.unidad ?? ''})`.replace(' )', ')') : ''}`);
-    b.partes.push(`${tratos.length === 1 ? 'Tratamiento registrado' : 'Tratamientos registrados'} en Sanidad: ${unirLista(t)}.`);
+    if (tratos.length <= 3) {
+      // Pocos: una oración corta por tratamiento.
+      b.partes.push(tratos.map((x, i) => `${i === 0 ? `En Sanidad hay ${tratos.length === 1 ? 'un tratamiento registrado' : `${tratos.length} tratamientos registrados`}. ` : ''}El ${fechaCorta(x.dia)} se trató ${conArticulo(x.objetivo)} de la planta ${x.planta} con ${insumoTxt(ent.kb, x.insumo).replace(/^\w/, (c) => c.toLowerCase())}${x.dosis != null ? ` (${num(x.dosis)} ${x.unidad ?? ''})`.replace(' )', ')') : ''}.`).join(' '));
+    } else {
+      // Muchos: agrupados por producto, con el rango de fechas (el detalle queda en los hechos).
+      const porInsumo = new Map<string, typeof tratos>();
+      for (const x of tratos) porInsumo.set(insumoTxt(ent.kb, x.insumo), [...(porInsumo.get(insumoTxt(ent.kb, x.insumo)) ?? []), x]);
+      const dias = tratos.map((x) => x.dia).sort();
+      const grupos = [...porInsumo].map(([ins, xs]) => `con ${ins.replace(/^\w/, (c) => c.toLowerCase())}, ${xs.length} (${unirLista([...new Set(xs.map((x) => x.objetivo.toLowerCase()))])})`);
+      b.partes.push(`En Sanidad hay ${tratos.length} tratamientos registrados${cuando}, entre el ${fechaCorta(dias[0])} y el ${fechaCorta(dias[dias.length - 1])}. ${grupos.map((g) => `${g.charAt(0).toUpperCase()}${g.slice(1)}.`).join(' ')} El último fue el ${fechaCorta(dias[dias.length - 1])}.`);
+    }
     b.hechos.push(...t);
   } else b.partes.push(`No hay tratamientos registrados${cuando}.`);
   for (const d of ent.datos?.discrepancias ?? []) b.advertencias.push(d);
@@ -177,6 +187,25 @@ export function planFrecuencia(ent: EntradaPlan): Borrador {
   const f = ent.datos?.frecuencia;
   citarDatos(b, `Historial de aplicaciones de ${lote.nombre}`);
   const sobre = f?.filtroEntidad ? ` para ${f.filtroEntidad}` : '';
+  // «¿Cada cuánto se aplica el difenoconazol?»: se responde sobre ESE producto (caso K10 de la verificación contra la BD).
+  const pedido = ent.kb.intervalos.productos.find((g) => [g.producto, ...(g.alias ?? [])].some((a) => coincide(ent.pregunta.normal, normalizar(a))));
+  if (pedido && f) {
+    const usa = (ins: string[]) => ins.some((i) => [pedido.producto, ...(pedido.alias ?? [])].some((a) => normalizar(i).includes(normalizar(a))));
+    if (!f.aplicaciones.some((a) => usa(a.insumos))) {
+      const enL = /^lote\b/i.test(lote.nombre) ? `En el ${lote.nombre}` : `En ${lote.nombre}`;
+      b.partes.push(`${enL} no hay aplicaciones de ${pedido.producto} registradas.`);
+      b.partes.push(
+        pedido.intervalo_dias == null
+          ? `Para el ${pedido.producto} no hay un intervalo fijo de aplicación${pedido.reinspeccion_dias != null ? `; lo que se hace es revisar el resultado unos ${pedido.reinspeccion_dias} días después de aplicar` : ''}.`
+          : `Para el ${pedido.producto} se recomienda aplicar cada ${pedido.intervalo_dias} días.`,
+      );
+      const fr = seccionPorEtiqueta(ent, 'frecuencia de aplicacion');
+      if (fr) citar(b, [fr]);
+      cierre(ent, b, 'frecuencia_aplicaciones');
+      return b;
+    }
+    f.porProducto = f.porProducto.filter((p) => p.guia?.producto === pedido.producto);
+  }
   if (!f || !f.total.cantidad) {
     b.partes.push(`No existen aplicaciones fitosanitarias registradas${sobre} en ${lote.nombre}, por lo que no es posible calcular la frecuencia real.`);
   } else {
@@ -384,6 +413,7 @@ export function planEstadoGeneral(ent: EntradaPlan): Borrador {
   b.partes.push(loMasUrgente(activas, nombreLote));
   b.hechos.push(...activas.map((a) => `${a.nombre} | planta ${a.planta} | ${nombreLote(a.loteId)} | ${(a.severidad ?? '').toLowerCase()} | ${a.estado} | ${fechaCorta(a.fechaDeteccion)}`));
   b.registradas.push(...activas.map((a) => a.nombre));
+  b.datosUsados.codigos = conCodigos;
   b.cierre = conCodigos ? null : 'Si quieres, te digo cuáles son las plantas.';
   b.sinCierre = conCodigos;
   const top = ent.lotes.find((l) => l.id === activas[0].loteId);

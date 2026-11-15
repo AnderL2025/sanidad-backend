@@ -631,7 +631,7 @@ describe('razonar y guiar con prudencia (pulido 2, Fase 4)', () => {
   });
   it('cómo leer una afectación', async () => {
     const r = await preguntar('¿Qué significa en seguimiento?');
-    expect(r.respuesta).toMatch(/pasa a «en seguimiento» cuando ya tiene un tratamiento/);
+    expect(r.respuesta).toMatch(/pasa a «en seguimiento» cuando ya tiene un tratamiento/i);
   });
 });
 
@@ -677,5 +677,35 @@ describe('arreglos de la prueba en el teléfono (pulido 2, Fase 5)', () => {
     const h: Turno[] = [{ rol: 'usuario', texto: '¿Qué es la antracnosis?' }, { rol: 'asistente', texto: 'La antracnosis es… ¿Te cuento cómo prevenirla?' }];
     const r = await preguntar('¿Cómo prevengo la alternariosis?', { historial: h });
     expect(r.respuesta.trim().endsWith('?')).toBe(false);
+  });
+});
+
+describe('verificación contra la BD y muestra con el modelo real (pulido 2, Fase 6)', () => {
+  const regla = (b: ReturnType<typeof nuevoBorrador>, t: string, nombre: string) => validarRespuesta(kb, b, t, t, []).find((v) => v.regla === nombre);
+  it('rangos con guion: «18–34 °C» → «18 a 34 °C» (no «18, 34»); los códigos de planta no cambian', () => {
+    expect(pulir('Rango configurado (18 – 34 °C) e ideal 25-28 °C en la T001-L1-F03C04.', {}, 'tu')).toBe('Rango configurado (18 a 34 °C) e ideal 25 a 28 °C en la T001-L1-F03C04.');
+  });
+  it('viñetas anidadas con códigos: no los pasa a minúscula', () => {
+    expect(pulir('- Lote 1:\n  - T001-L1-F03C04, perforador', {}, 'tu')).toBe('- Lote 1: T001-L1-F03C04, perforador');
+  });
+  it('estado general: códigos de planta solo si los pidió', () => {
+    const b = nuevoBorrador('estado_general');
+    expect(regla(b, 'En el Lote 1: T001-L1-F03C04 con perforador.', 'codigos_solo_si_pide')?.cumple).toBe(false);
+    b.datosUsados.codigos = true;
+    expect(regla(b, 'En el Lote 1: T001-L1-F03C04 con perforador.', 'codigos_solo_si_pide')).toBeUndefined();
+  });
+  it('diagnóstico: exige recomendar al ingeniero; «medidas de enfriamiento» no está en la base', async () => {
+    const r = await preguntar('Tengo manchas negras en las hojas.');
+    expect((r.datos_usados.validacion as any[]).find((v: any) => v.regla === 'recomienda_ingeniero')?.cumple).toBe(true);
+    expect(regla(nuevoBorrador('sensores'), 'Podrías considerar medidas de enfriamiento.', 'medidas_respaldadas')?.cumple).toBe(false);
+  });
+  it('«¿Puedo usar clorpirifos?»: lo primero es que no (está prohibido)', async () => {
+    const r = await preguntar('¿Puedo usar clorpirifos para la cochinilla?');
+    expect(r.respuesta).toMatch(/^No, clorpirifos no debe usarse: está prohibido/);
+  });
+  it('opciones de una descripción: texto fijo (el modelo no las reescribe)', async () => {
+    const m = new ModeloFalso(['Podría ser la cochinilla. ¿Cuál de las dos?']);
+    const r = await preguntar('Hay un bichito blanco en el tronco', {}, orq(m));
+    expect(r.respuesta).toMatch(/2\) el picudo de la guanábana/);
   });
 });

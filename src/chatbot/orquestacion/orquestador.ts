@@ -18,7 +18,7 @@ import { AjustesIntenciones, clasificarIntencion, Intencion } from './intencion'
 import { limpiarTextoKb } from './kb-consultas';
 import { conArticulo, EntradaPlan, gramatica } from './plan-comun';
 import { menuLote, periodo, planComparacion, planEstadoGeneral, planEstadoLote, planFrecuencia, planHistorial, planLabores, planTendencias } from './plan-lote';
-import { planRiesgo, planSensores } from './plan-sensores';
+import { planRiesgo, planSensores, variablesPedidas } from './plan-sensores';
 import { planFuncionamiento, planGranja } from './plan-granja';
 import { descripcionColoquial, guiado, nombreDesconocido, nombrePopularUsado, planConversacion, planGuia, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planOpciones, planSintomas, planTrazabilidad } from './plan-tecnico';
 import { construirPeticion } from './prompt';
@@ -145,6 +145,8 @@ export class Orquestador {
       const enDominio = !!entidad || !!termino || sintomas || algunoCoincide(p.normal, cfgI.palabras_dominio ?? []) || (kb.recuperador.buscar(p.expandido, { limite: 1 })[0]?.puntaje ?? 0) >= 6;
       intencion = enDominio ? 'consulta_tecnica' : 'fuera_de_dominio';
     }
+    // "¿Qué lote marca más temperatura?": es una comparación de sensores, no de problemas sanitarios.
+    if (intencion === 'comparacion_lotes' && variablesPedidas(p.normal).length) intencion = 'sensores';
     // "Estado de todos mis lotes": pregunta general (plural o "todos") aunque no se haya elegido lote.
     const general = algunoCoincide(p.normal, ['todos', 'todas', 'mis lotes', 'los lotes', 'plantas', 'cultivo', 'en general']);
     if (intencion === 'estado_lote' && !enTexto.lote && general) intencion = 'estado_general';
@@ -382,10 +384,12 @@ export class Orquestador {
     // Lenguaje para quien recién aprende: sin jerga y, la primera vez, el término técnico explicado (texto de la base).
     const lng: AjustesLenguaje = kb.ajustes.lenguaje ?? {};
     respuesta = sinJerga(respuesta, lng);
-    const yaDefinido = b.intencion === 'glosario' || b.aspecto === 'definicion' || b.fija || b.menu;
+    const yaDefinido = b.intencion === 'glosario' || b.fija || b.menu;
     if (!yaDefinido && origen !== 'limitacion_segura') {
+      // En una definición no se explica el término definido (la respuesta ya lo hace), pero sí otro que aparezca.
+      const definido = b.aspecto === 'definicion' && b.entidad ? ` ${b.entidad.nombreCompleto}` : '';
       // "Explícamelo más fácil": se explica el término aunque ya haya salido antes.
-      const x = b.datosUsados.sencillo ? explicarTerminos(respuesta, '', [], lng) : explicarTerminos(respuesta, mensaje, historial, lng);
+      const x = b.datosUsados.sencillo ? explicarTerminos(respuesta, definido, [], lng) : explicarTerminos(respuesta, mensaje + definido, historial, lng);
       respuesta = x.texto;
       if (x.explicados.length) extra.terminos_explicados = x.explicados;
     }

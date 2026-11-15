@@ -248,9 +248,24 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
     }
   }
   registrosDelLote(ent, b, e);
+  avisoProhibidoPreguntado(ent, b);
   b.cierre = t.cierres[aspecto] ?? t.cierres.consulta_tecnica;
   b.sugerencias = (t.sugerencias[aspecto] ?? []).map((s: string) => plantilla(s, { entidad: conArticulo(e.nombre), lote: ent.lote?.nombre ?? 'el lote' }));
   return b;
+}
+
+/**
+ * «¿Puedo usar clorpirifos?»: si la pregunta nombra un producto prohibido, lo primero que se responde es que no
+ * (hallado por la verificación contra la BD, caso K09). La frase va protegida: el recorte nunca la quita.
+ */
+export function avisoProhibidoPreguntado(ent: EntradaPlan, b: Borrador): boolean {
+  const n = restringidosEn(ent, ent.pregunta.original);
+  if (!n.length) return false;
+  const aviso = `No, ${unirLista(n)} no ${n.length === 1 ? 'debe usarse: está prohibido' : 'deben usarse: están prohibidos'} o sin registro vigente en Ecuador.`;
+  b.partes.unshift(aviso);
+  b.datosUsados.protegidas = [...((b.datosUsados.protegidas as string[]) ?? []), aviso];
+  b.datosUsados.obligatorias = [...((b.datosUsados.obligatorias as object[]) ?? []), { regla: 'aviso_prohibido', patron: 'prohibid|sin registro vigente', detalle: 'debe decir primero que el producto preguntado está prohibido' }];
+  return true;
 }
 
 /** Palabras de la pregunta con forma de ingrediente activo que no existen en la base de conocimientos ni en el sistema. */
@@ -339,6 +354,7 @@ export function planSintomas(ent: EntradaPlan): Borrador {
   }
   b.partes.push(INGENIERO);
   b.datosUsados.protegidas = protegidas;
+  b.datosUsados.obligatorias = [{ regla: 'recomienda_ingeniero', patron: 'ingenier|docente encargad', detalle: 'en un diagnóstico debe recomendar que lo confirme el ingeniero o el docente encargado' }];
   const n = ent.pregunta.expandido;
   const clave = coincide(n, 'perforacion*') || coincide(n, 'orificio*') ? 'perforacion' : coincide(n, 'mancha*') ? 'mancha' : coincide(n, 'secamiento') || coincide(n, 'seca*') ? 'secamiento' : algunoCoincide(n, ['insecto*', 'larva*', 'bicho*', 'hormiga*']) ? 'insecto' : 'general';
   if (!previo && !guiado(ent)) {
@@ -420,6 +436,11 @@ export function planGeneral(ent: EntradaPlan): Borrador {
   const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote });
   const t = ent.textos;
   const n = ent.pregunta.normal;
+  if (avisoProhibidoPreguntado(ent, b)) {
+    b.partes.push('Si me dices para qué plaga o enfermedad es, te digo qué productos están registrados.');
+    b.sinCierre = true;
+    return b;
+  }
   // Habla de sus propias plantas o lotes, o pide un tratamiento sin decir para qué: se pregunta en vez de adivinar.
   const propio = algunoCoincide(n, ['tengo', 'mis', 'mi planta', 'mi lote', 'mi cultivo', 'mis plantas']);
   const pideManejo = algunoCoincide(n, ['tratamiento*', 'trato', 'tratar', 'control*', 'recomiend*', 'que aplico', 'que hago', 'que le pongo', 'curar']);
@@ -535,14 +556,16 @@ export function nombrePopularUsado(ent: EntradaPlan, e: EntidadKb): string | nul
 /**
  * Guía cuando el usuario describe algo sin nombrarlo: 2 o 3 opciones con su rasgo (de la base), una pregunta para
  * confirmar y, si alguna ya está registrada en sus lotes, se le recuerda (Fases 3 y 4 del pulido 2).
+ * El texto es fijo: el modelo no reescribe las opciones (muestra con el modelo real, K08).
  */
 export function planOpciones(ent: EntradaPlan, d: Descripcion): Borrador {
-  const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote, aspecto: 'sintomas' });
+  const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote, aspecto: 'sintomas', fija: true });
   const opciones = d.opciones
     .map((o) => ({ o, e: ent.kb.entidades.find((x) => normalizar(x.nombreCompleto).startsWith(normalizar(o.entidad))) }))
     .filter((x): x is { o: OpcionDescripcion; e: EntidadKb } => !!x.e);
-  const items = opciones.map(({ o, e }, i) => `${i + 1}) ${conArticulo(e.nombre)}, ${o.rasgo}`);
-  b.partes.push(`Por lo que cuentas, puede ser una de estas ${opciones.length === 2 ? 'dos' : 'tres'}: ${items.join('; ')}.`);
+  // Una oración por opción (frases cortas).
+  const items = opciones.map(({ o, e }, i) => `${i + 1}) ${conArticulo(e.nombre)}: ${o.rasgo}.`);
+  b.partes.push(`Por lo que cuentas, puede ser una de estas ${opciones.length === 2 ? 'dos' : 'tres'}. ${items.join(' ')}`);
   for (const { o, e } of opciones) {
     const f = ent.kb.fragmentos.find((x) => x.archivo === e.archivo && x.texto.includes(o.respaldo)) ?? ent.kb.fragmentos.find((x) => x.texto.includes(o.respaldo));
     if (f) citar(b, [{ etiqueta: f.secciones[0]?.etiqueta ?? f.bloque, texto: '', fragmento: f }]);
@@ -602,7 +625,8 @@ export function guiado(ent: EntradaPlan): boolean {
  */
 export function planGuia(ent: EntradaPlan): Borrador {
   const t = ent.pregunta.original.trim();
-  const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote });
+  // Pasos de la guía: texto fijo (el modelo no debe reescribir las opciones; muestra real K08).
+  const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote, fija: true });
   b.datosUsados.aclaracion = true;
   b.sinCierre = true;
   const paso2 = /^lo veo en (el fruto|las hojas|el tronco o las ramas|las flores)\.?$/i.exec(t);

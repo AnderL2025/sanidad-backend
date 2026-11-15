@@ -79,7 +79,9 @@ export function bloqueAProsa(parte: string, conectores: Record<string, string> =
       const intro = conector != null ? (conector.endsWith(':') ? conector : `${conector}:`) : `${titulo}:`;
       return `${intro.trim()}\n${items.slice(0, 4).map((x) => `- ${x}.`).join('\n')}`.trim();
     }
-    const lista = unirLista(items.slice(0, 6).map((x, i) => (i === 0 && conector === '' ? x : minusculaInicial(x))));
+    // Más de 4 elementos: dos frases cortas en vez de una enumeración larga.
+    const todos = items.slice(0, 6).map((x, i) => (i === 0 && conector === '' ? x : minusculaInicial(x)));
+    const lista = todos.length > 4 ? `${unirLista(todos.slice(0, 3))}. También ${unirLista(todos.slice(3))}` : unirLista(todos);
     if (conector === '') return `${lista}.`;
     if (conector?.endsWith(':')) return `${conector} ${lista}.`;
     return conector ? `${conector} ${lista}.` : `${titulo}: ${lista}.`;
@@ -108,14 +110,45 @@ export function unirIntroducciones(partes: string[]): string[] {
   return out;
 }
 
+/**
+ * Frases de más de ~28 palabras con «;» se parten en dos oraciones (estilo: frases cortas, un asunto por frase).
+ * No toca listas numeradas ni paréntesis.
+ */
+export function partirFrasesLargas(t: string, max = 28): string {
+  return t
+    .split('\n')
+    .map((linea) =>
+      linea
+        .split(/(?<=[.!?])\s+/)
+        .map((o) => {
+          if (o.split(/\s+/).length <= max || !o.includes('; ') || /\d\)\s/.test(o)) return o;
+          return o
+            .split(/;\s+/)
+            .map((p, i, xs) => {
+              const s = i === 0 ? p : p.charAt(0).toUpperCase() + p.slice(1);
+              return i < xs.length - 1 ? `${s.replace(/[,:]$/, '')}.` : s;
+            })
+            .join(' ');
+        })
+        .join(' '),
+    )
+    .join('\n');
+}
+
 /** Limpieza de estilo común al redactor del sistema y a la salida del modelo. */
 export function pulir(t: string, cfg: AjustesHumanizador, trato: string | undefined): string {
   return gramatica(
     aplicarTrato(
-      plurales(t)
+      partirFrasesLargas(plurales(t))
         // Sin negritas ni viñetas anidadas: el subpunto se une a su línea ("- Producto X; dosis: …").
         .replace(/\*\*([^*\n]+)\*\*/g, '$1')
-        .replace(/\n[ \t]+[-•*]\s+([^\n]+)/g, (_m, s: string) => `; ${s.charAt(0).toLowerCase()}${s.slice(1).replace(/\.$/, '')}`)
+        // Rangos numéricos "18–34 °C" / "25-28 °C" → "18 a 34 °C" (antes el guion largo se volvía coma: "18, 34").
+        .replace(/(?<![\p{L}\d.,])(\d+(?:[.,]\d+)?)\s?[–—-]\s?(\d+(?:[.,]\d+)?)(?![\d/\p{L}])/gu, '$1 a $2')
+        .replace(/(:?)\n[ \t]+[-•*]\s+([^\n]+)/g, (_m, dos: string, s: string) => {
+          // Subpunto unido a su línea; no se pasa a minúscula un código ("T001-L1-…") ni una sigla.
+          const t = /^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+          return `${dos ? ':' : ';'} ${t.replace(/\.$/, '')}`;
+        })
         .replace(/\s+[—–]\s+/g, ', ')
         .replace(/ +\n/g, '\n')
         .replace(/\n{3,}/g, '\n\n')

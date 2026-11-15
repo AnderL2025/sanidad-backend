@@ -104,6 +104,16 @@ export function validarRespuesta(kb: Instantanea, b: Borrador, respuesta: string
   }
   res.push({ regla: 'medidas_respaldadas', cumple: !medidas.size, detalle: medidas.size ? `recomienda medidas que no están en la base de conocimientos: ${[...medidas].join(', ')}` : undefined });
 
+  // 2d. Códigos de planta solo si el usuario los pidió (estado general sin «¿cuáles?»): muestra del modelo real, A01.
+  if (b.intencion === 'estado_general' && !b.datosUsados.codigos && /T\d{3}-L\d-F\d{2}C\d{2}/.test(respuesta)) {
+    res.push({ regla: 'codigos_solo_si_pide', cumple: false, detalle: 'lista códigos de planta que el usuario no pidió; agrupa por lote y problema' });
+  }
+  // 2e. Frases obligatorias del borrador (recomendación del ingeniero en un diagnóstico, aviso de producto prohibido…).
+  for (const o of (b.datosUsados.obligatorias ?? []) as { regla: string; patron: string; detalle: string }[]) {
+    const ok = new RegExp(o.patron, 'iu').test(respuesta);
+    res.push({ regla: o.regla, cumple: ok, detalle: ok ? undefined : o.detalle });
+  }
+
   // 3. Los números citados existen en el contexto (no se inventan dosis, fechas ni lecturas).
   const permitidosN = new Set([...numeros(contexto), ...lista((v.numeros_ignorados ?? []).map(String))]);
   const sinLista = respuesta.replace(/^\s*\d{1,2}[.)]\s/gm, '');

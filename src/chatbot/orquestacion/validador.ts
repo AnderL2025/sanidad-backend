@@ -77,6 +77,11 @@ export function validarRespuesta(kb: Instantanea, b: Borrador, respuesta: string
     }
   }
 
+  // 2b. Sensores: solo lo que de verdad se mide (verificado contra la BD): nada de humedad relativa medida, promedios
+  // generales de la granja ni lecturas de luminosidad.
+  const falsas = patronesEn(respuesta, v.afirmaciones_sensores_falsas);
+  res.push({ regla: 'sensores_solo_lo_medido', cumple: !falsas.length, detalle: falsas.length ? `afirma algo de los sensores que no es cierto: "${falsas[0]}"` : undefined });
+
   // 3. Los números citados existen en el contexto (no se inventan dosis, fechas ni lecturas).
   const permitidosN = new Set([...numeros(contexto), ...lista((v.numeros_ignorados ?? []).map(String))]);
   const sinLista = respuesta.replace(/^\s*\d{1,2}[.)]\s/gm, '');
@@ -91,7 +96,8 @@ export function validarRespuesta(kb: Instantanea, b: Borrador, respuesta: string
   }
 
   // 5. Termina ofreciendo ayuda relacionada (salvo despedida).
-  if (b.intencion !== 'cierre') {
+  // Si no hay un siguiente paso útil (b.sinCierre), la respuesta puede terminar sin pregunta.
+  if (b.intencion !== 'cierre' && !b.sinCierre) {
     const final = respuesta.trim().split('\n').slice(-3).join(' ').toLowerCase();
     const ok = b.menu || final.trim().endsWith('?') || (v.cierre_ayuda ?? []).some((c: string) => final.includes(c.toLowerCase()));
     res.push({ regla: 'cierre_con_ayuda', cumple: ok, detalle: ok ? undefined : 'no termina ofreciendo ayuda relacionada' });

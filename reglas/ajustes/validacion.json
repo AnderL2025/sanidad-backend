@@ -1,5 +1,14 @@
 {
   "nota": "Reglas que se revisan en cada respuesta antes de entregarla. Los productos restringidos citan el texto de 04_PRODUCTOS.md (una prueba verifica la cita).",
+  "nota_afirmaciones_sensores_falsas": "Cosas que el modelo dijo de los sensores en la prueba del 14/11/2026 y que la BD desmiente (expresiones regulares, sin distinguir mayúsculas): los sensores no miden la humedad relativa del aire, la luminosidad no se trabaja y no existe un promedio general de la granja (cada lote tiene su circuito).",
+  "afirmaciones_sensores_falsas": [
+    "humedad (relativa|del aire|ambiental|del ambiente)[^.\\n]{0,40}\\d+(?:[.,]\\d+)?\\s*%",
+    "\\d+(?:[.,]\\d+)?\\s*%\\s*de humedad (relativa|del aire|ambiental)",
+    "luminosidad[^.\\n]{0,30}\\d",
+    "promedio (general|de la granja|de todos los lotes)",
+    "(muestra|da|calcula) (el|un) promedio del lote",
+    "sensores? instalados? en el suelo y en el ambiente"
+  ],
   "productos_restringidos": [
     {
       "nombre": "metilparatión",

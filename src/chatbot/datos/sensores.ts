@@ -1,10 +1,16 @@
 import { RangosSensores, VariableSensor } from '../conocimiento/base-conocimiento';
-import { diaLocal, horasEntre, sumarDias } from './fechas';
+import { diaLocal, diasEntre, horasEntre, sumarDias } from './fechas';
 import { SensorLecturas } from './tipos';
 
 /**
  * Cálculos sobre lecturas de sensores. Funciones puras: el código calcula, el modelo solo redacta.
  * Nunca estiman valores: si no hay lecturas, lo dicen.
+ *
+ * Qué se compara (verificado contra la BD el 14/11/2026):
+ * - lo IDEAL es el rango recomendado de la guía técnica (06_SENSORES.md, vía rangos_sensores.json);
+ * - lo ACEPTABLE es el rango que el docente configuró en el sensor (sensores.umbral_min / umbral_max);
+ * - una variable sin rango validado en la guía se compara solo con el rango configurado (humedad del suelo);
+ * - el pH y la luminosidad se muestran sin interpretar.
  */
 
 export interface DiaSerie {
@@ -17,6 +23,16 @@ export interface DiaSerie {
 
 export type Clasificacion = 'favorable' | 'aceptable' | 'desfavorable' | 'critica' | 'sin_rango' | 'sin_datos';
 export type Tendencia = 'sube' | 'baja' | 'estable' | 'insuficiente';
+export type Posicion = 'dentro' | 'baja' | 'alta';
+
+export interface Estadistica {
+  desde: string;
+  hasta: string;
+  min: number;
+  max: number;
+  promedio: number;
+  n: number;
+}
 
 export interface AnalisisSensor {
   sensorId: number;
@@ -26,26 +42,35 @@ export interface AnalisisSensor {
   unidad: string;
   sinDatos: boolean;
   sinRango: boolean;
+  noInterpretar: boolean;
+  noSeTrabaja: boolean;
   citaSinRango: string | null;
-  ultima: { valor: number; fecha: string; horas: number } | null;
+  ultima: { valor: number; fecha: string; horas: number; dias: number } | null;
+  /** Lectura de las últimas `horas_vigencia_lectura` horas (48 h). */
   vigente: boolean;
   serie: DiaSerie[];
-  valorActual: number | null; // promedio del último día con lecturas
+  /** Valor de la última lectura (lo que se muestra y se clasifica). */
+  valorActual: number | null;
+  estadistica: Estadistica | null;
+  totalLecturas: number | null;
+  primeraLectura: string | null;
   tendencia: Tendencia;
   variacion: number | null;
-  diasConsecutivosSobreRiesgo: number | null;
-  diasConsecutivosBajo: number | null;
   diasConsecutivosFuera: number | null;
   clasificacion: Clasificacion;
   motivo: string;
+  /** Ideal de la guía (si existe). */
   rangoReferencia: { min: number; max: number; etiqueta: string } | null;
-  umbralRiesgo: number | null;
+  /** Rango configurado en el sensor (lo decide el docente en el módulo de sensores). */
+  rangoConfigurado: { min: number; max: number } | null;
+  posicionIdeal: Posicion | null;
+  posicionConfigurado: Posicion | null;
   umbralSensor: { min: number | null; max: number | null };
   fueraUmbralSensor: boolean | null;
-  riesgo: string | null;
 }
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
+const r2 = (x: number) => Math.round(x * 100) / 100;
 
 /** Promedio, mínimo y máximo por día local. */
 export function serieDiaria(lecturas: { valor: number; fecha: string }[]): DiaSerie[] {
@@ -94,43 +119,69 @@ function num(x: string | number | undefined, d: number): number {
   return Number.isFinite(n) ? n : d;
 }
 
-export function clasificar(v: VariableSensor, actual: number, serie: DiaSerie[]) {
-  const cat = v.categorias ?? {};
-  if (v.modelo === 'humedad_fungosa' && v.rango_habitual && v.umbral_riesgo_fungoso) {
-    const hab = v.rango_habitual;
-    const u = v.umbral_riesgo_fungoso.valor;
-    const varios = num(cat.dias_varios, 3);
-    const critica = num(cat.dias_critica, 5);
-    const sobre = diasConsecutivos(serie, (d) => d.promedio > u);
-    const bajo = diasConsecutivos(serie, (d) => d.promedio < hab.min);
-    let c: Clasificacion = 'favorable';
-    let motivo = `dentro del rango habitual (${hab.min} a ${hab.max} ${v.unidad}) y sin superar el ${u} ${v.unidad}`;
-    if (sobre >= critica) [c, motivo] = ['critica', `por encima del ${u} ${v.unidad} durante ${sobre} días consecutivos`];
-    else if (actual > hab.max) [c, motivo] = ['desfavorable', `por encima del rango habitual (${hab.min} a ${hab.max} ${v.unidad})`];
-    else if (sobre >= varios) [c, motivo] = ['desfavorable', `por encima del ${u} ${v.unidad} durante ${sobre} días consecutivos`];
-    else if (bajo >= varios) [c, motivo] = ['desfavorable', `por debajo del ${hab.min} ${v.unidad} durante ${bajo} días consecutivos`];
-    else if (actual > u) [c, motivo] = ['aceptable', `por encima del ${u} ${v.unidad}, sin persistir ${varios} días`];
-    else if (actual < hab.min) [c, motivo] = ['aceptable', `por debajo del rango habitual (${hab.min} ${v.unidad}), sin persistir ${varios} días`];
-    return { clasificacion: c, motivo, sobre, bajo, fuera: null as number | null, referencia: { min: hab.min, max: hab.max, etiqueta: 'rango habitual' }, umbralRiesgo: u };
+function posicion(x: number, r: { min: number; max: number } | null): Posicion | null {
+  if (!r) return null;
+  return x < r.min ? 'baja' : x > r.max ? 'alta' : 'dentro';
+}
+
+/** Rango configurado en el sensor (solo si tiene los dos extremos). */
+export function rangoDelSensor(umbral: { min: number | null; max: number | null } | null | undefined): { min: number; max: number } | null {
+  return umbral && umbral.min != null && umbral.max != null ? { min: Number(umbral.min), max: Number(umbral.max) } : null;
+}
+
+export interface ResultadoClasificacion {
+  clasificacion: Clasificacion;
+  motivo: string;
+  fuera: number | null;
+  referencia: { min: number; max: number; etiqueta: string } | null;
+  posicionIdeal: Posicion | null;
+  posicionConfigurado: Posicion | null;
+}
+
+/**
+ * Clasifica un valor. `configurado` es el rango del sensor en la BD (puede faltar, p. ej. para un valor escrito por
+ * el usuario). Los textos de `motivo` son frases completas y cortas, listas para mostrar.
+ */
+export function clasificar(v: VariableSensor, actual: number, serie: DiaSerie[], configurado: { min: number; max: number } | null = null): ResultadoClasificacion | null {
+  const u = v.unidad;
+  const conf = configurado ? `rango configurado en la granja (${configurado.min} a ${configurado.max} ${u})` : null;
+  const pc = posicion(actual, configurado);
+  if (v.no_interpretar) return null;
+  if (v.modelo === 'solo_rango_configurado' || (!v.rango_recomendado && !v.rango_habitual)) {
+    if (!configurado) return null;
+    const fuera = diasConsecutivos(serie, (d) => posicion(d.promedio, configurado) !== 'dentro');
+    const motivo = pc === 'dentro' ? `está dentro del ${conf}` : `está por ${pc === 'alta' ? 'encima' : 'debajo'} del ${conf}`;
+    return { clasificacion: pc === 'dentro' ? 'sin_rango' : 'desfavorable', motivo, fuera, referencia: null, posicionIdeal: null, posicionConfigurado: pc };
   }
-  const opt = v.rango_recomendado ?? v.rango_habitual;
-  const tol = v.umbral_operativo_documentado ?? opt;
-  if (!opt || !tol) return null;
+  const opt = (v.rango_recomendado ?? v.rango_habitual)!;
+  const ideal = `${opt.min} a ${opt.max} ${u}`;
+  const pi = posicion(actual, opt);
+  const cat = v.categorias ?? {};
   const critica = num(cat.dias_critica, 3);
-  const fueraTol = (x: number) => x < tol.min || x > tol.max;
-  const fuera = diasConsecutivos(serie, (d) => fueraTol(d.promedio));
+  const fuera = configurado ? diasConsecutivos(serie, (d) => posicion(d.promedio, configurado) !== 'dentro') : null;
   let c: Clasificacion = 'favorable';
-  let motivo = `dentro del rango recomendado (${opt.min} a ${opt.max} ${v.unidad})`;
-  if (fuera >= critica) [c, motivo] = ['critica', `fuera de ${tol.min} a ${tol.max} ${v.unidad} durante ${fuera} días consecutivos`];
-  else if (fueraTol(actual)) [c, motivo] = ['desfavorable', `fuera de ${tol.min} a ${tol.max} ${v.unidad}`];
-  else if (actual < opt.min || actual > opt.max) [c, motivo] = ['aceptable', `fuera del rango recomendado (${opt.min} a ${opt.max} ${v.unidad}) pero dentro de ${tol.min} a ${tol.max} ${v.unidad}`];
-  return { clasificacion: c, motivo, sobre: null as number | null, bajo: null as number | null, fuera, referencia: { min: opt.min, max: opt.max, etiqueta: 'rango recomendado' }, umbralRiesgo: null };
+  let motivo = `está dentro de lo ideal (${ideal})`;
+  if (pi !== 'dentro') {
+    const algo = pi === 'alta' ? 'algo alta' : 'algo baja';
+    if (!configurado) {
+      [c, motivo] = ['aceptable', `está ${algo} para lo ideal (${ideal})`];
+    } else if (pc === 'dentro') {
+      [c, motivo] = ['aceptable', `está ${algo} para lo ideal (${ideal}), pero dentro del ${conf}`];
+    } else {
+      c = fuera != null && fuera >= critica ? 'critica' : 'desfavorable';
+      motivo = `está por ${pc === 'alta' ? 'encima' : 'debajo'} del ${conf}${c === 'critica' ? ` desde hace ${fuera} días seguidos` : ''}; lo ideal es ${ideal}`;
+    }
+  }
+  return { clasificacion: c, motivo, fuera, referencia: { min: opt.min, max: opt.max, etiqueta: v.rango_recomendado ? 'rango recomendado' : 'rango habitual' }, posicionIdeal: pi, posicionConfigurado: pc };
 }
 
 export function analizarSensor(s: SensorLecturas, rangos: RangosSensores, ahora: Date, dias?: number): AnalisisSensor {
   const v = rangos.variables[s.tipo];
   const nombre = v?.nombre ?? s.tipo.toLowerCase();
-  const unidad = v?.unidad || s.unidad || '';
+  // La unidad de la BD manda; "pH" no es una unidad que se escriba detrás del valor.
+  const unidadBd = (s.unidad ?? '').trim();
+  const unidad = /^ph$/i.test(unidadBd) ? '' : unidadBd || v?.unidad || '';
+  const configurado = rangoDelSensor({ min: s.umbralMin, max: s.umbralMax });
   const base: AnalisisSensor = {
     sensorId: s.sensorId,
     loteId: s.loteId,
@@ -139,56 +190,66 @@ export function analizarSensor(s: SensorLecturas, rangos: RangosSensores, ahora:
     unidad,
     sinDatos: s.lecturas.length === 0,
     sinRango: !v || !!v.sin_rango_validado,
+    noInterpretar: !v || !!v.no_interpretar,
+    noSeTrabaja: !!v?.no_se_trabaja,
     citaSinRango: v?.sin_rango_validado ? (v.cita ?? null) : null,
     ultima: null,
     vigente: false,
     serie: [],
     valorActual: null,
+    estadistica: null,
+    totalLecturas: s.totalLecturas ?? (s.lecturas.length || null),
+    primeraLectura: s.primeraLectura ?? s.lecturas[0]?.fecha ?? null,
     tendencia: 'insuficiente',
     variacion: null,
-    diasConsecutivosSobreRiesgo: null,
-    diasConsecutivosBajo: null,
     diasConsecutivosFuera: null,
     clasificacion: 'sin_datos',
     motivo: 'el sensor no tiene lecturas registradas',
     rangoReferencia: null,
-    umbralRiesgo: null,
+    rangoConfigurado: configurado,
+    posicionIdeal: null,
+    posicionConfigurado: null,
     umbralSensor: { min: s.umbralMin, max: s.umbralMax },
     fueraUmbralSensor: null,
-    riesgo: null,
   };
   if (base.sinDatos) return base;
 
   const ult = s.lecturas[s.lecturas.length - 1];
   const horas = Math.max(0, Math.round(horasEntre(ult.fecha, ahora)));
-  base.ultima = { valor: Number(ult.valor), fecha: ult.fecha, horas };
-  base.vigente = horas <= (rangos.horas_vigencia_lectura ?? 24);
+  base.ultima = { valor: Number(ult.valor), fecha: ult.fecha, horas, dias: Math.max(0, diasEntre(ult.fecha, ahora)) };
+  base.vigente = horas <= (rangos.horas_vigencia_lectura ?? 48);
   base.serie = ventana(serieDiaria(s.lecturas), dias ?? rangos.dias_analisis ?? 7);
-  base.valorActual = base.serie[base.serie.length - 1].promedio;
+  base.valorActual = base.ultima.valor;
+  const desde = base.serie[0].dia;
+  const enVentana = s.lecturas.filter((l) => diaLocal(l.fecha) >= desde).map((l) => Number(l.valor));
+  base.estadistica = {
+    desde,
+    hasta: base.serie[base.serie.length - 1].dia,
+    min: r2(Math.min(...enVentana)),
+    max: r2(Math.max(...enVentana)),
+    promedio: r2(enVentana.reduce((a, x) => a + x, 0) / enVentana.length),
+    n: enVentana.length,
+  };
   const t = tendencia(base.serie, v?.tolerancia_tendencia ?? 0);
   base.tendencia = t.tendencia;
   base.variacion = t.variacion;
-  if (s.umbralMin != null || s.umbralMax != null) {
-    base.fueraUmbralSensor = (s.umbralMin != null && base.ultima.valor < s.umbralMin) || (s.umbralMax != null && base.ultima.valor > s.umbralMax);
-  }
-  if (base.sinRango) {
+  if (configurado) base.fueraUmbralSensor = posicion(base.ultima.valor, configurado) !== 'dentro';
+  if (base.noInterpretar) {
     base.clasificacion = 'sin_rango';
-    base.motivo = 'todavía no hay un rango validado para esta variable';
+    base.motivo = base.noSeTrabaja ? 'esa variable ya no se trabaja en el módulo de sensores' : 'todavía no tiene un rango validado, así que no lo interpreto';
     return base;
   }
-  const c = clasificar(v, base.valorActual, base.serie);
+  const c = clasificar(v, base.valorActual, base.serie, configurado);
   if (!c) {
     base.clasificacion = 'sin_rango';
-    base.motivo = 'todavía no hay un rango validado para esta variable';
+    base.motivo = 'todavía no tiene un rango validado, así que no la interpreto';
     return base;
   }
   base.clasificacion = c.clasificacion;
   base.motivo = c.motivo;
-  base.diasConsecutivosSobreRiesgo = c.sobre;
-  base.diasConsecutivosBajo = c.bajo;
   base.diasConsecutivosFuera = c.fuera;
   base.rangoReferencia = c.referencia;
-  base.umbralRiesgo = c.umbralRiesgo;
-  if (v.modelo === 'humedad_fungosa') base.riesgo = rangos.riesgo_por_categoria?.[c.clasificacion] ?? null;
+  base.posicionIdeal = c.posicionIdeal;
+  base.posicionConfigurado = c.posicionConfigurado;
   return base;
 }

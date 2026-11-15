@@ -131,15 +131,16 @@ describe('casos de uso (13_CASOS_DE_USO.md) con el modelo mock', () => {
   });
   it('CU6 condiciones ambientales del lote 1: clasifica y no diagnostica', async () => {
     const r = await preguntar('¿Cómo están las condiciones ambientales del lote 1?');
-    expect(r.respuesta).toMatch(/humedad relativa está en 84 %/);
-    expect(r.respuesta).toMatch(/desfavorable/);
-    expect(r.respuesta).toMatch(/las lecturas no confirman ninguna enfermedad/);
+    expect(r.respuesta).toMatch(/humedad del suelo está en 84 %/);
+    expect(r.respuesta).toMatch(/temperatura está en 26,6 °C: está dentro de lo ideal/);
+    expect(r.respuesta).not.toMatch(/humedad relativa/);
     expect(fallidas(r)).toEqual([]);
   });
-  it('CU7 riesgo: nivel moderado y recomienda monitoreo', async () => {
+  it('CU7 riesgo: con sensores del suelo no estima riesgo de hongos, usa los registros y aclara que no confirman', async () => {
     const r = await preguntar('¿Existe riesgo de enfermedades en el lote 1?');
-    expect(r.respuesta).toMatch(/riesgo moderado/);
-    expect(r.respuesta).toMatch(/inspecci/);
+    expect(r.respuesta).toMatch(/no puedo medir el riesgo de hongos/);
+    expect(r.respuesta).toMatch(/no confirman ninguna enfermedad/);
+    expect(r.respuesta).toMatch(/revisar (las plantas|hojas y frutos)/);
     expect(fallidas(r)).toEqual([]);
   });
   it('CU8 labores pendientes del ERP', async () => {
@@ -175,7 +176,7 @@ describe('casos de uso (13_CASOS_DE_USO.md) con el modelo mock', () => {
     expect(r.respuesta).toMatch(/fumagina/);
     expect(r.respuesta).toMatch(/cochinilla harinosa/);
     expect(r.advertencias.join(' ')).toMatch(/Clorpirifos.*prohibido/);
-    expect(r.respuesta).toMatch(/El sensor de humedad relativa no registra lecturas/);
+    expect(r.respuesta).toMatch(/sensor de humedad del suelo no tiene lecturas/);
   });
   it('CU13 comparación de lotes', async () => {
     const r = await preguntar('¿Qué lote presenta más problemas sanitarios?');
@@ -197,12 +198,13 @@ describe('casos de uso (13_CASOS_DE_USO.md) con el modelo mock', () => {
 describe('reglas y flujos', () => {
   it('pH sin rango validado: no interpreta riesgo', async () => {
     const r = await preguntar('El sensor de pH marca 5.5, ¿es un problema?');
-    expect(r.respuesta).toMatch(/no hay rangos validados para el pH/);
+    expect(r.respuesta).toMatch(/no hay un rango validado para el pH/);
     expect(r.respuesta).not.toMatch(/riesgo moderado|riesgo alto/);
   });
-  it('humedad del suelo: aclara que no se registra', async () => {
+  it('lote sin circuito: lo dice y nombra los lotes que sí tienen', async () => {
     const r = await preguntar('¿Cuál es la humedad del suelo del lote 2?');
-    expect(r.respuesta).toMatch(/humedad del suelo no se mide/);
+    expect(r.respuesta).toMatch(/no tiene un circuito de sensores/);
+    expect(r.respuesta).toMatch(/Tienen circuito el Lote 1/);
   });
   it('producto prohibido para el cuatzo: solo como advertencia', async () => {
     const r = await preguntar('¿Qué aplico para el cuatzo en floración?');
@@ -467,5 +469,43 @@ describe('sin delatar la fuente (Fase 3 del pulido)', () => {
     const r = await preguntar('¿Qué labores tengo pendientes?');
     for (const s of r.sugerencias) expect(s).not.toMatch(/\bde el\b|\ba el\b|\bde Lote \d/);
     expect(gramatica('Estado de Lote 1 (T001-L1) y de Norte A; ir a Lote 2 en Lote 3')).toBe('Estado del Lote 1 (T001-L1) y de Norte A; ir al Lote 2 en el Lote 3');
+  });
+});
+
+describe('sensores verificados contra la BD (pulido 2, Fase 1)', () => {
+  const validar = (texto: string) => validarRespuesta(kb, nuevoBorrador('sensores'), texto, texto, []).find((v) => v.regla === 'sensores_solo_lo_medido')!.cumple;
+  it('lectura de más de 2 días: fecha, antigüedad y causa posible (sincronización)', async () => {
+    const r = await preguntar('¿Cómo está la humedad del lote Norte A?');
+    expect(r.respuesta).toMatch(/26\/10\/2026 a las 06:00, hace 14 días/);
+    expect(r.respuesta).toMatch(/sincroniza la app de sensores/);
+    expect(r.respuesta).not.toMatch(/humedad relativa/);
+    expect(fallidas(r)).toEqual([]);
+  });
+  it('humedad del aire: no se mide; ofrece la humedad del suelo', async () => {
+    const r = await preguntar('¿Cuál es la humedad del aire en el lote 1?');
+    expect(r.respuesta).toMatch(/no miden la humedad relativa del aire/);
+    expect(r.respuesta).toMatch(/humedad del suelo está en 84 %/);
+  });
+  it('todos los lotes: responde por lote y nombra los que no tienen circuito; nunca un promedio general', async () => {
+    const r = await preguntar('¿Cómo están los sensores?');
+    expect(r.respuesta).toMatch(/Lote 1/);
+    expect(r.respuesta).toMatch(/Norte A/);
+    expect(r.respuesta).toMatch(/no tienen circuito de sensores/);
+    expect(r.respuesta).not.toMatch(/promedio general/);
+  });
+  it('31,4 °C: algo alta para lo ideal pero dentro de lo aceptable; no dice que favorece una enfermedad', async () => {
+    const r = await preguntar('Si la temperatura está en 31.4 °C, ¿está bien?', { loteId: 1 });
+    expect(r.respuesta).toMatch(/algo alta para lo ideal \(25 a 28 °C\), pero dentro del rango configurado en la granja \(18 a 34 °C\)/);
+    expect(r.respuesta).not.toMatch(/favorece/);
+  });
+  it('luminosidad: ya no se trabaja', async () => {
+    const r = await preguntar('¿Cuánta luminosidad hay en el lote 1?');
+    expect(r.respuesta).toMatch(/luminosidad ya no se trabaja/);
+  });
+  it('validación: rechaza humedad relativa medida, promedio general y lecturas de luminosidad', () => {
+    expect(validar('La humedad relativa del lote es de 84 %.')).toBe(false);
+    expect(validar('El sistema muestra el promedio general de la granja.')).toBe(false);
+    expect(validar('La luminosidad marca 300.')).toBe(false);
+    expect(validar('La humedad del suelo era de 84,2 % el 26/10/2026.')).toBe(true);
   });
 });

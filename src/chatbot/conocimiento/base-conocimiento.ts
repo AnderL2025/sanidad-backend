@@ -15,13 +15,16 @@ export interface RangoCitado {
 export interface VariableSensor {
   nombre: string;
   unidad: string;
-  modelo?: 'rango' | 'humedad_fungosa';
+  /** rango: ideal de la guía + rango configurado en el sensor; solo_rango_configurado: la guía no tiene rango. */
+  modelo?: 'rango' | 'solo_rango_configurado';
   sin_rango_validado?: boolean;
+  /** Se muestra el valor sin interpretarlo (pH sin rango validado, luminosidad). */
+  no_interpretar?: boolean;
+  /** El módulo de sensores ya no trabaja esta variable. */
+  no_se_trabaja?: boolean;
   cita?: string;
   rango_recomendado?: RangoCitado;
   rango_habitual?: RangoCitado;
-  umbral_operativo_documentado?: RangoCitado;
-  umbral_riesgo_fungoso?: { valor: number; cita: string };
   tolerancia_tendencia?: number;
   categorias?: Record<string, string | number>;
 }
@@ -30,8 +33,9 @@ export interface RangosSensores {
   fuente: string;
   horas_vigencia_lectura: number;
   dias_analisis?: number;
-  riesgo_por_categoria?: Record<string, string>;
   variables: Record<string, VariableSensor>;
+  /** Lo que la gente pregunta y los sensores no miden ("humedad relativa" → "humedad relativa del aire"). */
+  no_medidas?: Record<string, string>;
 }
 
 export interface IntervaloGuia {
@@ -82,16 +86,15 @@ export function verificarRangos(rangos: RangosSensores, textoFuente: string): st
   for (const [k, v] of Object.entries(rangos.variables)) {
     if (v.sin_rango_validado) {
       revisar(`${k}.sin_rango_validado`, v.cita, []);
-      for (const campo of ['rango_recomendado', 'rango_habitual', 'umbral_riesgo_fungoso'] as const) {
+      for (const campo of ['rango_recomendado', 'rango_habitual'] as const) {
         if (v[campo]) problemas.push(`${k}: no debe tener ${campo} porque la fuente no da rangos validados`);
       }
       continue;
     }
-    for (const campo of ['rango_recomendado', 'rango_habitual', 'umbral_operativo_documentado'] as const) {
+    for (const campo of ['rango_recomendado', 'rango_habitual'] as const) {
       const r = v[campo];
       if (r) revisar(`${k}.${campo}`, r.cita, [r.min, r.max]);
     }
-    if (v.umbral_riesgo_fungoso) revisar(`${k}.umbral_riesgo_fungoso`, v.umbral_riesgo_fungoso.cita, [v.umbral_riesgo_fungoso.valor]);
   }
   return problemas;
 }
@@ -163,7 +166,9 @@ export class BaseConocimiento {
 
     const textos = new Map<string, string>();
     const fragmentos: Fragmento[] = [];
-    for (const f of readdirSync(this.dirConocimiento).filter((x) => x.endsWith('.md')).sort()) {
+    // Archivos de registro (p. ej. CAMBIOS_CONOCIMIENTO.md) no son contenido del cultivo: no se indexan.
+    const excluidos = new Set<string>(indice.archivos_excluidos ?? []);
+    for (const f of readdirSync(this.dirConocimiento).filter((x) => x.endsWith('.md') && !excluidos.has(x)).sort()) {
       const t = readFileSync(join(this.dirConocimiento, f), 'utf8');
       textos.set(f, t);
       fragmentos.push(...dividir(f, t, { categoria: categoria(f), minimo: indice.fragmento_minimo, maximo: indice.fragmento_maximo }));

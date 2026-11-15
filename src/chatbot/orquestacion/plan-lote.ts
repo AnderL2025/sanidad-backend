@@ -7,7 +7,7 @@ import { Intencion } from './intencion';
 import { accionesDeAlerta, citar, citarDatos, limpiarTextoKb, SeccionKb, seccionPorEtiqueta as seccionKb } from './kb-consultas';
 import { conArticulo, delLote, diasTxt, EntradaPlan, insumoTxt, num, plantilla, unirLista } from './plan-comun';
 import { lineaAfectacion } from './plan-tecnico';
-import { fraseSensor, lineaSensor } from './plan-sensores';
+import { describirSensores } from './plan-sensores';
 
 const ESTADOS: Record<string, string> = { PENDIENTE: 'pendiente', EN_PROCESO: 'en proceso', FINALIZADA: 'finalizada', CANCELADA: 'cancelada' };
 
@@ -85,15 +85,7 @@ export function planEstadoLote(ent: EntradaPlan): Borrador {
       if (dias > 7) alertaKb(ent, b, 'alerta 3', `Han pasado ${dias} días desde la última inspección registrada (${fechaCorta(r.ultimaInspeccion)}).`);
     }
   }
-  if (ent.datos?.sensores) {
-    if (ent.datos.sensores.length) {
-      const frases = ent.datos.sensores.map((s) => fraseSensor(s)).join(' ');
-      b.partes.push(`Sobre el ambiente: ${frases.charAt(0).toLowerCase()}${frases.slice(1)}`);
-      b.hechos.push(...ent.datos.sensores.map((s) => lineaSensor(s)));
-      b.extraContexto.push(...ent.datos.sensores.map((s) => JSON.stringify(s)));
-      citarDatos(b, `Sensores de ${lote.nombre}`);
-    }
-  }
+  if (ent.datos?.sensores?.length) b.partes.push(...describirSensores(ent, b, ent.datos.sensores));
   if (ent.datos?.labores?.ok) {
     const del = ent.datos.labores.labores.filter((l) => !l.lote || normalizar(l.lote).includes(normalizar(lote.nombre)) || normalizar(l.lote).includes(normalizar(lote.codigo)));
     if (del.length) b.partes.push(`Tiene pendiente: ${unirLista(del.map(laborTxt))}.`);

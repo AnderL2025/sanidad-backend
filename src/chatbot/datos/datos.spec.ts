@@ -11,7 +11,8 @@ import { SensorLecturas } from './tipos';
 
 const RAIZ = join(__dirname, '..', '..', '..');
 const kb = new BaseConocimiento(join(RAIZ, 'conocimiento'), join(RAIZ, 'reglas')).cargar();
-const sensor = (tipo: string, l: SensorLecturas['lecturas']): SensorLecturas => ({ sensorId: 1, loteId: 1, dispositivo: 'x', tipo, unidad: null, umbralMin: 50, umbralMax: 90, lecturas: l });
+const UMBRAL: Record<string, [number, number]> = { TEMPERATURA: [18, 34], HUMEDAD: [50, 90], PH: [5.5, 7] };
+const sensor = (tipo: string, l: SensorLecturas['lecturas']): SensorLecturas => ({ sensorId: 1, loteId: 1, dispositivo: 'x', tipo, unidad: null, umbralMin: UMBRAL[tipo]?.[0] ?? null, umbralMax: UMBRAL[tipo]?.[1] ?? null, lecturas: l });
 
 describe('fechas (hora de Ecuador)', () => {
   it('agrupa por día local', () => {
@@ -30,51 +31,52 @@ describe('sensores', () => {
     expect(a.valorActual).toBeNull();
   });
 
-  it('datos viejos: informa la fecha y la antigüedad', () => {
+  it('datos viejos (más de 2 días): fecha, días de antigüedad y no vigente', () => {
     const a = analizarSensor(sensor('HUMEDAD', lecturas('2026-10-26', 7, () => 78)), kb.rangos, HOY);
     expect(a.vigente).toBe(false);
     expect(a.ultima!.fecha).toBe('2026-10-26T06:00:00');
-    expect(a.ultima!.horas).toBeGreaterThan(24 * 13);
+    expect(a.ultima!.dias).toBe(diasEntre('2026-10-26', HOY));
   });
 
-  it('humedad > 80 % varios días consecutivos: desfavorable y riesgo moderado', () => {
-    const a = analizarSensor(sensor('HUMEDAD', lecturas('2026-11-09', 7, (d) => (d >= 3 ? 84 : 74))), kb.rangos, HOY);
-    expect(a.diasConsecutivosSobreRiesgo).toBe(4);
-    expect(a.clasificacion).toBe('desfavorable');
-    expect(a.riesgo).toBe('moderado');
-    expect(a.tendencia).toBe('sube');
-    expect(a.vigente).toBe(true);
+  it('humedad: se lee como humedad del suelo y se compara solo con el rango configurado (sin regla de hongos)', () => {
+    const dentro = analizarSensor(sensor('HUMEDAD', lecturas('2026-11-09', 7, (d) => (d >= 3 ? 84 : 74))), kb.rangos, HOY);
+    expect(dentro.nombre).toBe('humedad del suelo');
+    expect(dentro.clasificacion).toBe('sin_rango');
+    expect(dentro.motivo).toContain('dentro del rango configurado en la granja (50 a 90 %)');
+    expect(dentro.tendencia).toBe('sube');
+    expect(dentro.vigente).toBe(true);
+    const alta = analizarSensor(sensor('HUMEDAD', lecturas('2026-11-09', 7, () => 95)), kb.rangos, HOY);
+    expect(alta.clasificacion).toBe('desfavorable');
+    expect(alta.posicionConfigurado).toBe('alta');
   });
 
-  it('humedad > 80 % un solo día: aceptable (no alarma)', () => {
-    const a = analizarSensor(sensor('HUMEDAD', lecturas('2026-11-09', 7, (d) => (d === 6 ? 83 : 75))), kb.rangos, HOY);
-    expect(a.clasificacion).toBe('aceptable');
-    expect(a.riesgo).toBe('bajo');
-  });
-
-  it('humedad > 80 % cinco días: crítica', () => {
-    const a = analizarSensor(sensor('HUMEDAD', lecturas('2026-11-09', 7, (d) => (d >= 2 ? 82 : 70))), kb.rangos, HOY);
-    expect(a.clasificacion).toBe('critica');
-    expect(a.riesgo).toBe('alto');
-  });
-
-  it('temperatura fuera del rango', () => {
+  it('temperatura: ideal de la guía (25 a 28) y aceptable según el rango del sensor (18 a 34)', () => {
     const alta = analizarSensor(sensor('TEMPERATURA', lecturas('2026-11-09', 5, (d) => (d >= 2 ? 37 : 30))), kb.rangos, HOY);
     expect(alta.clasificacion).toBe('critica');
     expect(alta.diasConsecutivosFuera).toBe(3);
-    const tibia = analizarSensor(sensor('TEMPERATURA', lecturas('2026-11-09', 5, () => 30)), kb.rangos, HOY);
+    const tibia = analizarSensor(sensor('TEMPERATURA', lecturas('2026-11-09', 5, () => 31.4)), kb.rangos, HOY);
     expect(tibia.clasificacion).toBe('aceptable');
+    expect(tibia.motivo).toBe('está algo alta para lo ideal (25 a 28 °C), pero dentro del rango configurado en la granja (18 a 34 °C)');
     const ok = analizarSensor(sensor('TEMPERATURA', lecturas('2026-11-09', 5, () => 26)), kb.rangos, HOY);
     expect(ok.clasificacion).toBe('favorable');
-    expect(ok.riesgo).toBeNull();
   });
 
-  it('pH y luminosidad: sin rango validado, no se clasifican', () => {
+  it('clasifica la última lectura (la que se muestra), no el promedio del día', () => {
+    const a = analizarSensor(sensor('TEMPERATURA', [{ valor: 26, fecha: '2026-11-13T02:00:00' }, { valor: 35, fecha: '2026-11-13T12:00:00' }]), kb.rangos, HOY);
+    expect(a.valorActual).toBe(35);
+    expect(a.posicionConfigurado).toBe('alta');
+  });
+
+  it('estadística de la ventana: mínimo, máximo, promedio y cantidad', () => {
+    const a = analizarSensor(sensor('TEMPERATURA', [{ valor: 20, fecha: '2026-11-12T02:00:00' }, { valor: 30, fecha: '2026-11-13T02:00:00' }]), kb.rangos, HOY);
+    expect(a.estadistica).toMatchObject({ min: 20, max: 30, promedio: 25, n: 2, desde: '2026-11-12', hasta: '2026-11-13' });
+  });
+
+  it('pH y luminosidad: se muestran sin interpretar', () => {
     for (const tipo of ['PH', 'LUMINOSIDAD']) {
       const a = analizarSensor(sensor(tipo, lecturas('2026-11-09', 3, () => 5.5)), kb.rangos, HOY);
       expect(a.clasificacion).toBe('sin_rango');
-      expect(a.sinRango).toBe(true);
-      expect(a.riesgo).toBeNull();
+      expect(a.noInterpretar).toBe(true);
       expect(a.ultima!.valor).toBe(5.5);
     }
   });
@@ -194,7 +196,7 @@ describe('constructor de contexto', () => {
     const m = new FuenteDatosMemoria(datosDePrueba());
     const ctx = await new ConstructorContexto(m, m).construir(kb, { id: 2, codigo: 'T001-L2', nombre: 'Lote 2', estado: 'ACTIVO' }, { sensores: true }, HOY);
     expect(ctx.sensores).toEqual([]);
-    expect(ctx.avisos.join(' ')).toMatch(/no tiene sensores/);
+    expect(ctx.avisos.join(' ')).toMatch(/no tiene un circuito de sensores/);
   });
 });
 

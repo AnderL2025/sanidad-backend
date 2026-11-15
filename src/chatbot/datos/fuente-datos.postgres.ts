@@ -79,7 +79,9 @@ export class FuenteDatosPostgres implements FuenteDatos {
   async sensores(loteId: number | undefined, dias: number): Promise<SensorLecturas[]> {
     const sensores = await this.ds.query(
       `SELECT s.id, d.lote_id, d.nombre AS dispositivo, s.tipo::text AS tipo, s.unidad,
-              s.umbral_min::float AS umbral_min, s.umbral_max::float AS umbral_max
+              s.umbral_min::float AS umbral_min, s.umbral_max::float AS umbral_max,
+              (SELECT count(*)::int FROM lecturas x WHERE x.sensor_id = s.id) AS total,
+              (SELECT to_char(min(x.fecha_registro), 'YYYY-MM-DD"T"HH24:MI:SS') FROM lecturas x WHERE x.sensor_id = s.id) AS primera
          FROM sensores s JOIN dispositivos d ON d.id = s.dispositivo_id
         WHERE d.activo IS NOT FALSE AND ($1::int IS NULL OR d.lote_id = $1)
         ORDER BY d.lote_id, s.id`,
@@ -105,6 +107,8 @@ export class FuenteDatosPostgres implements FuenteDatos {
       umbralMin: s.umbral_min,
       umbralMax: s.umbral_max,
       lecturas: lecturas.filter((l: any) => l.sensor_id === s.id).map((l: any) => ({ valor: l.valor, fecha: l.fecha })),
+      totalLecturas: s.total,
+      primeraLectura: s.primera,
     }));
   }
 

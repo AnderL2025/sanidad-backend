@@ -79,6 +79,10 @@ export interface SensorLecturas {
   umbralMin: number | null;
   umbralMax: number | null;
   lecturas: Lectura[]; // ordenadas por fecha ascendente
+  /** Todas las lecturas del sensor en la base (no solo las de la ventana de análisis). */
+  totalLecturas?: number;
+  /** Fecha de la primera lectura del sensor en la base (hora local de Ecuador). */
+  primeraLectura?: string | null;
 }
 
 export interface LaborPendiente {

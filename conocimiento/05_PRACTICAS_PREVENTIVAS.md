@@ -420,7 +420,7 @@ Si la humedad relativa permanece por encima del 80 % durante varios días consec
 - Recomendar inspección inmediata.
 - Sugerir revisar hojas y frutos.
 
-Nota: el valor de 80 % coincide con el `umbral_max` configurado para los sensores de tipo HUMEDAD en la base de datos del sistema, por lo que se recomienda que el chatbot use el umbral registrado en la tabla `sensores` para cada dispositivo en lugar de un valor fijo en texto, evitando así una doble fuente de verdad.
+Nota: los sensores de la granja no miden la humedad relativa del aire (su sensor de humedad mide el suelo y tiene configurado un umbral_max de 90 %), por lo que esta alerta no se activa con las lecturas de los sensores: solo aplica cuando la humedad relativa se conoce por otra vía.
 
 ---
 

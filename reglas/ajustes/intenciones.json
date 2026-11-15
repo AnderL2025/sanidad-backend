@@ -41,7 +41,7 @@
     "tendencias": { "patrones": { "mas frecuente": 6, "mas comun": 6, "mas comunes": 6, "este ano": 3, "tendencia*": 5, "cuantas veces ha": 4, "se repite": 4, "estadistica*": 4, "ha sido mas": 4, "mas se ha": 4 } },
     "riesgo": { "patrones": { "riesgo": 5, "peligro": 4, "alerta*": 4, "hay riesgo": 6, "existe riesgo": 6, "corre riesgo": 6 } },
     "sensores": {
-      "patrones": { "sensor*": 5, "humedad": 4, "temperatura": 4, "ph": 4, "luminosidad": 4, "condiciones ambientales": 5, "ambient*": 2, "clima": 3, "calor": 2, "lectura*": 3, "grados": 2, "humedad del suelo": 3 }
+      "patrones": { "sensor*": 5, "humedad": 4, "temperatura": 4, "ph": 4, "luminosidad": 4, "condiciones ambientales": 5, "ambient*": 2, "clima": 3, "calor": 2, "lectura*": 3, "grados": 2, "humedad del suelo": 3, "humedad del aire": 4, "viento": 3, "lluvia": 2, "circuito": 4, "ultima lectura": 5 }
     },
     "consulta_tecnica": {
       "patrones": {
@@ -60,6 +60,5 @@
     "definicion": ["que es", "que son", "explica*", "informacion sobre", "hablame", "en que consiste", "cuentame"]
   },
   "palabras_sintoma": ["mancha*", "perforacion*", "orificio*", "agujero*", "hueco*", "secamiento", "seca*", "necrosis", "pudricion", "podrid*", "caida", "se caen", "amarill*", "polvillo", "hollin", "negro", "negra", "negras", "negros", "blanco", "blanca", "harinos*", "galeria*", "aserrin", "marchit*", "deform*", "lesion*", "insecto*", "larva*", "hormiga*", "bicho*", "gusano*", "exudado", "goma", "quemad*"],
-  "pistas_nombre": ["contra el", "contra la", "contra los", "contra las", "para el", "para la", "sobre el", "sobre la", "es el", "es la", "llamad*", "el hongo", "la plaga", "la enfermedad", "el insecto"],
-  "variables_no_monitoreadas": { "humedad del suelo": "humedad del suelo", "viento": "viento", "lluvia": "precipitación", "precipitacion": "precipitación", "radiacion": "radiación" }
+  "pistas_nombre": ["contra el", "contra la", "contra los", "contra las", "para el", "para la", "sobre el", "sobre la", "es el", "es la", "llamad*", "el hongo", "la plaga", "la enfermedad", "el insecto"]
 }

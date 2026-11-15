@@ -18,9 +18,11 @@ Cuando el usuario solicite información ambiental, el chatbot deberá consultar 
 Podrá utilizar información como:
 
 - Temperatura.
-- Humedad relativa.
 - Humedad del suelo.
+- pH (sin rango validado: se muestra sin interpretar).
 - Fecha del registro.
+
+Nota: los sensores actuales de la granja no miden la humedad relativa del aire ni la luminosidad; cada lote tiene su propio circuito de sensores.
 - Hora del registro.
 - Lote correspondiente.
 
@@ -59,6 +61,8 @@ Cuando las condiciones ambientales favorezcan el desarrollo de alguna enfermedad
 Ejemplo:
 
 "La humedad relativa registrada favorece el desarrollo de enfermedades fungosas como la antracnosis."
+
+Este ejemplo solo aplica si se conoce la humedad relativa del aire. Los sensores actuales miden la humedad del suelo, que no se usa para estimar el riesgo de enfermedades fungosas.
 
 No deberá afirmar que la enfermedad está presente.
 

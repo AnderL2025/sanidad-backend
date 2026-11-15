@@ -331,7 +331,7 @@ function resumenDatos(ctx: ContextoConsulta | null): Record<string, unknown> {
   if (ctx.resumen) o.afectaciones_activas = ctx.resumen.activas.length;
   if (ctx.historial) o.historial_tareas = { origen: ctx.historial.origen, tareas: ctx.historial.tareas.length };
   if (ctx.labores) o.labores_erp = { disponible: ctx.labores.ok, pendientes: ctx.labores.labores.length };
-  if (ctx.sensores) o.sensores = ctx.sensores.map((s) => ({ lote: s.loteId, tipo: s.tipo, ultima: s.ultima, vigente: s.vigente, clasificacion: s.clasificacion, riesgo: s.riesgo }));
+  if (ctx.sensores) o.sensores = ctx.sensores.map((s) => ({ lote: s.loteId, tipo: s.tipo, ultima: s.ultima, vigente: s.vigente, clasificacion: s.clasificacion, rango_configurado: s.rangoConfigurado }));
   if (ctx.frecuencia) {
     o.frecuencia = {
       aplicaciones: ctx.frecuencia.total.cantidad,

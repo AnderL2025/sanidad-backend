@@ -7,9 +7,12 @@
     "04_": "PRODUCTO",
     "05_": "PRACTICA",
     "06_": "SENSOR",
+    "07_": "SENSOR",
     "08_": "GLOSARIO"
   },
   "categoria_por_defecto": "GENERAL",
+  "nota_archivos_excluidos": "Archivos de conocimiento/ que son registros de trabajo, no contenido: no se indexan ni llegan a una respuesta.",
+  "archivos_excluidos": ["CAMBIOS_CONOCIMIENTO.md"],
   "fragmento_minimo": 250,
   "fragmento_maximo": 1800,
   "secciones_internas": [

@@ -182,7 +182,9 @@ export function humanizar(b: Borrador, ajustes: Record<string, any>, clave: stri
     ? (b.cierre ?? undefined)
     : recortado
       ? variante(cfg.ofrecer_mas, k)
-      : (clavesCierre.map((c) => variante(cfg.cierres?.[c], k)).find(Boolean) ?? b.cierre ?? undefined);
+      : b.sinCierre
+        ? undefined
+        : (clavesCierre.map((c) => variante(cfg.cierres?.[c], k)).find(Boolean) ?? b.cierre ?? undefined);
   if (cierre && !b.menu) {
     out.push(
       cierre

@@ -6,10 +6,11 @@ Interpretar la información proveniente de los sensores ambientales para apoyar 
 
 ## Variables utilizadas
 
-- Temperatura ambiente (°C)
-- Humedad relativa (%)
+- Temperatura (°C)
+- Humedad (%), que según el documento del módulo de sensores corresponde a la humedad del suelo
+- pH
 
-Nota de cobertura: la tabla `sensores` de la base de datos del sistema contempla además los tipos PH y LUMINOSIDAD (con lecturas ya registradas), pero este documento aún no cubre esas dos variables porque no se cuenta con rangos de referencia validados para el cultivo de guanábana en esta granja. No se documentan valores aquí para evitar inventar umbrales sin sustento; deben agregarse en una futura revisión una vez el técnico responsable confirme los rangos aplicables.
+Nota de cobertura: en la base de datos del sistema cada circuito de sensores tiene tres sensores: TEMPERATURA (°C), HUMEDAD (%) y PH, todos con lecturas registradas. El tipo LUMINOSIDAD existe en la lista de tipos, pero no hay ningún sensor de luminosidad instalado y el módulo de sensores ya no trabaja esa variable. Los sensores no miden la humedad relativa del aire: la humedad que se mide es la del suelo, y no se cuenta con un rango validado para la humedad del suelo en esta guía. Para el pH no se cuenta con rangos de referencia validados para el cultivo de guanábana en esta granja. No se documentan valores aquí para evitar inventar umbrales sin sustento; deben agregarse en una futura revisión una vez el técnico responsable confirme los rangos aplicables.
 
 ## Descripción
 
@@ -45,7 +46,7 @@ La temperatura influye directamente sobre el crecimiento, floración, fructifica
 
 25 °C a 28 °C
 
-Nota: este es el rango óptimo fisiológico para el cultivo, no el umbral de alerta del sistema. El sensor de tipo TEMPERATURA registrado en la base de datos tiene configurado un umbral operativo más amplio (umbral_min 20 °C, umbral_max 35 °C); salir de ese umbral dispara una alerta del sistema, mientras que salir del rango 25-28 °C indica que la planta ya no está en su condición óptima aunque todavía no exista riesgo inmediato.
+Nota: este es el rango óptimo fisiológico para el cultivo, no el umbral de alerta del sistema. El sensor de tipo TEMPERATURA registrado en la base de datos tiene configurado un umbral operativo más amplio (umbral_min 18 °C, umbral_max 34 °C), que el docente puede cambiar en el módulo de sensores; salir de ese umbral dispara una alerta del sistema, mientras que salir del rango 25-28 °C indica que la planta ya no está en su condición óptima aunque todavía no exista riesgo inmediato.
 
 ## Temperaturas inferiores
 
@@ -85,7 +86,7 @@ La humedad relativa representa uno de los factores más importantes para el desa
 
 65 % a 85 %
 
-Nota de coherencia: el extremo superior de este rango de tolerancia fisiológica (por encima del 80 %) ya se solapa con el umbral de riesgo fitosanitario descrito a continuación en "Humedad elevada", el cual coincide con el `umbral_max` configurado para los sensores de tipo HUMEDAD en la base de datos. Es decir, que la planta tolere hasta 85 % de humedad no significa que ese nivel sea deseable: entre 80 % y 85 % la planta sigue funcionando pero el riesgo de enfermedades fungosas ya es elevado.
+Nota de coherencia: el extremo superior de este rango de tolerancia fisiológica (por encima del 80 %) ya se solapa con el umbral de riesgo fitosanitario descrito a continuación en "Humedad elevada". Es decir, que la planta tolere hasta 85 % de humedad no significa que ese nivel sea deseable: entre 80 % y 85 % la planta sigue funcionando pero el riesgo de enfermedades fungosas ya es elevado. Este rango se refiere a la humedad del aire: los sensores de la granja no la miden (su sensor de humedad mide el suelo, con un rango configurado de 50 % a 90 %), así que estos valores no se comparan con sus lecturas.
 
 ## Humedad elevada
 
@@ -113,4 +114,4 @@ clima
 
 ## Fuentes
 
-Principio general de fitopatología aplicable a Alternaria y Antracnosis en climas húmedos, coherente con lo documentado en 02_ENFERMEDADES.md. El umbral de 80 % coincide con el `umbral_max` configurado en la tabla `sensores` de la base de datos (ver también 05_PRACTICAS_PREVENTIVAS.md, Alerta 1). No se registra evidencia específica de entrevista técnica en la granja ULEAM-El Carmen para el rango de tolerancia (65-85 %); debe validarse con el técnico responsable.
+Principio general de fitopatología aplicable a Alternaria y Antracnosis en climas húmedos, coherente con lo documentado en 02_ENFERMEDADES.md (ver también 05_PRACTICAS_PREVENTIVAS.md, Alerta 1). El umbral de 80 % no coincide con el `umbral_max` de la tabla `sensores` (90 %), porque ese sensor mide la humedad del suelo. No se registra evidencia específica de entrevista técnica en la granja ULEAM-El Carmen para el rango de tolerancia (65-85 %); debe validarse con el técnico responsable.

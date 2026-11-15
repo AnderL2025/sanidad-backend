@@ -37,6 +37,8 @@ export interface Borrador {
   fija: boolean;
   /** Entidades de enfermedad o plaga que figuran como registradas (confirmadas) en el contexto. */
   registradas: string[];
+  /** true = no hay un siguiente paso útil: la respuesta termina sin pregunta ni oferta (Fase 5, cierres). */
+  sinCierre: boolean;
   /** Cualquier texto adicional con números permitidos (lecturas, rangos, etc.). */
   extraContexto: string[];
 }
@@ -44,7 +46,7 @@ export interface Borrador {
 export function nuevoBorrador(intencion: Intencion, x: Partial<Borrador> = {}): Borrador {
   return {
     intencion, aspecto: null, entidad: null, lote: null, partes: [], hechos: [], conocimiento: [], limitaciones: [], advertencias: [],
-    cierre: null, sugerencias: [], menu: false, fuentes: [], datosUsados: {}, fija: false, registradas: [], extraContexto: [], ...x,
+    cierre: null, sugerencias: [], menu: false, fuentes: [], datosUsados: {}, fija: false, registradas: [], extraContexto: [], sinCierre: false, ...x,
   };
 }
 

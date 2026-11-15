@@ -43,6 +43,8 @@ export interface ContextoConsulta {
   historial: HistorialTareas | null;
   frecuencia: ContextoFrecuencia | null;
   sensores: AnalisisSensor[] | null;
+  /** Lotes que tienen circuito de sensores (cada lote tiene el suyo). */
+  lotesConSensores?: number[];
   labores: { ok: boolean; labores: LaborPendiente[] } | null;
   comparacion: FilaComparacion[] | null;
   tendencias: FilaTendencia[] | null;
@@ -97,7 +99,9 @@ export class ConstructorContexto {
       const dias = kb.rangos.dias_analisis ?? 7;
       const sens = await this.datos.sensores(lote?.id, dias);
       ctx.sensores = sens.map((s) => analizarSensor(s, kb.rangos, ahora, dias));
-      if (!sens.length) ctx.avisos.push(lote ? `${lote.nombre} (${lote.codigo}) no tiene sensores registrados, por lo que no existen mediciones ambientales disponibles.` : 'No hay sensores registrados en el sistema, por lo que no existen mediciones ambientales disponibles.');
+      ctx.lotesConSensores = [...new Set(sens.map((s) => s.loteId))];
+      if (!sens.length && lote) ctx.lotesConSensores = [...new Set((await this.datos.sensores(undefined, 1)).map((s) => s.loteId))];
+      if (!sens.length) ctx.avisos.push(lote ? `${/^lote\b/i.test(lote.nombre) ? `El ${lote.nombre}` : lote.nombre} no tiene un circuito de sensores registrado, así que no hay mediciones de ese lote.` : 'No hay circuitos de sensores registrados, así que no hay mediciones.');
     }
 
     ctx.discrepancias = this.discrepancias(kb, historial, ctx.afectaciones ?? []);

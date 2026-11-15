@@ -70,8 +70,12 @@ export function unirLista(xs: string[]): string {
  * Concordancia final de textos y sugerencias: "de el" → "del", "a el" → "al", "de Lote 1" → "del Lote 1",
  * "en Lote 1" → "en el Lote 1", "a Lote 1" → "al Lote 1". Nombres como "Norte A" no cambian ("de Norte A").
  */
+const SUBJUNTIVO: Record<string, string> = { indica: 'indique', muestra: 'muestre', explica: 'explique', cuenta: 'cuente', ayuda: 'ayude', amplía: 'amplíe', da: 'dé', revisa: 'revise', pasa: 'pase', dice: 'diga' };
+
 export function gramatica(t: string): string {
   return contracciones(t)
+    // "¿Quieres que te indica…?" → "¿Quieres que te indique…?" (deseo + que + verbo: subjuntivo).
+    .replace(/\b((?:quier|quis|dese|gustar|prefier)\p{L}*) que (te|le|les|lo|la) (indica|muestra|explica|cuenta|ayuda|amplía|da|revisa|pasa|dice)\b/giu, (_m, v: string, p: string, verbo: string) => `${v} que ${p} ${SUBJUNTIVO[verbo.toLowerCase()] ?? verbo}`)
     .replace(/\b([Dd])e (Lote \d)/g, '$1el $2')
     .replace(/\b([Ee])n (Lote \d)/g, '$1n el $2')
     .replace(/\b([Aa]) (Lote \d)/g, (_m, a: string, l: string) => `${a === 'A' ? 'Al' : 'al'} ${l}`);

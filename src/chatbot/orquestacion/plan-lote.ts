@@ -13,8 +13,9 @@ const ESTADOS: Record<string, string> = { PENDIENTE: 'pendiente', EN_PROCESO: 'e
 
 function cierre(ent: EntradaPlan, b: Borrador, i: Intencion) {
   b.cierre = ent.textos.cierres[i] ?? null;
-  const lote = ent.lote ? `${ent.lote.nombre} (${ent.lote.codigo})` : 'el lote';
-  b.sugerencias = (ent.textos.sugerencias[i] ?? []).map((s: string) => plantilla(s, { lote, entidad: ent.entidad?.nombre ?? 'enfermedades fungosas' }));
+  // Etiquetas cortas para los botones de la app (sin el código del lote).
+  const lote = ent.lote ? ent.lote.nombre : 'el lote';
+  b.sugerencias = (ent.textos.sugerencias[i] ?? []).map((s: string) => plantilla(s, { lote, entidad: ent.entidad ? conArticulo(ent.entidad.nombre) : 'enfermedades fungosas' }));
 }
 
 /** Pide el lote con opciones numeradas (los activos). */
@@ -58,11 +59,10 @@ export function planEstadoLote(ent: EntradaPlan): Borrador {
     b.partes.push(`${enLote} no hay registros fitosanitarios todavía.`);
   } else {
     const act = r.activas.map(lineaAfectacion);
-    const est = (a: { estado: string }) => (a.estado === 'ABIERTA' ? 'abierta' : 'en seguimiento');
-    const desc = r.activas.map((a) => `${a.nombre.toLowerCase()} en la planta ${a.planta} (${(a.severidad ?? 'sin severidad').toLowerCase()}, ${est(a)} desde el ${fechaCorta(a.fechaDeteccion)})`);
+    // Agrupado por problema y severidad; con el lote elegido sí van los códigos de planta (Fase 5 del pulido 2).
     b.partes.push(
       r.activas.length
-        ? `${enLote} hay ${r.activas.length === 1 ? 'un problema activo' : `${r.activas.length} problemas activos`}: ${unirLista(desc)}.${r.resueltas ? ` Ya se ${r.resueltas === 1 ? 'resolvió 1 afectación' : `resolvieron ${r.resueltas} afectaciones`}.` : ''}`
+        ? `${resumenDeLote(lote.nombre, [...r.activas].sort(masUrgente), true)}${r.resueltas ? ` Ya se ${r.resueltas === 1 ? 'resolvió 1 afectación' : `resolvieron ${r.resueltas} afectaciones`}.` : ''}`
         : `${enLote} no hay problemas activos.${r.resueltas ? ` Las ${r.resueltas} afectaciones registradas ya están resueltas.` : ''}`,
     );
     b.hechos.push(...act);
@@ -88,7 +88,7 @@ export function planEstadoLote(ent: EntradaPlan): Borrador {
   if (ent.datos?.sensores?.length) b.partes.push(...describirSensores(ent, b, ent.datos.sensores));
   if (ent.datos?.labores?.ok) {
     const del = ent.datos.labores.labores.filter((l) => !l.lote || normalizar(l.lote).includes(normalizar(lote.nombre)) || normalizar(l.lote).includes(normalizar(lote.codigo)));
-    if (del.length) b.partes.push(`Tiene pendiente: ${unirLista(del.map(laborTxt))}.`);
+    if (del.length) b.partes.push(`Tiene pendiente: ${unirLista(del.map((x) => laborTxt(x, ent.ahora)))}.`);
     citarDatos(b, 'Labores pendientes del ERP agronómico');
   }
   for (const d of ent.datos?.discrepancias ?? []) b.advertencias.push(d);
@@ -245,11 +245,19 @@ export function planFrecuencia(ent: EntradaPlan): Borrador {
 }
 
 /** "tratamiento del perforador en el Lote 1, desde el 28/10/2026" (sin el código suelto del ERP). */
-function laborTxt(x: { tipo: string; lote: string | null; fechaInicio: string | null; observacion: string | null }): string {
+function laborTxt(x: { tipo: string; lote: string | null; fechaInicio: string | null; observacion: string | null }, ahora?: Date): string {
   const obs = (x.observacion ?? '').replace(/\s*·\s*T\d+-L\d+\s*$/i, '').trim();
   const que = obs || x.tipo;
   const lote = x.lote ? (/^lote\b/i.test(x.lote) ? ` en el ${x.lote}` : ` en ${x.lote}`) : '';
-  return `${que.charAt(0).toLowerCase()}${que.slice(1)}${lote}${x.fechaInicio ? `, desde el ${fechaCorta(x.fechaInicio)}` : ''}`;
+  let cuando = '';
+  if (x.fechaInicio) {
+    // Una labor con fecha pasada se dice atrasada (Fase 5 del pulido 2): nunca se presenta como normal.
+    const atraso = ahora ? diasEntre(x.fechaInicio, ahora) : 0;
+    cuando = atraso > 0
+      ? `, programada para el ${fechaCorta(x.fechaInicio)}; ya está atrasada ${diasTxt(atraso)}`
+      : atraso === 0 && ahora ? ', programada para hoy' : `, programada para el ${fechaCorta(x.fechaInicio)}`;
+  }
+  return `${que.charAt(0).toLowerCase()}${que.slice(1)}${lote}${cuando}`;
 }
 
 export function planLabores(ent: EntradaPlan): Borrador {
@@ -272,10 +280,10 @@ export function planLabores(ent: EntradaPlan): Borrador {
       const det = lista.map((x) => `${x.tipo} | ${x.lote ?? ''} | ${x.fechaInicio ? fechaCorta(x.fechaInicio) : ''} | ${ESTADOS[x.estado] ?? x.estado.toLowerCase()} | ${x.observacion ?? ''}`);
       b.partes.push(
         lista.length === 1
-          ? `Tiene una labor pendiente: ${laborTxt(lista[0])}.`
+          ? `Tiene una labor pendiente: ${laborTxt(lista[0], ent.ahora)}.`
           : lista.length <= 2
-            ? `Tiene ${lista.length} labores pendientes: ${unirLista(lista.map(laborTxt))}.`
-            : `Tiene ${lista.length} labores pendientes:\n${lista.slice(0, 6).map((x) => `- ${laborTxt(x).charAt(0).toUpperCase()}${laborTxt(x).slice(1)}.`).join('\n')}`,
+            ? `Tiene ${lista.length} labores pendientes: ${unirLista(lista.map((x) => laborTxt(x, ent.ahora)))}.`
+            : `Tiene ${lista.length} labores pendientes:\n${lista.slice(0, 6).map((x) => `- ${laborTxt(x, ent.ahora).charAt(0).toUpperCase()}${laborTxt(x, ent.ahora).slice(1)}.`).join('\n')}`,
       );
       b.hechos.push(...det);
     }
@@ -364,32 +372,77 @@ export function planEstadoGeneral(ent: EntradaPlan): Borrador {
     b.cierre = ent.textos.cierres.estado_general ?? null;
     return b;
   }
+  // Los códigos de planta solo si los pide ("¿cuáles?").
+  const conCodigos = algunoCoincide(ent.pregunta.normal, ['cuales', 'codigo*', 'que plantas son', 'dime las plantas', 'lista de plantas']);
   const porLote = new Map<number, AfectacionInfo[]>();
   for (const a of activas) porLote.set(a.loteId, [...(porLote.get(a.loteId) ?? []), a]);
   const plantas = new Set(activas.map((a) => a.planta)).size;
-  b.partes.push(
-    `Hay ${plantas} ${plantas === 1 ? 'planta con un problema activo' : 'plantas con problemas activos'} en ${porLote.size} ${porLote.size === 1 ? 'lote' : 'lotes'}.`,
-  );
+  b.partes.push(`Tienes ${plantas} ${plantas === 1 ? 'planta con problemas' : 'plantas con problemas'} en ${porLote.size} ${porLote.size === 1 ? 'lote' : 'lotes'}.`);
   const ordenLotes = [...porLote.entries()].sort((x, y) => masUrgente(x[1][0], y[1][0]));
-  const frases = ordenLotes.slice(0, 4).map(([id, afs]) => {
-    const items = afs.slice(0, 3).map((a) => `${a.nombre.toLowerCase()} en la planta ${a.planta}`);
-    const mas = afs.length > 3 ? ` y ${afs.length - 3} más` : '';
-    const n = nombreLote(id);
-    return `${/^lote\b/i.test(n) ? `En el ${n}` : `En ${n}`} hay ${unirLista(items)}${mas}.`;
-  });
-  b.partes.push(frases.join(' '));
+  b.partes.push(ordenLotes.slice(0, 4).map(([id, afs]) => resumenDeLote(nombreLote(id), afs, conCodigos)).join(' '));
   if (ordenLotes.length > 4) b.partes.push(`Y hay ${ordenLotes.length - 4} lotes más con registros activos.`);
-  const u = activas[0];
-  const est = u.estado === 'ABIERTA' ? 'abierta' : 'en seguimiento';
-  b.partes.push(
-    `Lo más urgente es ${u.nombre.toLowerCase()} en la planta ${u.planta} (${nombreLote(u.loteId)}): severidad ${(u.severidad ?? 'sin dato').toLowerCase()}, ${est} desde el ${fechaCorta(u.fechaDeteccion)}. ` +
-      (u.estado === 'ABIERTA' ? 'Conviene revisarla primero y registrar su seguimiento.' : 'Ya tiene seguimiento; conviene confirmar cómo evoluciona.'),
-  );
+  b.partes.push(loMasUrgente(activas, nombreLote));
   b.hechos.push(...activas.map((a) => `${a.nombre} | planta ${a.planta} | ${nombreLote(a.loteId)} | ${(a.severidad ?? '').toLowerCase()} | ${a.estado} | ${fechaCorta(a.fechaDeteccion)}`));
   b.registradas.push(...activas.map((a) => a.nombre));
-  b.cierre = ent.textos.cierres.estado_general ?? null;
-  const top = ent.lotes.find((l) => l.id === u.loteId);
-  b.sugerencias = top ? [`Estado ${delLote(top.nombre)}`, `Historial de tratamientos ${delLote(top.nombre)}`] : [];
+  b.cierre = conCodigos ? null : 'Si quieres, te digo cuáles son las plantas.';
+  b.sinCierre = conCodigos;
+  const top = ent.lotes.find((l) => l.id === activas[0].loteId);
+  b.sugerencias = [...(conCodigos ? [] : ['¿Cuáles son las plantas?']), ...(top ? [`Estado ${delLote(top.nombre)}`] : [])];
   return b;
+}
+
+const SEV: Record<string, [string, string]> = { SEVERA: ['severa', 'severas'], MODERADA: ['moderada', 'moderadas'], LEVE: ['leve', 'leves'] };
+const NUM: Record<number, string> = { 1: 'una', 2: 'dos', 3: 'tres', 4: 'cuatro', 5: 'cinco' };
+
+/**
+ * "En el Lote 1 hay 6 plantas con problemas. Dos están graves: perforador del fruto y cochinilla harinosa. También hay
+ * antracnosis en 3 plantas, mancha blanca de la hoja y pudrición del pedúnculo, leves o moderadas."
+ */
+export function resumenDeLote(nombre: string, afs: AfectacionInfo[], conCodigos: boolean): string {
+  const en = /^lote\b/i.test(nombre) ? `En el ${nombre}` : `En ${nombre}`;
+  const plantas = new Set(afs.map((a) => a.planta)).size;
+  const cod = (a: AfectacionInfo) => (conCodigos ? ` (${a.planta})` : '');
+  const sev = (a: AfectacionInfo) => SEV[a.severidad ?? '']?.[0] ?? 'sin severidad';
+  if (afs.length === 1) {
+    const a = afs[0];
+    return `${en} hay 1 planta con ${a.nombre.toLowerCase()}${cod(a)}, ${sev(a)}.`;
+  }
+  const out = [`${en} hay ${plantas} ${plantas === 1 ? 'planta' : 'plantas'} con problemas${afs.length > plantas ? ` (${afs.length} registros activos)` : ''}.`];
+  const severas = afs.filter((a) => a.severidad === 'SEVERA');
+  const resto = afs.filter((a) => a.severidad !== 'SEVERA');
+  if (severas.length) {
+    const n = severas.length;
+    out.push(`${n === 1 ? 'Una está grave' : `${(NUM[n] ?? String(n)).replace(/^\w/, (c) => c.toUpperCase())} están graves`}: ${unirLista(severas.map((a) => `${a.nombre.toLowerCase()}${cod(a)}`))}.`);
+  }
+  if (resto.length) {
+    const grupos = new Map<string, AfectacionInfo[]>();
+    for (const a of resto) grupos.set(a.nombre.toLowerCase(), [...(grupos.get(a.nombre.toLowerCase()) ?? []), a]);
+    const items = [...grupos].map(([n, xs]) => (conCodigos ? `${n} (${xs.map((x) => x.planta).join(', ')})` : `${n}${xs.length > 1 ? ` en ${xs.length} plantas` : ''}`));
+    const sevs = [...new Set(resto.map((a) => a.severidad ?? ''))].filter((s) => SEV[s]).sort((a, c) => (a === 'LEVE' ? -1 : c === 'LEVE' ? 1 : 0));
+    const cola = sevs.length === 1 ? `, ${SEV[sevs[0]][resto.length === 1 ? 0 : 1]}` : sevs.length > 1 ? `, ${sevs.map((s) => SEV[s][1]).join(' o ')}` : '';
+    out.push(`${severas.length ? 'También hay' : 'Hay'} ${unirLista(items)}${cola}.`);
+  }
+  return out.join(' ');
+}
+
+/** Destaca TODAS las de severidad más alta, no solo una. */
+export function loMasUrgente(activas: AfectacionInfo[], nombreLote: (id: number) => string): string {
+  const max = activas.reduce((m, a) => Math.max(m, PESO_SEVERIDAD[a.severidad ?? ''] ?? 0), 0);
+  const top = activas.filter((a) => (PESO_SEVERIDAD[a.severidad ?? ''] ?? 0) === max);
+  const lote = (a: AfectacionInfo) => nombreLote(a.loteId);
+  const enLote = (a: AfectacionInfo) => `${conArticulo(a.nombre)} en ${/^lote\b/i.test(lote(a)) ? `el ${lote(a)}` : lote(a)}`;
+  const sinGraves = max < (PESO_SEVERIDAD.SEVERA ?? 3) ? 'No hay ninguna planta grave (severa). ' : '';
+  const sev = SEV[top[0].severidad ?? ''] ?? ['sin severidad', 'sin severidad'];
+  if (top.length === 1) {
+    const u = top[0];
+    return `${sinGraves}Lo más urgente es ${enLote(u)} (${sev[0]}): ${u.estado === 'ABIERTA' ? 'conviene revisarla primero y registrar su seguimiento' : 'ya tiene seguimiento; conviene confirmar cómo evoluciona'}.`;
+  }
+  const abiertas = top.filter((a) => a.estado === 'ABIERTA');
+  if (top.length <= 3) {
+    return `${sinGraves}Lo más urgente son las ${NUM[top.length] ?? top.length} ${sev[1]} (${unirLista([...new Set(top.map((a) => a.nombre.toLowerCase()))])}): conviene revisarlas primero${abiertas.length ? ' y registrar su seguimiento' : ' y confirmar cómo evolucionan'}.`;
+  }
+  // Muchas con la misma severidad: se empieza por las que siguen abiertas (sin tratamiento ni seguimiento).
+  const sel = (abiertas.length ? abiertas : top).slice(0, 3);
+  return `${sinGraves}Lo más urgente son las ${sev[1]}; conviene empezar por ${abiertas.length ? 'las que siguen abiertas' : 'las más antiguas'}: ${unirLista(sel.map(enLote))}.`;
 }
 

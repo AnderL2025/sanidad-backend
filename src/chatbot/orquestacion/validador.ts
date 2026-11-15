@@ -24,6 +24,18 @@ export function patronesEn(texto: string, patrones: string[] | undefined): strin
   return out;
 }
 
+const cacheKb = new WeakMap<object, string>();
+
+/** Todo el texto de la base de conocimientos, normalizado (una vez por instantánea). */
+function textoNormalizadoKb(kb: Instantanea): string {
+  let t = cacheKb.get(kb);
+  if (t == null) {
+    t = normalizar([...kb.textos.values()].join(' \n '));
+    cacheKb.set(kb, t);
+  }
+  return t;
+}
+
 function oraciones(t: string): string[] {
   return t.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
 }
@@ -81,6 +93,16 @@ export function validarRespuesta(kb: Instantanea, b: Borrador, respuesta: string
   // generales de la granja ni lecturas de luminosidad.
   const falsas = patronesEn(respuesta, v.afirmaciones_sensores_falsas);
   res.push({ regla: 'sensores_solo_lo_medido', cumple: !falsas.length, detalle: falsas.length ? `afirma algo de los sensores que no es cierto: "${falsas[0]}"` : undefined });
+
+  // 2c. Medidas de manejo (riego, sombra, coberturas…): cada una debe estar en el material entregado (Fase 5 del pulido 2:
+  // «riego por aspersión en las horas calurosas» y «sombra parcial» no están en la base de conocimientos).
+  const textoKb = textoNormalizadoKb(kb);
+  const medidas = new Set<string>();
+  for (const p of (v.medidas_manejo ?? []) as string[]) {
+    const re = new RegExp(p, 'gimu');
+    for (const m of respuesta.matchAll(re)) if (!textoKb.includes(normalizar(m[0]))) medidas.add(m[0].trim());
+  }
+  res.push({ regla: 'medidas_respaldadas', cumple: !medidas.size, detalle: medidas.size ? `recomienda medidas que no están en la base de conocimientos: ${[...medidas].join(', ')}` : undefined });
 
   // 3. Los números citados existen en el contexto (no se inventan dosis, fechas ni lecturas).
   const permitidosN = new Set([...numeros(contexto), ...lista((v.numeros_ignorados ?? []).map(String))]);

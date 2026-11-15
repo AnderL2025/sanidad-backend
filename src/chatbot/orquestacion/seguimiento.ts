@@ -6,7 +6,7 @@ import { Turno } from './conversacion';
  * Cada uno se convierte en una pregunta completa que el resto del sistema ya sabe responder.
  */
 
-export type Seguimiento = 'si' | 'mas_facil' | 'por_que' | 'otro_lote';
+export type Seguimiento = 'si' | 'mas_facil' | 'por_que' | 'otro_lote' | 'cuales';
 
 const AFIRMACIONES = ['si', 'sii', 'si por favor', 'si porfa', 'dale', 'ok', 'okey', 'claro', 'bueno', 'por favor', 'de acuerdo', 'si claro', 'claro que si', 'va', 'esta bien', 'si quiero', 'si gracias'];
 
@@ -15,6 +15,7 @@ export function tipoSeguimiento(mensaje: string): Seguimiento | null {
   if (AFIRMACIONES.includes(n)) return 'si';
   if (/^(explica(me)?(lo|la)?|dimelo|dilo|repitelo|puedes explicar(lo|la|me)?)?\s*(mas (facil|sencillo|simple|claro)|con palabras (sencillas|simples)|que no entendi|no entendi)$/.test(n) || /^no (te )?entendi\b/.test(n) || /mas facil|mas sencillo|mas simple/.test(n) && n.split(' ').length <= 5) return 'mas_facil';
   if (/^(y )?(por que|porque|xq|pq)( es eso| sera| pasa eso| eso)?$/.test(n)) return 'por_que';
+  if (/^(y )?cuales( son| plantas| son esas| son las plantas)?$/.test(n)) return 'cuales';
   if (/^(y )?(en |del |de )?(el )?otro lote\b/.test(n) || /^(y )?(en )?el otro$/.test(n)) return 'otro_lote';
   return null;
 }

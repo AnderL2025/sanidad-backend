@@ -93,44 +93,73 @@ function restringidosEn(ent: EntradaPlan, texto: string): string[] {
 function productos(ent: EntradaPlan, b: Borrador, e: EntidadKb) {
   const prods = productosPara(ent.kb, e);
   if (!prods.length) {
-    b.partes.push(`Para ${e.nombre} no hay un producto fitosanitario específico registrado; el manejo se basa en prácticas preventivas y culturales.`);
+    b.partes.push(`Para ${conArticulo(e.nombre)} no hay un producto fitosanitario específico registrado; el manejo se basa en prácticas preventivas y culturales.`);
     return;
   }
-  const lineas: string[] = [];
+  const frases: string[] = [];
+  const prohibidos = new Set<string>();
+  let agrocalidad: string | null = null;
   for (const p of prods) {
     const val = (et: string[]) => p.secciones.find((s) => et.includes(normalizar(s.etiqueta)))?.texto;
+    const todo = p.secciones.map((s) => s.texto).join(' ') + ' ' + p.entidad.nombreCompleto;
     if (p.restringido) {
-      const nombres = restringidosEn(ent, p.secciones.map((s) => s.texto).join(' ') + ' ' + p.entidad.nombreCompleto);
-      const rec = p.secciones.find((s) => normalizar(s.etiqueta) === 'recomendaciones');
-      b.advertencias.push(
-        `${nombres.length ? nombres.join(', ') : p.entidad.nombre}: no deben aplicarse porque están prohibidos o sin registro vigente en Ecuador.` +
-          (rec ? ` ${limpiarTextoKb(rec.texto).split('\n')[0]}` : ''),
-      );
-      citar(b, p.secciones.filter((s) => ['recomendaciones', 'ingredientes activos y dosis (segun fuente academica)'].includes(normalizar(s.etiqueta))));
-      continue;
+      for (const n of restringidosEn(ent, todo)) prohibidos.add(n);
+      if (!restringidosEn(ent, todo).length) prohibidos.add(p.entidad.nombre);
+      const rec = val(['recomendaciones']);
+      const conAgro = rec ? limpiarTextoKb(rec).split(/(?<=[.!?])\s+/).find((o) => /Agrocalidad/.test(o)) : undefined;
+      if (conAgro && !agrocalidad) agrocalidad = conAgro.replace(/^.*?,\s*(el técnico responsable)/, 'El técnico responsable');
+      citar(b, p.secciones.filter((s) => ['recomendaciones', 'ingredientes activos y dosis segun fuente academica'].includes(normalizar(s.etiqueta))));
+      // Un producto con varios ingredientes puede tener alguno permitido (p. ej. permetrina junto a triclorfón).
+      const permitidos = ingredientesPermitidos(val(['ingredientes activos y dosis segun fuente academica']));
+      if (!permitidos.length) continue;
     }
     const tipo = val(['tipo de producto']);
     const ia = val(['ingrediente activo', 'composicion']);
     const dosis = val(['dosis confirmada en la granja']);
-    // Si la composición ya trae la dosis (p. ej. "20 cc … en 16 litros"), no se dice que falta.
+    const academicos = ingredientesPermitidos(val(['ingredientes activos y dosis segun fuente academica']));
+    for (const n of restringidosEn(ent, val(['ingredientes activos y dosis segun fuente academica']) ?? '')) prohibidos.add(n);
+    const tipoTxt = tipo ? limpiarTextoKb(tipo).replace(/\.$/, '').toLowerCase() : '';
     const dosisEnComposicion = !!ia && /\d+\s*(cc|ml|l|g|kg|litros?|gramos?)\b/i.test(ia);
-    // Una frase por producto: qué es, ingrediente activo y dosis; si no está confirmado en la granja, en la misma frase.
-    const tipoTxt = tipo ? limpiarTextoKb(tipo).replace(/\.$/, '') : '';
-    const partes = [
-      tipoTxt && tipoTxt.charAt(0).toLowerCase() + tipoTxt.slice(1),
-      ia && `${dosisEnComposicion ? 'composición y dosis' : 'ingrediente activo'}: ${limpiarTextoKb(ia).replace(/\.$/, '')}`,
-      dosis ? `dosis confirmada: ${limpiarTextoKb(dosis).replace(/\.$/, '')}` : dosisEnComposicion ? null : 'sin dosis registrada',
-    ].filter(Boolean);
+    // "el Difenoconazol 250 EC", "los insecticidas para perforador…", "el malatión con aceite blanco".
+    const marca = /\d|\b[A-Z]{2,}\b/.test(p.entidad.nombre);
+    const nom = marca ? p.entidad.nombre : p.entidad.nombre.charAt(0).toLowerCase() + p.entidad.nombre.slice(1);
+    const plural = /^\p{L}+s\b/iu.test(p.entidad.nombre) && !marca;
+    let f = `${plural ? 'los' : 'el'} ${nom}${tipoTxt ? ` (${tipoTxt})` : ''}`;
+    if (academicos.length) f += `: ${unirLista(academicos).replace(/ y ([^y]+)$/, ' o $1')}. Son dosis de la literatura técnica y hay que confirmarlas con el responsable técnico`;
+    else if (ia) f += `: ${dosisEnComposicion ? '' : 'ingrediente activo '}${limpiarTextoKb(ia).replace(/\.$/, '').replace(/^\w/, (c) => c.toLowerCase())}`;
+    if (dosis) f += `, con una dosis confirmada en la granja de ${limpiarTextoKb(dosis).replace(/\.$/, '')}`;
+    else if (!dosisEnComposicion && !academicos.length) f += ', sin dosis registrada';
+    f += '.';
+    const momento = val(['momento de aplicacion']);
+    // Cuándo aplicar: solo la primera parte ("La primera aplicación se realiza en el momento del cuajado del fruto.").
+    if (momento) f += ` ${limpiarTextoKb(momento).split(/(?<=[.!?])\s+/)[0].replace(/;.*$/, '.').replace(/\.?$/, '.')}`;
     const evid = val(['evidencia utilizada']);
-    const noConfirmado = !!evid && /no se registra evidencia de uso confirmado/i.test(evid);
-    lineas.push(`- ${p.entidad.nombre}: ${partes.join(', ')}.${noConfirmado ? ' Su uso no está confirmado en la granja; hay que validarlo con el técnico.' : ''}`);
-    citar(b, p.secciones.filter((s) => ['tipo de producto', 'ingrediente activo', 'dosis confirmada en la granja', 'enfermedades que controla', 'plagas que controla', 'plaga que controla', 'enfermedades que ayuda a prevenir'].includes(normalizar(s.etiqueta))));
+    if (evid && /no se registra evidencia de uso confirmado/i.test(evid)) f += ' Su uso no está confirmado en la granja; hay que validarlo con el técnico.';
+    frases.push(f.trim());
+    citar(b, p.secciones.filter((s) => ['tipo de producto', 'ingrediente activo', 'ingredientes activos y dosis segun fuente academica', 'dosis confirmada en la granja', 'momento de aplicacion', 'enfermedades que controla', 'plagas que controla', 'plaga que controla', 'enfermedades que ayuda a prevenir'].includes(normalizar(s.etiqueta))));
   }
-  if (lineas.length) {
-    // La advertencia de uso va en el mismo bloque que la lista: si el recorte quita la lista, no queda suelta.
-    const uso = lineas.length === 1 ? 'Úselo solo con las recomendaciones técnicas y el criterio del responsable del cultivo.' : 'Úselos solo con las recomendaciones técnicas y el criterio del responsable del cultivo.';
-    b.partes.push(`Estos son los productos registrados para ${conArticulo(e.nombre)}, como apoyo a las prácticas preventivas y culturales:\n${lineas.join('\n')}\n${uso}`);
+  if (frases.length) b.partes.push(`Lo registrado para ${conArticulo(e.nombre)} ${frases.length === 1 ? (frases[0].startsWith('los ') ? 'son' : 'es') : 'es'} ${frases.join(' ')}`);
+  if (prohibidos.size) {
+    // La advertencia, en una sola frase (Fase 5 del pulido 2). Si no hay alternativa registrada, se dice quién elige una.
+    const n = [...prohibidos];
+    const lista = unirLista(n);
+    b.advertencias.push(`${lista.charAt(0).toUpperCase()}${lista.slice(1)}: no ${n.length === 1 ? 'debe aplicarse porque está prohibido' : 'deben aplicarse porque están prohibidos'} o sin registro vigente en Ecuador.${agrocalidad && !frases.length ? ` ${agrocalidad}` : ''}`);
   }
+}
+
+/** "Permetrina: 0.75 cc por litro de agua." → "permetrina (0.75 cc por litro de agua)"; sin los prohibidos. */
+function ingredientesPermitidos(texto: string | undefined): string[] {
+  if (!texto) return [];
+  // El filtro de prohibidos va sobre el texto original: la limpieza puede quitar justo la oración «NO RECOMENDADO…».
+  return texto
+    .split('\n')
+    .filter((l) => !/no recomendad|prohibid|cancelad/i.test(l))
+    .map((l) => limpiarTextoKb(l).trim())
+    .filter((l) => /^[A-ZÁÉÍÓÚ][\wáéíóúñ ]+:\s*\d/.test(l))
+    .map((l) => {
+      const [n, d] = l.split(/:\s*/, 2);
+      return `${n.toLowerCase()} (${d.replace(/\.$/, '')})`;
+    });
 }
 
 export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | null): Borrador {
@@ -172,9 +201,17 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
   const pidePorProducto = algunoCoincide(ent.pregunta.normal, ['producto*', 'que aplico', 'que aplicar', 'que se aplica', 'fungicida*', 'insecticida*', 'que le pongo', 'que le echo', 'quimico*', 'con que fumigo', 'que fumigo']);
   if (aspecto === 'tratamiento' && g === 'SANITARIA') {
     if (pidePorProducto) {
+      // Producto, ingrediente, dosis tal como está en la base, cuándo aplicar y prohibidos en una frase; antes, lo
+      // preventivo (Fase 5 del pulido 2). Unas 90 palabras.
+      const prev = visibles(ent, seccionesDe(ent.kb, e, ['Prácticas preventivas']))[0];
+      const primera = prev ? limpiarTextoKb(prev.texto).split('\n').map((l) => l.replace(/^\s*[•\-–]\s*/, '').replace(/\.$/, '').trim()).find(Boolean) : null;
       productos(ent, b, e);
-      b.partes.push(`Recuerde que para ${conArticulo(e.nombre)} lo primero son las prácticas preventivas y culturales; los productos químicos son un complemento.`);
-      citar(b, ss);
+      // Lo que se preguntó (los productos) va primero y no se recorta; después, el recordatorio de lo preventivo.
+      b.datosUsados.protegidas = [...b.partes];
+      b.partes.push(`Recuerda que antes van las prácticas preventivas${primera ? `, como ${primera.charAt(0).toLowerCase()}${primera.slice(1)}` : ''}; los productos químicos son un complemento.`);
+      if (prev) citar(b, [prev]);
+      b.datosUsados.tope = 110;
+      b.sinCierre = true;
     } else {
       b.partes.push(`Para ${conArticulo(e.nombre)}, lo primero son las prácticas preventivas y culturales; los productos químicos son un complemento.`);
       b.partes.push(...renderSecciones(ss));

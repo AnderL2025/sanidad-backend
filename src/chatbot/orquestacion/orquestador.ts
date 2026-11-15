@@ -99,7 +99,8 @@ export class Orquestador {
     if (seg) {
       const ctxPrevio = contextoPrevio(historial, kb, await this.datos.lotes());
       const nueva =
-        seg === 'si' ? ultimaPregunta(historial)
+        seg === 'cuales' ? '¿Cuáles son las plantas con problemas?'
+        : seg === 'si' ? ultimaPregunta(historial)
           : seg === 'por_que' ? preguntaDelPorQue(historial, ctxPrevio.entidad ? conArticulo(ctxPrevio.entidad.nombre) : null)
             : anterior;
       if (nueva) {
@@ -309,6 +310,8 @@ export class Orquestador {
         b.partes = nuevas;
       }
     }
+    const ultimaRespuesta = [...historial].reverse().find((t) => t.rol === 'asistente')?.texto ?? '';
+    if (/\?\s*$/.test(ultimaRespuesta.trim())) b.datosUsados.evitarPregunta = true;
     const humano = humanizar(b, kb.ajustes, mensaje);
     extra.recortada = humano.recortado || undefined;
     let respuesta = humano.texto;

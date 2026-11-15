@@ -122,8 +122,8 @@ describe('casos de uso (13_CASOS_DE_USO.md) con el modelo mock', () => {
   });
   it('CU4 producto para antracnosis: solo los registrados, con principio activo', async () => {
     const r = await preguntar('¿Qué producto se utiliza para controlar la antracnosis?');
-    expect(r.respuesta).toMatch(/Difenoconazol 250 EC: fungicida sistémico, ingrediente activo: Difenoconazol, dosis confirmada: 0.5 litros por hectárea/);
-    expect(r.respuesta.indexOf('Control cultural')).toBeLessThan(r.respuesta.indexOf('Difenoconazol 250 EC:'));
+    expect(r.respuesta).toContain('Difenoconazol 250 EC (fungicida sistémico): ingrediente activo difenoconazol, con una dosis confirmada en la granja de 0.5 litros por hectárea');
+    expect(r.respuesta.indexOf('Control cultural')).toBeLessThan(r.respuesta.indexOf('Difenoconazol 250 EC ('));
     expect(fallidas(r)).toEqual([]);
   });
   it('CU5 historial del lote 2', async () => {
@@ -210,7 +210,7 @@ describe('reglas y flujos', () => {
   });
   it('producto prohibido para el cuatzo: solo como advertencia', async () => {
     const r = await preguntar('¿Qué aplico para el cuatzo en floración?');
-    expect(r.advertencias.join(' ')).toMatch(/metilparatión, clorpirifos, triclorfón: .*no deben aplicarse/);
+    expect(r.advertencias.join(' ')).toMatch(/metilparatión, clorpirifos y triclorfón: .*no deben aplicarse/i);
     expect(fallidas(r)).toEqual([]);
     expect(r.datos_usados.modelo).toMatchObject({ origen_respuesta: 'mock' });
   });
@@ -407,7 +407,7 @@ describe('estado general de los lotes (Fase 2 del pulido)', () => {
   it.each(['qué plantas tengo enfermas', '¿Cómo están mis lotes?', '¿Hay algo grave?', '¿qué problemas hay en todos los lotes?', 'estado de mis lotes'])('"%s" → estado_general', async (q) => {
     const r = await preguntar(q);
     expect(r.intencion).toBe('estado_general');
-    expect(r.respuesta).toMatch(/plantas? con problemas activos/);
+    expect(r.respuesta).toMatch(/plantas? con problemas/);
     expect(r.respuesta).toMatch(/más urgente/);
   });
   it('con un lote elegido en la app responde solo ese lote', async () => {
@@ -425,7 +425,8 @@ describe('estado general de los lotes (Fase 2 del pulido)', () => {
   });
   it('lo más urgente es lo más severo y abierto', async () => {
     const r = await preguntar('¿Hay algo grave?');
-    expect(r.respuesta).toMatch(/Lo más urgente es fumagina en la planta T001-L4-F02C02/);
+    expect(r.respuesta).toMatch(/No hay ninguna planta grave/);
+    expect(r.respuesta).toMatch(/la fumagina en el Lote 4/);
   });
   it('si no queda claro qué busca, pregunta una cosa concreta y no vuelca fragmentos', async () => {
     for (const q of ['¿Qué tratamiento me recomiendas para las enfermedades?', 'algo para mis plantas']) {
@@ -631,5 +632,50 @@ describe('razonar y guiar con prudencia (pulido 2, Fase 4)', () => {
   it('cómo leer una afectación', async () => {
     const r = await preguntar('¿Qué significa en seguimiento?');
     expect(r.respuesta).toMatch(/pasa a «en seguimiento» cuando ya tiene un tratamiento/);
+  });
+});
+
+describe('arreglos de la prueba en el teléfono (pulido 2, Fase 5)', () => {
+  const medidas = (t: string) => validarRespuesta(kb, nuevoBorrador('sensores'), t, t, []).find((v) => v.regla === 'medidas_respaldadas')!;
+  it('medidas_respaldadas: rechaza lo de las capturas (aspersión, riego por la base, sombra parcial)', () => {
+    expect(medidas('Te recomiendo riego por aspersión en las horas calurosas.').cumple).toBe(false);
+    expect(medidas('Riega por la base evitando humedad en la zona foliar.').cumple).toBe(false);
+    expect(medidas('Usa sombra parcial para reducir la temperatura.').cumple).toBe(false);
+    expect(medidas('Haz podas sanitarias para mejorar la ventilación y evita el encharcamiento del suelo.').cumple).toBe(true);
+  });
+  it('un modelo que inventa «sombra parcial» se regenera o se reemplaza por el borrador validado', async () => {
+    const m = new ModeloFalso(['Usa sombra parcial para reducir la temperatura. ¿Algo más?', 'Pon malla de sombra. ¿Algo más?']);
+    const r = await preguntar('¿Cuál es la temperatura del lote 1?', {}, orq(m));
+    expect(r.respuesta).not.toMatch(/sombra/);
+    expect(r.datos_usados.modelo).toMatchObject({ origen_respuesta: 'borrador_validado' });
+  });
+  it('labor con fecha pasada: dice que está atrasada y cuántos días', async () => {
+    const r = await preguntar('¿Qué labores tengo pendientes?');
+    expect(r.respuesta).toMatch(/programada para el \d{2}\/\d{2}\/\d{4}; ya está atrasada \d+ días?/);
+  });
+  it('plantas enfermas: agrupadas por lote y problema, sin códigos; con códigos si los pide', async () => {
+    const r = await preguntar('¿Qué plantas tengo enfermas?');
+    expect(r.respuesta).toMatch(/^Tienes \d+ plantas con problemas en \d+ lotes\./);
+    expect(r.respuesta).not.toMatch(/T00\d-L\d-F/);
+    const h: Turno[] = [{ rol: 'usuario', texto: '¿Qué plantas tengo enfermas?' }, { rol: 'asistente', texto: r.respuesta, sugerencias: r.sugerencias }];
+    const r2 = await preguntar('¿cuáles?', { historial: h });
+    expect(r2.respuesta).toMatch(/T00\d-L\d-F\d{2}C\d{2}/);
+  });
+  it('producto para la avispa: dosis tal como está en la base, prohibidos en una frase, sin viñetas, ~110 palabras', async () => {
+    const r = await preguntar('¿Qué producto uso para la avispa?');
+    expect(r.respuesta).toMatch(/permetrina \(0.75 cc por litro de agua\)/);
+    expect(r.respuesta).toMatch(/Triclorfón: no debe aplicarse porque está prohibido/);
+    expect(r.respuesta).toMatch(/Recuerda que antes van las prácticas preventivas/);
+    expect(r.respuesta).not.toMatch(/^\s*-/m);
+    expect(r.respuesta.split(/\s+/).length).toBeLessThanOrEqual(130);
+    expect(fallidas(r)).toEqual([]);
+  });
+  it('subjuntivo: «¿Quieres que te indica…?» → «indique»', () => {
+    expect(gramatica('¿Quieres que te indica la dosis? ¿Quieres que te muestra el lote?')).toBe('¿Quieres que te indique la dosis? ¿Quieres que te muestre el lote?');
+  });
+  it('si la respuesta anterior terminó en pregunta, esta no termina en pregunta', async () => {
+    const h: Turno[] = [{ rol: 'usuario', texto: '¿Qué es la antracnosis?' }, { rol: 'asistente', texto: 'La antracnosis es… ¿Te cuento cómo prevenirla?' }];
+    const r = await preguntar('¿Cómo prevengo la alternariosis?', { historial: h });
+    expect(r.respuesta.trim().endsWith('?')).toBe(false);
   });
 });

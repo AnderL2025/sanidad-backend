@@ -156,7 +156,9 @@ export function humanizar(b: Borrador, ajustes: Record<string, any>, clave: stri
   // "Explícamelo más fácil": solo lo esencial.
   const tope = b.datosUsados.sencillo
     ? (cfg.max_palabras?.sencillo ?? 50)
-    : ((b.aspecto ? cfg.max_palabras?.[b.aspecto] : undefined) ?? cfg.max_palabras?.[b.intencion] ?? cfg.max_palabras?.por_defecto ?? 90);
+    : typeof b.datosUsados.tope === 'number'
+      ? b.datosUsados.tope
+      : ((b.aspecto ? cfg.max_palabras?.[b.aspecto] : undefined) ?? cfg.max_palabras?.[b.intencion] ?? cfg.max_palabras?.por_defecto ?? 90);
   const partes = unirIntroducciones(b.partes.map((p) => bloqueAProsa(p, cfg.conectores)).filter((p) => p.trim()));
   const dentro: string[] = [];
   let usadas = 0;
@@ -188,13 +190,16 @@ export function humanizar(b: Borrador, ajustes: Record<string, any>, clave: stri
   // Un cierre propio del planificador (p. ej. "sin sensores: ¿revisamos el estado del lote?") manda sobre las variantes.
   const genericos = Object.values((ajustes.respuestas?.cierres ?? {}) as Record<string, string>);
   const propio = !!b.cierre && !genericos.includes(b.cierre);
+  // Si la respuesta anterior ya terminó en pregunta, esta cierra sin pregunta (o sin cierre): no siempre «¿Quieres que…?».
+  const sinPregunta = (xs: string[] | undefined) => (b.datosUsados.evitarPregunta ? xs?.filter((x) => !x.trim().endsWith('?')) : xs);
+  const generico = clavesCierre.map((c) => variante(sinPregunta(cfg.cierres?.[c]), k)).find(Boolean);
   const cierre = esAclaracion || propio
     ? (b.cierre ?? undefined)
     : recortado
-      ? variante(cfg.ofrecer_mas, k)
+      ? variante(sinPregunta(cfg.ofrecer_mas), k)
       : b.sinCierre
         ? undefined
-        : (clavesCierre.map((c) => variante(cfg.cierres?.[c], k)).find(Boolean) ?? b.cierre ?? undefined);
+        : (generico ?? (b.datosUsados.evitarPregunta ? undefined : (b.cierre ?? undefined)));
   if (cierre && !b.menu) {
     out.push(
       cierre

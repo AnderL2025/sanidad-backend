@@ -71,7 +71,7 @@
     ["\\bLe (cuento|ayudo|indico|explico|muestro|doy|paso|amplío|respondo)\\b", "Te $1"], ["\\ble (cuento|ayudo|indico|explico|muestro|doy|paso|amplío|respondo)\\b", "te $1"],
     ["\\b(ayudar|indicar|dar|contar|explicar|avisar|orientar)le\\b", "$1te"],
     ["\\bPregúnteme\\b", "Pregúntame"], ["\\bpregúnteme\\b", "pregúntame"], ["\\bCuénteme\\b", "Cuéntame"], ["\\bcuénteme\\b", "cuéntame"], ["\\bdígame\\b", "dime"], ["\\bDígame\\b", "Dime"],
-    ["\\bIndique\\b", "Indica"], ["\\bindique\\b", "indica"], ["\\bEscriba\\b", "Escribe"], ["\\bescriba\\b", "escribe"], ["\\bRecuerde\\b", "Recuerda"], ["Úselos\\b", "Úsalos"], ["\\bpuede consultarme\\b", "puedes consultarme"],
+    ["(?<!que (?:le|te) )\\bIndique\\b", "Indica"], ["(?<!que (?:le|te) )\\bindique\\b", "indica"], ["\\bEscriba\\b", "Escribe"], ["\\bescriba\\b", "escribe"], ["\\bRecuerde\\b", "Recuerda"], ["Úselos\\b", "Úsalos"], ["\\bpuede consultarme\\b", "puedes consultarme"],
     ["¿Se refiere\\b", "¿Te refieres"], ["\\b([Ll])o que describe\\b", "$1o que describes"], ["¿Observa\\b", "¿Observas"], ["¿Observó", "¿Observaste"], ["¿Notó", "¿Notaste"], ["\\bobserva (los|las|la|el|síntomas|daños)\\b", "observas $1"],
     ["\\b([Ss])i observa\\b", "$1i observas"], ["\\bpuede describirlos\\b", "puedes describirlos"], ["\\bque observa\\b", "que observas"], ["¿Qué necesita saber\\b", "¿Qué necesitas saber"], ["Úselo\\b", "Úsalo"], ["¿Ve\\b", "¿Ves"], ["¿Hay\\b", "¿Hay"],
     ["\\bnecesita el tratamiento\\b", "necesitas el tratamiento"], ["\\bsi necesita\\b", "si necesitas"], ["\\bSi necesita\\b", "Si necesitas"], ["\\blo necesite\\b", "lo necesites"], ["\\bpara lo que necesite\\b", "para lo que necesites"],

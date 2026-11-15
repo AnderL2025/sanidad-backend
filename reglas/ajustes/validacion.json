@@ -1,5 +1,20 @@
 {
   "nota": "Reglas que se revisan en cada respuesta antes de entregarla. Los productos restringidos citan el texto de 04_PRODUCTOS.md (una prueba verifica la cita).",
+  "nota_medidas_manejo": "Medidas prácticas de manejo (riego, sombra, coberturas, encalado…) que el modelo puede inventar. Cada coincidencia debe aparecer tal cual (sin tildes ni mayúsculas) en algún archivo de conocimiento/; si no está, la respuesta se rechaza y se regenera (regla medidas_respaldadas). Casos de la prueba del 14/11/2026: «riego por aspersión en las horas calurosas», «riega por la base evitando humedad en la zona foliar» y «sombra parcial».",
+  "medidas_manejo": [
+    "riego por (aspersi[oó]n|goteo|gravedad|inundaci[oó]n|surcos|la base|microaspersi[oó]n)",
+    "rieg(a|ue|uen|an|ar)( las plantas)? por (la base|abajo|goteo|aspersi[oó]n)",
+    "(micro)?aspersi[oó]n",
+    "(regar|riego|riegue|riega|riegues) (en|durante) las horas (m[aá]s )?(calurosas|frescas|de calor|de la ma[nñ]ana|de la tarde)",
+    "sombra (parcial|artificial)",
+    "malla (de )?sombra",
+    "(dar|proporcionar|colocar|poner|aumentar) (m[aá]s )?sombra",
+    "evitando (la )?humedad en (la zona|el [aá]rea|el follaje)( foliar)?",
+    "acolchado|mulch|cobertura muerta",
+    "encalado|cal agr[ií]cola|aplicar cal\\b",
+    "abono (org[aá]nico|foliar|qu[ií]mico)",
+    "fertilizaci[oó]n foliar"
+  ],
   "nota_afirmaciones_sensores_falsas": "Cosas que el modelo dijo de los sensores en la prueba del 14/11/2026 y que la BD desmiente (expresiones regulares, sin distinguir mayúsculas): los sensores no miden la humedad relativa del aire, la luminosidad no se trabaja y no existe un promedio general de la granja (cada lote tiene su circuito).",
   "afirmaciones_sensores_falsas": [
     "humedad (relativa|del aire|ambiental|del ambiente)[^.\\n]{0,40}\\d+(?:[.,]\\d+)?\\s*%",

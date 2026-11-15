@@ -37,7 +37,8 @@ export function plantilla(t: string, v: Record<string, string | number>): string
 /** Número con coma decimal no; se muestra tal cual con punto para no alterar el dato (0.5, 84.2). */
 export function num(x: number | null | undefined, unidad = ''): string {
   if (x == null) return 'sin dato';
-  const s = Number.isInteger(x) ? String(x) : String(Math.round(x * 10) / 10);
+  // Decimales con coma (10,3; 2,5 g/L), igual que en los sensores (Fase 1 del consolidado).
+  const s = Number.isInteger(x) ? String(x) : String(Math.round(x * 10) / 10).replace('.', ',');
   return unidad ? `${s} ${unidad}`.trim() : s;
 }
 

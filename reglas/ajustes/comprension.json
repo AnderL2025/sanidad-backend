@@ -12,7 +12,9 @@
     "info": "informacion",
     "fito": "fitosanitario",
     "lte": "lote",
-    "lot": "lote"
+    "lot": "lote",
+    "offline": "sin internet",
+    "online": "con internet"
   },
   "modismos": [
     { "frase": "quemando las hojas", "significa": "secamiento necrosis hojas manchas" },

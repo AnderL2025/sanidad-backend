@@ -29,6 +29,8 @@
     "opcion_registros": { "texto": "Registros de {entidad} en {lote}", "aspecto": "registros" }
   },
   "menu_lote": { "pregunta": "¿De qué lote necesita la información? Escriba el número de la opción:", "plantilla": "{consulta} en {lote}" },
+  "nota_crisis": "Frases con riesgo para la vida (intenciones.json › temas_crisis): no se redirige al cultivo sin más; se pide buscar ayuda ya. ECU 911 es el número de emergencias de Ecuador.",
+  "crisis": "Lo que me cuentas es importante y no estás solo ni sola. Por favor, habla ahora mismo con alguien de confianza o llama al ECU 911 (marca 911), que atiende emergencias las 24 horas en Ecuador. Yo solo sé del cultivo de guanábana, pero aquí estaré cuando quieras.",
   "como_leer_afectacion": {
     "nota": "Cómo se lee una afectación (estados calculados por la vista v_fito_afectaciones_estado de db/contrato_sanidad.sql y severidades del contrato con el ERP).",
     "patrones": ["que significa abierta", "que significa en seguimiento", "que significa resuelta", "que significa anulada", "que es en seguimiento", "que es una afectacion", "como leo una afectacion", "como se lee una afectacion", "que significa la severidad", "estados de una afectacion", "que quiere decir en seguimiento", "que quiere decir abierta"],

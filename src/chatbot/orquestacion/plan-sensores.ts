@@ -17,7 +17,7 @@ import { conArticulo, delLote, EntradaPlan, unirLista } from './plan-comun';
 /** Valor con coma decimal (31,4) y sin ceros sobrantes. */
 export function valorTxt(x: number | null | undefined, unidad = ''): string {
   if (x == null) return 'sin dato';
-  const s = String(Math.round(x * 10) / 10).replace('.', ',');
+  const s = String(Math.round(x * 100) / 100).replace('.', ',');
   return unidad ? `${s} ${unidad}` : s;
 }
 
@@ -43,12 +43,12 @@ function nombreVar(a: AnalisisSensor): string {
 /** Línea completa por sensor, para el modelo y para validar (con todos los números y la fecha). */
 export function lineaSensor(a: AnalisisSensor): string {
   const nombre = nombreVar(a);
-  const conf = a.rangoConfigurado ? `; rango configurado en la granja ${rangoTxt(a.rangoConfigurado, a.unidad)}` : '';
+  const conf = a.rangoConfigurado ? `; rango configurado en la granja de ${rangoTxt(a.rangoConfigurado, a.unidad)}` : '';
   if (a.sinDatos || !a.ultima) return `- ${nombre}: el sensor no registra lecturas${conf}.`;
   const ult = `última lectura ${valorTxt(a.ultima.valor, a.unidad)} el ${aLas(a.ultima.fecha)} (${antiguedad(a)})${a.vigente ? '' : ', lectura antigua'}`;
   const est = a.estadistica ? `; del ${fechaCorta(a.estadistica.desde)} al ${fechaCorta(a.estadistica.hasta)}: ${a.estadistica.n} lecturas, mínimo ${valorTxt(a.estadistica.min, a.unidad)}, máximo ${valorTxt(a.estadistica.max, a.unidad)}, promedio ${valorTxt(a.estadistica.promedio, a.unidad)}` : '';
   const tot = a.totalLecturas != null ? `; ${a.totalLecturas} lecturas en total${a.primeraLectura ? ` desde el ${fechaCorta(a.primeraLectura)}` : ''}` : '';
-  const ideal = a.rangoReferencia ? `; ideal de la guía ${rangoTxt(a.rangoReferencia, a.unidad)}` : '';
+  const ideal = a.rangoReferencia ? `; ideal de la guía de ${rangoTxt(a.rangoReferencia, a.unidad)}` : '';
   return `- ${nombre}: ${ult}; ${a.motivo}${ideal}${conf}${est}${tot}.`;
 }
 
@@ -96,7 +96,7 @@ export function variableNoMedida(ent: EntradaPlan): string | null {
 
 /** Explicación única de por qué una lectura es vieja (hechos del módulo de sensores, 07_FUNCIONAMIENTO_SENSORES_GRANJA.md). */
 const SINCRONIZACION =
-  'Las lecturas llegan a la base central cuando alguien sincroniza la app de sensores. Que no haya datos más recientes puede deberse a eso, no necesariamente a un sensor dañado.';
+  'Es la última lectura registrada. Las lecturas llegan a la base central cuando alguien sincroniza la app de sensores; si no hay otras más recientes, puede ser que no se haya sincronizado, no necesariamente que el sensor esté dañado.';
 
 function citarFuncionamiento(ent: EntradaPlan, b: Borrador) {
   const f = ent.kb.fragmentos.find((x) => x.archivo.startsWith('07_') && /sincroniz/i.test(x.texto));
@@ -253,7 +253,11 @@ function valorEscrito(ent: EntradaPlan, b: Borrador, v: { valor: number; unidad:
   const unidad = r?.unidad ?? '';
   const nombre = r?.nombre ?? 'esa variable';
   if (!r || r.no_interpretar) {
-    b.partes.push(`Todavía no hay un rango validado para el ${nombre} en esta granja, así que no puedo decir si ${valorTxt(v.valor)} es un problema. Lo mejor es consultarlo con el técnico responsable.`);
+    // pH: dentro o fuera del rango configurado y que la guía no trae un rango validado (sin decir las dos cosas a la vez).
+    if (conf) {
+      const pos = v.valor < conf.min ? 'por debajo del' : v.valor > conf.max ? 'por encima del' : 'dentro del';
+      b.partes.push(`Un pH de ${valorTxt(v.valor)} está ${pos} rango configurado en la granja (de ${valorTxt(conf.min)} a ${valorTxt(conf.max)}), pero la guía no trae un rango validado para el ${nombre}, así que no puedo decir si es un problema; lo mejor es consultarlo con el técnico responsable.`);
+    } else b.partes.push(`La guía no trae un rango validado para el ${nombre}, así que no puedo decir si ${valorTxt(v.valor)} es un problema. Lo mejor es consultarlo con el técnico responsable.`);
     return;
   }
   const c = clasificar(r, v.valor, [{ dia: 'x', promedio: v.valor, min: v.valor, max: v.valor, n: 1 }], conf);
@@ -288,7 +292,7 @@ function rangos(ent: EntradaPlan, b: Borrador, tipos: string[]) {
     const r = v.TEMPERATURA.rango_recomendado;
     const c = conf('TEMPERATURA');
     frases.push(
-      `Para la temperatura, lo ideal es de ${r.min} a ${r.max} °C.` +
+      `Para la temperatura, lo ideal es de ${valorTxt(r.min)} a ${valorTxt(r.max)} °C.` +
         (c ? ` En la granja, el sensor tiene configurado de ${rangoTxt(c, '°C')}: es el rango que el docente usa para las alertas, más amplio que el ideal.` : ''),
     );
   }
@@ -331,12 +335,28 @@ export function planSensores(ent: EntradaPlan, intencion: Intencion = 'sensores'
   }
 
   const v = valorConUnidad(ent.pregunta.original);
-  if (v) valorEscrito(ent, b, v);
+  if (v) {
+    valorEscrito(ent, b, v);
+    // «El pH marca 5.5»: se compara con lo último que registró ese sensor en cada lote con circuito (falla 4).
+    const tipoV = v.unidad === '%' ? 'HUMEDAD' : v.unidad === 'pH' ? 'PH' : 'TEMPERATURA';
+    if (!tipos.length) tipos.push(tipoV);
+    const reales = todos.filter((s) => s.tipo === tipoV && s.ultima && (!ent.lote || s.loteId === ent.lote.id));
+    for (const s of reales) {
+      const valor = s.unidad ? valorTxt(s.ultima!.valor, s.unidad) : valorTxt(s.ultima!.valor);
+      const igual = Math.abs(s.ultima!.valor - v.valor) < 0.005;
+      b.partes.push(`Lo último que registró el sensor de ${nombreVar(s)} ${/^el /.test(nombreLote(ent, s.loteId)) ? `del ${nombreLote(ent, s.loteId).slice(3)}` : `de ${nombreLote(ent, s.loteId)}`} fue ${valor} el ${aLas(s.ultima!.fecha)} (${antiguedad(s)})${igual ? ', igual al valor que dices' : `, no ${s.unidad ? valorTxt(v.valor, s.unidad) : valorTxt(v.valor)}`}.`);
+      b.hechos.push(`${nombreLote(ent, s.loteId)} ${lineaSensor(s)}`);
+    }
+    if (reales.length) {
+      b.datosUsados.comparoLectura = true;
+      if (reales.some((s) => !s.vigente)) b.partes.push(SINCRONIZACION);
+    }
+  }
   const pideRangos = !v && algunoCoincide(txt, ['ideal', 'recomendad*', 'rango*', 'optim*', 'normal', 'limite*']);
   if (pideRangos) rangos(ent, b, tipos);
 
   // Lecturas (salvo que el usuario haya escrito un valor o pedido los rangos sin nombrar un lote).
-  const mostrar = !((v || pideRangos) && !ent.lote);
+  const mostrar = !((v || pideRangos) && !ent.lote) && !b.datosUsados.comparoLectura;
   let viejas = false;
   if (ent.datos?.sensores && mostrar) {
     if (!todos.length) {
@@ -357,7 +377,12 @@ export function planSensores(ent: EntradaPlan, intencion: Intencion = 'sensores'
       viejas = todos.some((s) => s.ultima && !s.vigente);
       if (!ent.lote) {
         const sin = lotesSinCircuito(ent, todos);
-        if (sin.length) b.partes.push(`${may(unirLista(sin))} no ${sin.length === 1 ? 'tiene' : 'tienen'} circuito de sensores registrado.`);
+        if (sin.length) {
+          const frase = `${may(unirLista(sin))} no ${sin.length === 1 ? 'tiene' : 'tienen'} circuito de sensores registrado.`;
+          // Va justo después de los datos y no se recorta.
+          b.partes.splice(1, 0, frase);
+          b.datosUsados.protegidas = [...((b.datosUsados.protegidas as string[]) ?? []), frase];
+        }
       }
       interpretar(ent, b, todos.filter((s) => !tipos.length || tipos.includes(s.tipo)));
     }
@@ -454,5 +479,50 @@ export function planRiesgo(ent: EntradaPlan): Borrador {
   b.cierre = null;
   b.sinCierre = true;
   b.sugerencias = ent.lote ? [`Estado ${/^lote\b/i.test(ent.lote.nombre) ? `del ${ent.lote.nombre}` : `de ${ent.lote.nombre}`}`, '¿Qué miden los sensores?'] : ['¿Qué plantas tengo enfermas?'];
+  return b;
+}
+
+/**
+ * «Ya vi y está seca» cuando se venía hablando de la humedad del suelo o del riego (falla 5 de la segunda prueba): es la
+ * tierra seca, no un síntoma de plaga. Reconoce lo que ve el usuario frente al dato viejo, da solo lo que dice la práctica
+ * «Manejo del riego» de la base, sugiere avisar al ingeniero si ya ve marchitez y hace una sola pregunta.
+ */
+export function planSueloSeco(ent: EntradaPlan, yaDijoTierra: boolean): Borrador {
+  const b = nuevoBorrador('sensores', { lote: ent.lote });
+  b.partes.push('Entiendo: revisaste y la tierra está seca.');
+  const hum = (ent.datos?.sensores ?? []).filter((s) => s.tipo === 'HUMEDAD' && s.ultima && (!ent.lote || s.loteId === ent.lote.id));
+  if (hum.length) {
+    const s = hum[0];
+    b.partes.push(
+      `La última lectura registrada de humedad del suelo ${/^el /.test(nombreLote(ent, s.loteId)) ? `del ${nombreLote(ent, s.loteId).slice(3)}` : `de ${nombreLote(ent, s.loteId)}`} es ${valorTxt(s.ultima!.valor, s.unidad)} del ${aLas(s.ultima!.fecha)}${s.vigente ? '' : `, ${antiguedad(s)}`}, así que lo que tú ves hoy vale más que ese dato.`,
+    );
+    b.hechos.push(...hum.map((x) => `${nombreLote(ent, x.loteId)} ${lineaSensor(x)}`));
+  }
+  const e = ent.kb.entidades.find((x) => /manejo del riego/i.test(x.nombreCompleto));
+  const f = e ? ent.kb.fragmentos.find((x) => x.archivo === e.archivo && x.bloque === e.bloque && x.secciones.some((s) => /recomendaciones/i.test(s.etiqueta))) : null;
+  const sec = f?.secciones.find((x) => /recomendaciones/i.test(x.etiqueta));
+  if (f && sec) {
+    const items = sec.texto.split('\n').map((l) => l.replace(/^\s*[-•]\s*/, '').replace(/\.$/, '').trim()).filter(Boolean).map((l) => l.charAt(0).toLowerCase() + l.slice(1));
+    const util = items.filter((l) => /ajustar el riego|verificar/.test(l));
+    b.partes.push(`Para el riego no hay una cantidad fija para la granja; lo recomendado es ${unirLista(util.length ? util : items.slice(0, 2))}.`);
+    citar(b, [{ etiqueta: sec.etiqueta, texto: sec.texto, fragmento: f } as SeccionKb]);
+  }
+  b.partes.push('Si ya ves las hojas marchitas, avísale al ingeniero o al docente encargado.');
+  if (!yaDijoTierra) {
+    b.partes.push('¿Es solo la tierra o ya se ve la planta marchita?');
+    b.datosUsados.aclaracion = true;
+    b.sugerencias = ['Solo la tierra', 'La planta se ve marchita'];
+  } else b.sugerencias = ['¿Cómo está la humedad del suelo?'];
+  b.sinCierre = true;
+  return b;
+}
+
+/** «Está seca» sin saber qué: se pregunta antes de hablar de plagas. */
+export function planQueEstaSeco(ent: EntradaPlan): Borrador {
+  const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote, fija: true });
+  b.partes.push('¿Qué está seco: la tierra, las hojas o los frutos?');
+  b.datosUsados.aclaracion = true;
+  b.sinCierre = true;
+  b.sugerencias = ['La tierra está seca', 'Las hojas se están secando', 'Los frutos se están secando'];
   return b;
 }

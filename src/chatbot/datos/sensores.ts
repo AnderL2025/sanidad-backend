@@ -144,7 +144,7 @@ export interface ResultadoClasificacion {
  */
 export function clasificar(v: VariableSensor, actual: number, serie: DiaSerie[], configurado: { min: number; max: number } | null = null): ResultadoClasificacion | null {
   const u = v.unidad;
-  const conf = configurado ? `rango configurado en la granja (${configurado.min} a ${configurado.max} ${u})` : null;
+  const conf = configurado ? `rango configurado en la granja (de ${dec(configurado.min)} a ${dec(configurado.max)}${u ? ` ${u}` : ''})` : null;
   const pc = posicion(actual, configurado);
   if (v.no_interpretar) return null;
   if (v.modelo === 'solo_rango_configurado' || (!v.rango_recomendado && !v.rango_habitual)) {
@@ -154,7 +154,7 @@ export function clasificar(v: VariableSensor, actual: number, serie: DiaSerie[],
     return { clasificacion: pc === 'dentro' ? 'sin_rango' : 'desfavorable', motivo, fuera, referencia: null, posicionIdeal: null, posicionConfigurado: pc };
   }
   const opt = (v.rango_recomendado ?? v.rango_habitual)!;
-  const ideal = `${opt.min} a ${opt.max} ${u}`;
+  const ideal = `de ${dec(opt.min)} a ${dec(opt.max)} ${u}`;
   const pi = posicion(actual, opt);
   const cat = v.categorias ?? {};
   const critica = num(cat.dias_critica, 3);
@@ -236,7 +236,13 @@ export function analizarSensor(s: SensorLecturas, rangos: RangosSensores, ahora:
   if (configurado) base.fueraUmbralSensor = posicion(base.ultima.valor, configurado) !== 'dentro';
   if (base.noInterpretar) {
     base.clasificacion = 'sin_rango';
-    base.motivo = base.noSeTrabaja ? 'esa variable ya no se trabaja en el módulo de sensores' : 'todavía no tiene un rango validado, así que no lo interpreto';
+    if (base.noSeTrabaja) base.motivo = 'esa variable ya no se trabaja en el módulo de sensores';
+    else if (configurado) {
+      // pH: se dice si está dentro o fuera del rango configurado y que la guía no trae un rango validado (sin contradecirse).
+      const pc = posicion(base.ultima.valor, configurado);
+      base.posicionConfigurado = pc;
+      base.motivo = `está ${pc === 'dentro' ? 'dentro' : `por ${pc === 'alta' ? 'encima' : 'debajo'}`} del rango configurado en la granja (de ${dec(configurado.min)} a ${dec(configurado.max)}); la guía no trae un rango validado para el pH`;
+    } else base.motivo = 'la guía no trae un rango validado, así que no lo interpreto';
     return base;
   }
   const c = clasificar(v, base.valorActual, base.serie, configurado);
@@ -252,4 +258,9 @@ export function analizarSensor(s: SensorLecturas, rangos: RangosSensores, ahora:
   base.posicionIdeal = c.posicionIdeal;
   base.posicionConfigurado = c.posicionConfigurado;
   return base;
+}
+
+/** Hasta 2 decimales, con coma (31,42; 6,55; 18). Así se escriben los valores de sensores (Fase 1 del consolidado). */
+export function dec(x: number): string {
+  return String(Math.round(Number(x) * 100) / 100).replace('.', ',');
 }

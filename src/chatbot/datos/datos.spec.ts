@@ -42,7 +42,7 @@ describe('sensores', () => {
     const dentro = analizarSensor(sensor('HUMEDAD', lecturas('2026-11-09', 7, (d) => (d >= 3 ? 84 : 74))), kb.rangos, HOY);
     expect(dentro.nombre).toBe('humedad del suelo');
     expect(dentro.clasificacion).toBe('sin_rango');
-    expect(dentro.motivo).toContain('dentro del rango configurado en la granja (50 a 90 %)');
+    expect(dentro.motivo).toContain('dentro del rango configurado en la granja (de 50 a 90 %)');
     expect(dentro.tendencia).toBe('sube');
     expect(dentro.vigente).toBe(true);
     const alta = analizarSensor(sensor('HUMEDAD', lecturas('2026-11-09', 7, () => 95)), kb.rangos, HOY);
@@ -56,7 +56,7 @@ describe('sensores', () => {
     expect(alta.diasConsecutivosFuera).toBe(3);
     const tibia = analizarSensor(sensor('TEMPERATURA', lecturas('2026-11-09', 5, () => 31.4)), kb.rangos, HOY);
     expect(tibia.clasificacion).toBe('aceptable');
-    expect(tibia.motivo).toBe('está algo alta para lo ideal (25 a 28 °C), pero dentro del rango configurado en la granja (18 a 34 °C)');
+    expect(tibia.motivo).toBe('está algo alta para lo ideal (de 25 a 28 °C), pero dentro del rango configurado en la granja (de 18 a 34 °C)');
     const ok = analizarSensor(sensor('TEMPERATURA', lecturas('2026-11-09', 5, () => 26)), kb.rangos, HOY);
     expect(ok.clasificacion).toBe('favorable');
   });

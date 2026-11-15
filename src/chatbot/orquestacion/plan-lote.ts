@@ -94,6 +94,8 @@ export function planEstadoLote(ent: EntradaPlan): Borrador {
   for (const d of ent.datos?.discrepancias ?? []) b.advertencias.push(d);
   b.limitaciones.push(...(ent.datos?.avisos ?? []).filter((a) => !b.limitaciones.includes(a)));
   cierre(ent, b, 'estado_lote');
+  // Nunca ofrecer los sensores de un lote sin circuito (falla 6).
+  if (ent.datos?.sensores && !ent.datos.sensores.length) b.sugerencias = b.sugerencias.filter((s) => !/condiciones ambientales|sensores/i.test(s));
   return b;
 }
 
@@ -406,7 +408,17 @@ export function planEstadoGeneral(ent: EntradaPlan): Borrador {
   const porLote = new Map<number, AfectacionInfo[]>();
   for (const a of activas) porLote.set(a.loteId, [...(porLote.get(a.loteId) ?? []), a]);
   const plantas = new Set(activas.map((a) => a.planta)).size;
-  b.partes.push(`Tienes ${plantas} ${plantas === 1 ? 'planta con problemas' : 'plantas con problemas'} en ${porLote.size} ${porLote.size === 1 ? 'lote' : 'lotes'}.`);
+  // Conteo coherente (falla 7): si una planta tiene dos registros, se dice «8 registros en 7 plantas; la … tiene dos».
+  const porPlanta = new Map<string, number>();
+  for (const a of activas) porPlanta.set(a.planta, (porPlanta.get(a.planta) ?? 0) + 1);
+  const dobles = [...porPlanta].filter(([, k]) => k > 1);
+  const lotesTxt = `${porLote.size} ${porLote.size === 1 ? 'lote' : 'lotes'}`;
+  b.partes.push(
+    dobles.length
+      ? `Tienes ${activas.length} registros activos en ${plantas} plantas de ${lotesTxt}; ${unirLista(dobles.map(([pl, k]) => `la ${pl} tiene ${k === 2 ? 'dos' : k}`))}.`
+      : `Tienes ${plantas} ${plantas === 1 ? 'planta con problemas' : 'plantas con problemas'} en ${lotesTxt}.`,
+  );
+  if (dobles.length) b.datosUsados.codigos_permitidos = dobles.map(([pl]) => pl);
   const ordenLotes = [...porLote.entries()].sort((x, y) => masUrgente(x[1][0], y[1][0]));
   b.partes.push(ordenLotes.slice(0, 4).map(([id, afs]) => resumenDeLote(nombreLote(id), afs, conCodigos)).join(' '));
   if (ordenLotes.length > 4) b.partes.push(`Y hay ${ordenLotes.length - 4} lotes más con registros activos.`);

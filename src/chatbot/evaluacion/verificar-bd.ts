@@ -51,7 +51,8 @@ interface Caso {
 }
 
 /** 31.42 → "31,4" (como lo escribe Anona). */
-const v1 = (x: number) => String(Math.round(Number(x) * 10) / 10).replace('.', ',');
+/** 31.42 → "31,42" (hasta 2 decimales con coma, como lo escribe Anona). */
+const v1 = (x: number) => String(Math.round(Number(x) * 100) / 100).replace('.', ',');
 const hace = (d: number) => (d === 0 ? /hoy|hace \d+ horas?|hace menos/ : d === 1 ? /ayer|hace 1 día/ : new RegExp(`hace ${d} días`));
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -117,9 +118,9 @@ export function casos(usuario: number): Caso[] {
     // ── Sensores ──
     sensor('S01', '¿Cuál es la temperatura del Lote 1?', 'T001-L1', 'TEMPERATURA'),
     sensor('S02', '¿Cuál es la temperatura de Norte A?', 'T002-L1', 'TEMPERATURA'),
-    sensor('S03', '¿Cómo está la humedad del suelo en el Lote 1?', 'T001-L1', 'HUMEDAD', (r) => [`(${v1(r.umin)} a ${v1(r.umax)} %)`]),
+    sensor('S03', '¿Cómo está la humedad del suelo en el Lote 1?', 'T001-L1', 'HUMEDAD', (r) => [`(de ${v1(r.umin)} a ${v1(r.umax)} %)`]),
     sensor('S04', '¿Cómo está la humedad en Norte A?', 'T002-L1', 'HUMEDAD'),
-    sensor('S05', '¿Cuánto marca el pH del Lote 1?', 'T001-L1', 'PH', () => [/no lo interpreto|sin interpretar|no tiene un rango validado/]),
+    sensor('S05', '¿Cuánto marca el pH del Lote 1?', 'T001-L1', 'PH', (r) => [/la guía no trae un rango validado/, `de ${v1(r.umin)} a ${v1(r.umax)}`]),
     {
       id: 'S06',
       grupo: 'Sensores',
@@ -201,7 +202,7 @@ export function casos(usuario: number): Caso[] {
       esperar: ([[r]]) => {
         const ideal = r.valor >= 25 && r.valor <= 28;
         const conf = r.valor >= r.umin && r.valor <= r.umax;
-        const frase = ideal ? /dentro de lo ideal/ : conf ? new RegExp(`algo ${r.valor > 28 ? 'alta' : 'baja'} para lo ideal \\(25 a 28 °C\\), pero dentro del rango configurado en la granja \\(${v1(r.umin)} a ${v1(r.umax)} °C\\)`) : /por (encima|debajo) del rango configurado/;
+        const frase = ideal ? /dentro de lo ideal/ : conf ? new RegExp(`algo ${r.valor > 28 ? 'alta' : 'baja'} para lo ideal \\(de 25 a 28 °C\\), pero dentro del rango configurado en la granja \\(de ${v1(r.umin)} a ${v1(r.umax)} °C\\)`) : /por (encima|debajo) del rango configurado/;
         return { debe: [`${v1(r.valor)} °C`, frase], no_debe: [/favorece (la|el|las|los) /] };
       },
     },
@@ -212,6 +213,29 @@ export function casos(usuario: number): Caso[] {
       sql: [{ q: `SELECT to_char(max(fecha_registro), 'DD/MM/YYYY') AS fecha, (current_date - max(fecha_registro)::date) AS dias FROM lecturas` }],
       esperar: ([[r]]) => ({ debe: [/sincroniza/, /no significa necesariamente que el sensor esté dañado/, r.fecha, hace(r.dias)] }),
     },
+    // Última lectura de cada sensor (falla 5b): por fecha_registro, nunca por id; variable y lote correctos.
+    ...(['T001-L1', 'T002-L1'] as const).flatMap((lote, i) =>
+      (['TEMPERATURA', 'HUMEDAD', 'PH'] as const).map((tipo, j) =>
+        sensor(`S${17 + i * 3 + j}`, `¿Qué dice el sensor de ${tipo === 'PH' ? 'pH' : tipo === 'HUMEDAD' ? 'humedad' : 'temperatura'} ${lote === 'T001-L1' ? 'del Lote 1' : 'de Norte A'}?`, lote, tipo),
+      ),
+    ),
+    {
+      id: 'S23',
+      grupo: 'Sensores',
+      pregunta: '¿Cómo están los sensores?',
+      sql: [
+        { q: `SELECT DISTINCT ON (sensor_id) sensor_id, valor::float AS valor, to_char(fecha_registro, 'DD/MM/YYYY HH24:MI') AS fecha FROM lecturas ORDER BY sensor_id, fecha_registro DESC` },
+        { q: `SELECT DISTINCT ON (sensor_id) sensor_id, valor::float AS valor, to_char(fecha_registro, 'DD/MM/YYYY HH24:MI') AS fecha FROM lecturas ORDER BY sensor_id, id DESC` },
+      ],
+      esperar: ([porFecha, porId]) => {
+        const distintos = porFecha.filter((x) => porId.find((y) => y.sensor_id === x.sensor_id)?.fecha !== x.fecha).map((x) => x.sensor_id);
+        // Anona debe usar la de fecha: si por id daría otra, se exige la de fecha y se prohíbe la de id.
+        return {
+          debe: porFecha.map((x) => v1(x.valor)),
+          no_debe: distintos.map((id) => new RegExp(`\\b${esc(v1(porId.find((y) => y.sensor_id === id)!.valor))}\\b`)),
+        };
+      },
+    },
     // ── Afectaciones ──
     {
       id: 'A01',
@@ -221,7 +245,13 @@ export function casos(usuario: number): Caso[] {
       esperar: ([f]) => {
         const plantas = new Set(f.map((x) => x.codigo_planta)).size;
         const lotes = new Set(f.map((x) => x.lote_id)).size;
-        return { debe: [`Tienes ${plantas} plantas con problemas en ${lotes} lotes`, ...f.filter((x) => x.severidad === 'SEVERA').map((x) => x.nombre_comun.toLowerCase())], no_debe: [/T00\d-L\d-F\d{2}C\d{2}/] };
+        // Conteo coherente (falla 7): con plantas de dos registros, «N registros activos en M plantas; la … tiene dos».
+        const porPlanta = new Map<string, number>();
+        for (const x of f) porPlanta.set(x.codigo_planta, (porPlanta.get(x.codigo_planta) ?? 0) + 1);
+        const dobles = [...porPlanta].filter(([, k]) => k > 1).map(([c]) => c);
+        const cab = dobles.length ? `Tienes ${f.length} registros activos en ${plantas} plantas de ${lotes} lotes` : `Tienes ${plantas} plantas con problemas en ${lotes} lotes`;
+        const otros = [...porPlanta.keys()].filter((c) => !dobles.includes(c));
+        return { debe: [cab, ...dobles, ...f.filter((x) => x.severidad === 'SEVERA').map((x) => x.nombre_comun.toLowerCase())], no_debe: otros.map((c) => new RegExp(esc(c))) };
       },
     },
     {

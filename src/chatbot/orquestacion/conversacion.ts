@@ -46,12 +46,35 @@ export function loteEnTexto(texto: string, lotes: LoteInfo[]): { lote: LoteInfo 
     `lote ${['uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'].indexOf(w) + 1}`,
   );
   const porCodigo = lotes.filter((l) => contieneFrase(n, normalizar(l.codigo)));
-  const candidatos = porCodigo.length ? porCodigo : lotes.filter((l) => contieneFrase(n, normalizar(l.nombre)));
+  let candidatos = porCodigo.length ? porCodigo : lotes.filter((l) => contieneFrase(n, normalizar(l.nombre)));
+  if (!candidatos.length) candidatos = lotesParciales(texto, n, lotes);
   if (!candidatos.length) return { lote: null, ambiguos: [] };
   const activos = candidatos.filter((l) => l.estado === 'ACTIVO');
   const lista = activos.length ? activos : candidatos;
   if (lista.length === 1) return { lote: lista[0], ambiguos: [] };
   return { lote: null, ambiguos: lista };
+}
+
+/**
+ * Nombres parciales y alias (Fase 1 del consolidado): «lote A» / «el A» → el lote cuyo nombre termina en A (Norte A);
+ * «norte» → Norte A y Norte B (ambiguo: se pregunta cuál); «L1» → «Lote 1». Solo con los nombres reales de la BD.
+ */
+export function lotesParciales(original: string, n: string, lotes: LoteInfo[]): LoteInfo[] {
+  const letra = /\b(?:lote|el)\s+([A-Z])\b(?!\s*\d)/.exec(original)?.[1] ?? /\blote ([a-z])\b(?! ?\d)/.exec(n)?.[1]?.toUpperCase();
+  if (letra) {
+    const c = lotes.filter((l) => new RegExp(`\\s${letra}$`, 'i').test(l.nombre.trim()));
+    if (c.length) return c;
+  }
+  const corto = /\bl(\d{1,2})\b/.exec(n);
+  if (corto) {
+    const c = lotes.filter((l) => normalizar(l.nombre) === `lote ${corto[1]}`);
+    if (c.length) return c;
+  }
+  // Primera palabra distintiva del nombre ("norte" de "Norte A"); "lote" no cuenta.
+  return lotes.filter((l) => {
+    const w = normalizar(l.nombre).split(' ')[0];
+    return w !== 'lote' && w.length >= 4 && contieneFrase(n, w);
+  });
 }
 
 /** Término del glosario nombrado en el texto (el alias más largo gana). */

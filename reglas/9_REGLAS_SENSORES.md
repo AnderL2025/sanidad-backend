@@ -22,7 +22,7 @@ Podrá utilizar información como:
 - pH (sin rango validado: se muestra sin interpretar).
 - Fecha del registro.
 
-Nota: los sensores actuales de la granja no miden la humedad relativa del aire ni la luminosidad; cada lote tiene su propio circuito de sensores.
+Nota: los sensores actuales de la granja no miden la humedad relativa del aire ni la luminosidad; cada circuito de sensores está en un punto fijo del lote donde está, y no todos los lotes tienen circuito.
 - Hora del registro.
 - Lote correspondiente.
 

@@ -98,7 +98,7 @@ export function planFuncionamiento(ent: EntradaPlan): Borrador {
     }
   }
   b.sinCierre = true;
-  b.sugerencias = [datosHoy ? '¿Qué miden los sensores?' : '¿Por qué no hay datos de hoy?', ent.lote ? `Sensores ${ent.lote.nombre.match(/^lote/i) ? `del ${ent.lote.nombre}` : `de ${ent.lote.nombre}`}` : '¿Cómo están los sensores?'];
+  b.sugerencias = [datosHoy ? '¿Qué miden los sensores?' : '¿Por qué no hay datos de hoy?', ent.lote && v.lotes.includes(ent.lote.id) ? `Sensores ${ent.lote.nombre.match(/^lote/i) ? `del ${ent.lote.nombre}` : `de ${ent.lote.nombre}`}` : '¿Cómo están los sensores?'];
   return b;
 }
 

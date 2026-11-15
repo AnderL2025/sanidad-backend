@@ -12,11 +12,11 @@ Documento del módulo de sensores "GuanáSmart" y explicación de su desarrollad
 
 ## Descripción
 
-El módulo de sensores es uno de los cinco módulos del sistema de la granja. Cada lote tiene su propio circuito: un dispositivo con sensores instalado en una ubicación fija del lote. Por eso las lecturas se consultan lote por lote y no existe un promedio general de toda la granja.
+El módulo de sensores es uno de los cinco módulos del sistema de la granja. Cada circuito es un dispositivo con sensores instalado en un punto fijo del lote donde está. Por eso las lecturas se consultan lote por lote y no existe un promedio general de toda la granja. No todos los lotes tienen circuito: cuáles lo tienen se consulta en la base de datos.
 
 ## Datos verificados en la base
 
-Hoy hay dos circuitos registrados: "Estación Lote 1", en el Lote 1 (T001-L1), y "Estación Norte A", en Norte A (T002-L1). Los demás lotes todavía no tienen un circuito registrado, así que no tienen mediciones. Cada circuito tiene tres sensores: temperatura (°C), humedad (%) y pH.
+Cada circuito tiene tres sensores: temperatura (°C), humedad (%) y pH. Qué lotes tienen circuito cambia cuando se instalan nuevos, así que esa lista se lee siempre de la base de datos y no se escribe aquí. Un lote sin circuito no tiene mediciones.
 
 ## Palabras clave
 

@@ -7,6 +7,7 @@ export interface AjustesHumanizador {
   max_palabras?: Record<string, number>;
   saludo?: string[];
   fuera_de_dominio?: string[];
+  personal?: string[];
   inyeccion?: string[];
   despedida?: string[];
   cierres?: Record<string, string[]>;
@@ -179,6 +180,9 @@ export function humanizar(b: Borrador, ajustes: Record<string, any>, clave: stri
   if (b.fija) {
     const inyeccion = b.advertencias.some((a) => /reglas|fuentes externas/i.test(a));
     if (b.intencion === 'fuera_de_dominio' && inyeccion && cfg.inyeccion?.length) return fin(variante(cfg.inyeccion, k)!);
+    // Temas personales: una frase amable, sin consejos, y vuelta al cultivo. Crisis: texto propio del borrador (ECU 911).
+    if (b.intencion === 'fuera_de_dominio' && b.datosUsados.crisis) return fin(b.partes.join('\n\n'));
+    if (b.intencion === 'fuera_de_dominio' && b.datosUsados.personal && cfg.personal?.length) return fin(variante(cfg.personal, k)!);
     const fijas: Record<string, string[] | undefined> = { saludo: cfg.saludo, fuera_de_dominio: cfg.fuera_de_dominio, cierre: cfg.despedida };
     const v = variante(fijas[b.intencion], k);
     if (v) return fin(v);

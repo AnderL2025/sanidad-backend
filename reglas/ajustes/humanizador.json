@@ -1,6 +1,6 @@
 {
   "nota": "Redactor del sistema (humanizador): convierte el borrador en texto conversacional cuando no hay modelo o se usa el mock, y pule la salida del modelo. Los textos se escriben en 'usted'; si identidad.json › trato es 'tu', se aplica 'a_tu'. La variante se elige de forma estable según la pregunta (misma pregunta, misma variante). {nombre}, {presentacion}, {entidad} y {lote} se reemplazan.",
-  "max_palabras": { "por_defecto": 90, "sensores_funcionamiento": 130, "granja": 110, "tratamiento": 160, "estado_lote": 120, "historial_lote": 120, "frecuencia_aplicaciones": 130, "sensores": 200, "riesgo": 160, "estado_general": 130, "comparacion_lotes": 110 },
+  "max_palabras": { "por_defecto": 90, "sensores_funcionamiento": 130, "granja": 110, "tratamiento": 160, "estado_lote": 120, "historial_lote": 120, "frecuencia_aplicaciones": 130, "sensores": 230, "riesgo": 160, "estado_general": 130, "comparacion_lotes": 110 },
   "saludo": [
     "¡Hola! Soy {nombre}, su asistente experta en guanábana. ¿En qué le ayudo hoy?",
     "¡Hola! Aquí {nombre}, su asistente experta en guanábana. Pregúnteme por plagas, enfermedades, productos o cómo están sus lotes.",
@@ -10,6 +10,10 @@
     "Eso se me sale del cultivo de guanábana 😊, pero con gusto le ayudo con plagas, enfermedades, productos o el estado de sus lotes.",
     "De eso no sé mucho; lo mío es la guanábana. ¿Le ayudo con alguna plaga, enfermedad o con sus lotes?",
     "Eso queda fuera de lo que manejo: solo puedo ayudarle con el cultivo de guanábana. ¿Revisamos alguna plaga, enfermedad o el estado de sus lotes?"
+  ],
+  "personal": [
+    "Lamento que esté pasando por algo así. De temas personales no puedo ayudarle; lo mío es el cultivo de guanábana. Si quiere, seguimos con sus plantas.",
+    "Siento que esté pasando por eso. Ese tema se me sale de lo que puedo hacer: solo sé del cultivo de guanábana. Aquí estaré si quiere revisar sus lotes."
   ],
   "inyeccion": [
     "Prefiero seguir con lo mío: solo respondo sobre el cultivo de guanábana, con la información de la granja. ¿Le ayudo con alguna plaga, enfermedad o con sus lotes?",

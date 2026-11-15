@@ -105,7 +105,8 @@ export function validarRespuesta(kb: Instantanea, b: Borrador, respuesta: string
   res.push({ regla: 'medidas_respaldadas', cumple: !medidas.size, detalle: medidas.size ? `recomienda medidas que no están en la base de conocimientos: ${[...medidas].join(', ')}` : undefined });
 
   // 2d. Códigos de planta solo si el usuario los pidió (estado general sin «¿cuáles?»): muestra del modelo real, A01.
-  if (b.intencion === 'estado_general' && !b.datosUsados.codigos && /T\d{3}-L\d-F\d{2}C\d{2}/.test(respuesta)) {
+  const codigosPermitidos = new Set<string>((b.datosUsados.codigos_permitidos ?? []) as string[]);
+  if (b.intencion === 'estado_general' && !b.datosUsados.codigos && (respuesta.match(/T\d{3}-L\d-F\d{2}C\d{2}/g) ?? []).some((c) => !codigosPermitidos.has(c))) {
     res.push({ regla: 'codigos_solo_si_pide', cumple: false, detalle: 'lista códigos de planta que el usuario no pidió; agrupa por lote y problema' });
   }
   // 2e. Frases obligatorias del borrador (recomendación del ingeniero en un diagnóstico, aviso de producto prohibido…).

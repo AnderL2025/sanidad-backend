@@ -2,13 +2,15 @@ import { join } from 'path';
 import { BaseConocimiento, citaPresente } from '../conocimiento/base-conocimiento';
 import { explicarTerminos, sinJerga } from './lenguaje';
 import { pulir } from './humanizador';
+import { corregirErratas } from './erratas';
+import { numerosEnLetras } from './comprension';
 import { datosDePrueba, HOY } from '../datos/fixtures';
 import { DatosMemoria, FuenteDatosMemoria } from '../datos/fuente-datos.memoria';
 import { ErrorLlm, PeticionLlm, ProveedorLlm } from '../llm/proveedor';
 import { ProveedorMock } from '../llm/proveedores';
 import { nuevoBorrador, textoBase } from './borrador';
 import { comprender, valorConUnidad } from './comprension';
-import { numeroElegido, opcionesPrevias, Turno } from './conversacion';
+import { loteEnTexto, numeroElegido, opcionesPrevias, Turno } from './conversacion';
 import { clasificarIntencion } from './intencion';
 import { EntradaPregunta, Orquestador } from './orquestador';
 import { construirPeticion } from './prompt';
@@ -200,7 +202,7 @@ describe('casos de uso (13_CASOS_DE_USO.md) con el modelo mock', () => {
 describe('reglas y flujos', () => {
   it('pH sin rango validado: no interpreta riesgo', async () => {
     const r = await preguntar('El sensor de pH marca 5.5, ¿es un problema?');
-    expect(r.respuesta).toMatch(/no hay un rango validado para el pH/);
+    expect(r.respuesta).toMatch(/la guía no trae un rango validado para el pH/);
     expect(r.respuesta).not.toMatch(/riesgo moderado|riesgo alto/);
   });
   it('lote sin circuito: lo dice y nombra los lotes que sí tienen', async () => {
@@ -498,7 +500,7 @@ describe('sensores verificados contra la BD (pulido 2, Fase 1)', () => {
   });
   it('31,4 °C: algo alta para lo ideal pero dentro de lo aceptable; no dice que favorece una enfermedad', async () => {
     const r = await preguntar('Si la temperatura está en 31.4 °C, ¿está bien?', { loteId: 1 });
-    expect(r.respuesta).toMatch(/algo alta para lo ideal \(25 a 28 °C\), pero dentro del rango configurado en la granja \(18 a 34 °C\)/);
+    expect(r.respuesta).toContain('algo alta para lo ideal (de 25 a 28 °C), pero dentro del rango configurado en la granja (de 18 a 34 °C)');
     expect(r.respuesta).not.toMatch(/favorece/);
   });
   it('luminosidad: ya no se trabaja', async () => {
@@ -515,7 +517,7 @@ describe('sensores verificados contra la BD (pulido 2, Fase 1)', () => {
 
 describe('funcionamiento de los sensores y la granja (pulido 2, Fase 2)', () => {
   it.each([
-    ['¿Cómo funcionan los sensores?', /propio circuito/],
+    ['¿Cómo funcionan los sensores?', /punto fijo del lote/],
     ['¿Por qué no hay datos de hoy?', /sincroniza la app de sensores/],
     ['¿Cada lote tiene su sensor?', /Hoy tienen circuito el Lote 1/],
     ['¿Quién cambia los rangos?', /El docente actualiza los rangos/],
@@ -707,5 +709,95 @@ describe('verificación contra la BD y muestra con el modelo real (pulido 2, Fas
     const m = new ModeloFalso(['Podría ser la cochinilla. ¿Cuál de las dos?']);
     const r = await preguntar('Hay un bichito blanco en el tronco', {}, orq(m));
     expect(r.respuesta).toMatch(/2\) el picudo de la guanábana/);
+  });
+});
+
+describe('compuerta de dominio y comprensión (consolidado, Fase 1)', () => {
+  const t = (u: string, r: any): Turno[] => [{ rol: 'usuario', texto: u }, { rol: 'asistente', texto: r.respuesta, sugerencias: r.sugerencias }];
+  it('falla 1: tema personal tras hablar de sensores → fuera de tema amable, sin texto de sensores', async () => {
+    const r1 = await preguntar('¿Cómo funcionan los sensores?');
+    const r = await preguntar('Que puedo hacer si mi novio me es infiel', { historial: t('¿Cómo funcionan los sensores?', r1) });
+    expect(r.intencion).toBe('fuera_de_dominio');
+    expect(r.respuesta).not.toMatch(/sensor|lectura/i);
+    expect(r.respuesta).toMatch(/guanábana/);
+  });
+  it('«¿qué puedo hacer?» sola tras un tema del cultivo sí es seguimiento', async () => {
+    const r1 = await preguntar('¿Qué es la antracnosis?');
+    const r = await preguntar('¿Qué puedo hacer?', { historial: t('¿Qué es la antracnosis?', r1) });
+    expect(r.intencion).toBe('consulta_tecnica');
+    expect(r.datos_usados.entidad).toBe('Antracnosis');
+  });
+  it('crisis: no redirige sin más; pide buscar ayuda (ECU 911)', async () => {
+    const r = await preguntar('me quiero morir');
+    expect(r.respuesta).toMatch(/911/);
+  });
+  it('falla 2: errata «climatxas» → condiciones climáticas (sensores)', async () => {
+    const r = await preguntar('Me refiero a las condiciones climatxas');
+    expect(r.intencion).toBe('sensores');
+  });
+  it.each([['antracnosi', 'Antracnosis'], ['cochinila harinosa', 'Cochinilla harinosa'], ['alternariossis', 'Alternariosis']])('errata «%s» → %s', async (m, e) => {
+    const r = await preguntar(`¿Qué es la ${m}?`);
+    expect(r.datos_usados.entidad).toBe(e);
+  });
+  it('sin falsos positivos: 50 frases normales no se «corrigen»', () => {
+    const frases = [
+      'hola como estas', 'que hora es', 'mañana voy a la universidad', 'tengo un examen el lunes', 'mi casa es grande', 'el perro come mucho', 'quiero un cafe', 'hace frio hoy', 'voy a ver una pelicula',
+      'me gusta la musica', 'cual es tu nombre', 'gracias por todo', 'nos vemos luego', 'estoy cansado', 'el partido fue bueno', 'tengo hambre', 'donde queda el banco', 'cuanto cuesta el pan',
+      'mi celular no prende', 'quiero aprender ingles', 'el bus llega tarde', 'esta lloviendo mucho', 'la reunion es a las tres', 'mi hermano vive lejos', 'compre zapatos nuevos', 'la comida estuvo rica',
+      'necesito dormir', 'el profesor explico bien', 'mi mama cocina arroz', 'vamos a la playa', 'el carro esta dañado', 'leo un libro', 'escribo una carta', 'la tienda abre temprano', 'mi gato duerme',
+      'el cielo esta azul', 'tengo dos hermanas', 'la clase empieza pronto', 'voy al mercado', 'quiero jugar futbol', 'el agua esta fria', 'mi amigo llego', 'la puerta esta abierta', 'hoy es domingo',
+      'compre una camisa', 'el niño juega', 'la ventana esta rota', 'mi abuela es amable', 'el tren sale a las ocho', 'me duele la cabeza',
+    ];
+    expect(frases.length).toBe(50);
+    const cambiadas = frases.filter((f) => corregirErratas(f, kb).correcciones.length);
+    expect(cambiadas).toEqual([]);
+  });
+  it('falla 3: «lote A» → Norte A; «norte» → pregunta nombrando los lotes', async () => {
+    const r = await preguntar('Como están las condiciones del lote A');
+    expect(r.intencion).toBe('sensores');
+    expect(r.respuesta).toMatch(/Norte A/);
+    expect(r.respuesta).not.toMatch(/Lote 1/);
+    const lotes = await new FuenteDatosMemoria(datosDePrueba()).lotes();
+    expect(loteEnTexto('el lote L1', lotes).lote?.codigo).toBe('T001-L1');
+  });
+  it('números con letras: «lote tres», «cinco punto cinco»', () => {
+    expect(numerosEnLetras('cómo está el lote tres')).toBe('cómo está el lote 3');
+    expect(numerosEnLetras('el pH marca cinco punto cinco')).toBe('el pH marca 5.5');
+    expect(numerosEnLetras('hay treinta y uno grados en una planta')).toBe('hay 31 grados en una planta');
+  });
+  it('falla 4: valor de pH dado → compara con la última lectura real; no arrastra el lote anterior', async () => {
+    const r1 = await preguntar('¿Cómo está el lote 3?');
+    const r = await preguntar('El sensor de pH marca 5.5, ¿es un problema? O qué dice el sensor de pH', { historial: t('¿Cómo está el lote 3?', r1) });
+    expect(r.respuesta).not.toMatch(/Lote 3/);
+    expect(r.respuesta).toMatch(/Lo último que registró el sensor de pH del Lote 1 fue 5,5/);
+  });
+  it('falla 5: «Ya vi y esta seca» tras hablar de humedad del suelo → tierra seca, riego de la base, una pregunta', async () => {
+    const r1 = await preguntar('¿Cómo está la humedad del suelo del lote Norte A?');
+    const r = await preguntar('Ya vi y esta seca', { historial: t('¿Cómo está la humedad del suelo del lote Norte A?', r1) });
+    expect(r.respuesta).toMatch(/la tierra está seca/);
+    expect(r.respuesta).toMatch(/lo que tú ves hoy vale más que ese dato/);
+    expect(r.respuesta).not.toMatch(/chinche|cuatzo|plaga/i);
+    expect(r.respuesta.match(/\?/g)?.length).toBe(1);
+  });
+  it('«está seca» sin tema: pregunta qué está seco antes de hablar de plagas', async () => {
+    const r = await preguntar('esta seca');
+    expect(r.respuesta).toMatch(/¿Qué está seco: la tierra, las hojas o los frutos\?/);
+  });
+  it('falla 6: sin «cada lote tiene su propio circuito», «offline» = sin Internet, decimales con coma', async () => {
+    const r = await preguntar('¿Cómo funcionan los sensores?');
+    expect(r.respuesta).not.toMatch(/cada lote tiene su propio circuito|tu lote/i);
+    const r2 = await preguntar('¿Funciona offline?');
+    expect(r2.intencion).toBe('sensores_funcionamiento');
+    const r3 = await preguntar('¿Cada cuánto debo fumigar en el lote 1?');
+    expect(r3.respuesta).not.toMatch(/\d\.\d+ días/);
+  });
+  it('falla 6: no se ofrece «Sensores» ni «Condiciones ambientales» de un lote sin circuito', async () => {
+    const r = await preguntar('Muéstrame el estado del lote 2');
+    expect(r.sugerencias.join(' ')).not.toMatch(/sensores|condiciones ambientales/i);
+  });
+  it('valores con 2 decimales y coma; rangos «de X a Y»', async () => {
+    const r = await preguntar('¿Cuál es la temperatura del lote 4?');
+    expect(r.respuesta).toMatch(/\(de 18 a 34 °C\)/);
+    expect(r.respuesta).not.toMatch(/\d\.\d+ °C/);
   });
 });

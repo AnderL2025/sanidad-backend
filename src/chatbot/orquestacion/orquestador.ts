@@ -11,14 +11,15 @@ import { limpiarSalidaModelo } from '../llm/salida';
 import { humanizar, pulir } from './humanizador';
 import { AjustesLenguaje, explicarTerminos, sinJerga } from './lenguaje';
 import { Borrador, Fuente, nuevoBorrador, textoBase } from './borrador';
-import { algunoCoincide, comprender, valorConUnidad } from './comprension';
+import { algunoCoincide, comprender, numerosEnLetras, valorConUnidad } from './comprension';
+import { corregirErratas } from './erratas';
 import { contextoPrevio, loteEnTexto, numeroElegido, opcionesPrevias, recortarHistorial, terminoEnTexto, Turno } from './conversacion';
 import { preguntaDelPorQue, tipoSeguimiento, ultimaPregunta, ultimaPreguntaReal } from './seguimiento';
 import { AjustesIntenciones, clasificarIntencion, Intencion } from './intencion';
 import { limpiarTextoKb } from './kb-consultas';
 import { conArticulo, EntradaPlan, gramatica } from './plan-comun';
 import { menuLote, periodo, planComparacion, planEstadoGeneral, planEstadoLote, planFrecuencia, planHistorial, planLabores, planTendencias } from './plan-lote';
-import { planRiesgo, planSensores, variablesPedidas } from './plan-sensores';
+import { planQueEstaSeco, planRiesgo, planSensores, planSueloSeco, variablesPedidas } from './plan-sensores';
 import { planFuncionamiento, planGranja } from './plan-granja';
 import { descripcionColoquial, guiado, nombreDesconocido, nombrePopularUsado, planConversacion, planGuia, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planOpciones, planSintomas, planTrazabilidad } from './plan-tecnico';
 import { construirPeticion } from './prompt';
@@ -78,7 +79,8 @@ export class Orquestador {
     const cfgI = kb.ajustes.intenciones as AjustesIntenciones;
     const ahora = this.reloj();
     const historial = recortarHistorial(e.historial, this.op.historialMaxTurnos);
-    let mensaje = e.mensaje.replace(/\s+/g, ' ').trim();
+    // Números dichos con letras («lote tres», «cero punto cinco») → dígitos; sirve también para el micrófono.
+    let mensaje = numerosEnLetras(e.mensaje.replace(/\s+/g, ' ').trim());
     const extra: Record<string, unknown> = {};
 
     // Respuesta con un número a un menú anterior ("2").
@@ -100,6 +102,7 @@ export class Orquestador {
       const ctxPrevio = contextoPrevio(historial, kb, await this.datos.lotes());
       const nueva =
         seg === 'cuales' ? '¿Cuáles son las plantas con problemas?'
+        : seg === 'que_hacer' ? (ctxPrevio.entidad ? `¿Cómo se maneja ${conArticulo(ctxPrevio.entidad.nombre)}?` : anterior)
         : seg === 'si' ? ultimaPregunta(historial)
           : seg === 'por_que' ? preguntaDelPorQue(historial, ctxPrevio.entidad ? conArticulo(ctxPrevio.entidad.nombre) : null)
             : anterior;
@@ -113,14 +116,20 @@ export class Orquestador {
       }
     }
 
-    const p = comprender(mensaje, kb.ajustes.comprension);
+    const lotes = await this.datos.lotes();
+    // Erratas contra el léxico del dominio («climatxas» → «climaticas»); el texto original se conserva.
+    const corr = corregirErratas(normalizar(mensaje), kb, lotes.map((l) => l.nombre));
+    const p = comprender(corr.correcciones.length ? corr.texto : mensaje, kb.ajustes.comprension);
+    if (corr.correcciones.length) {
+      p.original = mensaje;
+      extra.erratas = corr.correcciones;
+    }
     // "¿Qué significa «en seguimiento»?": cómo se lee una afectación (estados y severidad del sistema).
     const leer = textos.como_leer_afectacion;
     if (leer && algunoCoincide(p.normal, leer.patrones ?? [])) {
       const b = nuevoBorrador('glosario', { partes: [leer.texto], sinCierre: true, sugerencias: leer.sugerencias ?? [] });
       return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
     }
-    const lotes = await this.datos.lotes();
     const enTexto = loteEnTexto(mensaje, lotes);
     const previo = contextoPrevio(historial, kb, lotes);
     let lote: LoteInfo | null = enTexto.lote ?? (e.loteId ? lotes.find((l) => l.id === e.loteId) ?? null : null);
@@ -130,19 +139,45 @@ export class Orquestador {
     const sintomas = algunoCoincide(p.expandido, cfgI.palabras_sintoma ?? []);
     let intencion: Intencion | null = r.intencion;
 
+    // Compuerta de dominio ANTES de cualquier continuación (Fase 1 del consolidado): un tema personal o una crisis no se
+    // toman como continuación del tema anterior. Si la frase también trae términos del cultivo, gana el cultivo.
+    const dominio = !!entidad || !!termino || sintomas || !!enTexto.lote || algunoCoincide(p.normal, cfgI.palabras_dominio ?? []) || variablesPedidas(p.normal).length > 0;
+    if (algunoCoincide(p.normal, (cfgI as { temas_crisis?: string[] }).temas_crisis ?? [])) {
+      const b = nuevoBorrador('fuera_de_dominio', { fija: true, partes: [textos.crisis], datosUsados: { crisis: true } });
+      return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
+    }
+    if (!seg && !dominio && algunoCoincide(p.normal, (cfgI as { temas_personales?: string[] }).temas_personales ?? [])) {
+      const b = nuevoBorrador('fuera_de_dominio', { fija: true, partes: [textos.fuera_de_dominio], datosUsados: { personal: true } });
+      return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
+    }
+    // Respuesta a una pregunta de aclaración pendiente («¿Te refieres a…?» → «Me refiero a las condiciones climáticas»):
+    // se interpreta junto con la pregunta anterior y nunca como fuera de tema.
+    const ultimaAsistente = [...historial].reverse().find((t) => t.rol === 'asistente')?.texto ?? '';
+    const pendiente = /\?\s*$/.test(ultimaAsistente.trim()) && !seg;
+    if (!intencion && pendiente && anterior) {
+      const p2 = comprender(`${anterior} ${p.normal}`, kb.ajustes.comprension);
+      intencion = clasificarIntencion(p2, cfgI, { entidad: !!entidad, terminoGlosario: !!termino, lote: !!enTexto.lote, valorConUnidad: false }).intencion ?? 'consulta_tecnica';
+      extra.respuesta_a_aclaracion = true;
+    }
+
     // Mantener el contexto de la conversación (3_COMPORTAMIENTO.md, "Manejo del contexto").
     if (!entidad && previo.entidad && !sintomas && (r.aspecto || intencion === 'trazabilidad' || intencion === 'conversacion')) {
       entidad = previo.entidad;
       extra.entidad_del_historial = true;
       if (!intencion || intencion === 'glosario') intencion = 'consulta_tecnica';
     }
-    if (!lote && previo.lote) {
+    // El lote de la conversación solo se hereda en un seguimiento corto («¿y los sensores?») o si la pregunta lo necesita;
+    // una pregunta general nueva no arrastra el lote anterior (falla 4 de la segunda prueba).
+    const corta = p.normal.split(' ').length <= 6 || /^y\b/.test(p.normal);
+    // «¿cuáles?» repite la pregunta general anterior: no hereda el lote que se mencionó en la respuesta.
+    if (!lote && previo.lote && seg !== 'cuales' && (corta || seg || (intencion && NECESITA_LOTE.includes(intencion)))) {
       lote = previo.lote;
       extra.lote_del_historial = true;
     }
 
     if (!intencion) {
-      const enDominio = !!entidad || !!termino || sintomas || algunoCoincide(p.normal, cfgI.palabras_dominio ?? []) || (kb.recuperador.buscar(p.expandido, { limite: 1 })[0]?.puntaje ?? 0) >= 6;
+      // Solo términos del cultivo cuentan como dominio; la búsqueda en la base exige una coincidencia fuerte.
+      const enDominio = dominio || (kb.recuperador.buscar(p.expandido, { limite: 1 })[0]?.puntaje ?? 0) >= 9;
       intencion = enDominio ? 'consulta_tecnica' : 'fuera_de_dominio';
     }
     // "¿Qué lote marca más temperatura?": es una comparación de sensores, no de problemas sanitarios.
@@ -186,6 +221,24 @@ export class Orquestador {
     }
 
     const ent: EntradaPlan = { kb, textos, pregunta: p, intencion: r, entidad, termino, lote, lotes, historial, datos: null, ahora };
+
+    // «seca/seco» hereda el tema: con humedad, suelo o riego es la tierra seca, no un síntoma de plaga (falla 5).
+    const seco = algunoCoincide(p.normal, ['seco', 'seca', 'secos', 'secas', 'reseco', 'reseca', 'se seco', 'sequia']);
+    const partePlanta = algunoCoincide(p.normal, ['hoja*', 'fruto*', 'fruta*', 'flor*', 'rama*', 'tronco', 'tallo*', 'planta*', 'mata*', 'marchit*']);
+    const tierra = algunoCoincide(p.normal, ['tierra', 'suelo']);
+    const temaSuelo = /humedad del suelo|\briego\b|la tierra|el suelo/i.test(ultimaAsistente);
+    const soloTierra = /^solo la tierra\.?$/i.test(mensaje) || (tierra && !partePlanta && pendiente && /tierra/i.test(ultimaAsistente));
+    if (((seco && !partePlanta && (tierra || temaSuelo)) || soloTierra) && !entidad) {
+      await this.conDatos(ent, { sensores: true });
+      const b0 = planSueloSeco(ent, tierra || soloTierra);
+      extra.tema_heredado = 'suelo';
+      return this.cerrar(kb, b0, mensaje, historial, [], ent.datos, t0, extra);
+    }
+    if (seco && !partePlanta && !tierra && !entidad && intencion !== 'sensores') {
+      const b0 = planQueEstaSeco(ent);
+      return this.cerrar(kb, b0, mensaje, historial, [], null, t0, extra);
+    }
+
     const b = await this.planificar(ent, intencion, ambiguos, e.authHeader, sintomas);
     if (seg === 'mas_facil') b.datosUsados.sencillo = true;
     b.advertencias.unshift(...advertenciasSistema);
@@ -232,6 +285,9 @@ export class Orquestador {
         await this.conDatos(ent, { labores: true, tareas: !!ent.lote }, auth);
         return planLabores(ent);
       case 'sensores':
+        // «norte» → Norte A o Norte B: se pregunta nombrando los lotes.
+        // Si compara los lotes nombrados («el Lote 1 o Norte A»), no se pregunta: se responden todos.
+        if (!ent.lote && ambiguos.length && !/\b(compar\w*|mas|cual|que lote)\b| o /.test(ent.pregunta.normal)) return menuLote(ent, 'sensores', ambiguos);
         await this.conDatos(ent, { sensores: true, afectaciones: !!ent.lote });
         return planSensores(ent);
       case 'sensores_funcionamiento':

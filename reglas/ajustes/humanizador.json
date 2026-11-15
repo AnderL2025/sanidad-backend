@@ -1,6 +1,6 @@
 {
   "nota": "Redactor del sistema (humanizador): convierte el borrador en texto conversacional cuando no hay modelo o se usa el mock, y pule la salida del modelo. Los textos se escriben en 'usted'; si identidad.json › trato es 'tu', se aplica 'a_tu'. La variante se elige de forma estable según la pregunta (misma pregunta, misma variante). {nombre}, {presentacion}, {entidad} y {lote} se reemplazan.",
-  "max_palabras": { "por_defecto": 90, "tratamiento": 160, "estado_lote": 120, "historial_lote": 120, "frecuencia_aplicaciones": 130, "sensores": 200, "riesgo": 160, "estado_general": 130, "comparacion_lotes": 110 },
+  "max_palabras": { "por_defecto": 90, "sensores_funcionamiento": 130, "granja": 110, "tratamiento": 160, "estado_lote": 120, "historial_lote": 120, "frecuencia_aplicaciones": 130, "sensores": 200, "riesgo": 160, "estado_general": 130, "comparacion_lotes": 110 },
   "saludo": [
     "¡Hola! Soy {nombre}, su asistente experta en guanábana. ¿En qué le ayudo hoy?",
     "¡Hola! Aquí {nombre}, su asistente experta en guanábana. Pregúnteme por plagas, enfermedades, productos o cómo están sus lotes.",

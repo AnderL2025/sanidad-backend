@@ -119,7 +119,7 @@ Las recomendaciones deberán adaptarse al contexto de la consulta.
 Cuando existan datos provenientes de sensores ambientales, el chatbot deberá consultar los rangos técnicos definidos para:
 
 - Temperatura.
-- Humedad relativa.
+- Humedad relativa (solo cuando se conozca por otra vía: los sensores actuales miden la humedad del suelo).
 
 Posteriormente deberá comparar dichos rangos con los valores registrados por el sistema para identificar posibles riesgos fitosanitarios.
 

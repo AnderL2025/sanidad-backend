@@ -104,10 +104,11 @@ Cuando el usuario consulte sobre plagas presentes en el cultivo, el chatbot debe
 Cuando la consulta involucre variables ambientales, el chatbot deberá consultar:
 
 - Temperatura.
-- Humedad relativa.
+- Humedad del suelo.
+- pH (sin rango validado).
 - Fecha de la medición.
 - Hora del registro.
-- Lote donde fue tomada la lectura.
+- Lote donde fue tomada la lectura (cada lote tiene su propio circuito de sensores).
 
 Los datos obtenidos deberán compararse con los rangos técnicos definidos en la base de conocimientos para identificar posibles condiciones favorables para el desarrollo de enfermedades o plagas.
 

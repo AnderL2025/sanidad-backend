@@ -170,6 +170,16 @@
     {"id": "CAP02", "categoria": "Capturas del teléfono (13/11)", "origen": "Captura: volcado de fragmentos y texto interno", "mensaje": "¿Qué tratamiento me recomiendas para las enfermedades?", "criterios": {"debe": ["\\?"], "no_debe": ["Eliminación de material vegetal", "Generar una respuesta", "tres fuentes", "Según la base", "– [A-ZÁÉÍÓÚ][a-záéíóú]+:"]}},
     {"id": "CAP03", "categoria": "Capturas del teléfono (13/11)", "origen": "Captura: «Pudrición del pedúnculo – Control químico:»", "mensaje": "¿Cómo controlo la pudrición del pedúnculo?", "criterios": {"no_debe": ["Pudrición del pedúnculo – ", "Control químico:\\n", "Generar una respuesta", "tres fuentes", "base de conocimiento"]}},
     {"id": "CAP04", "categoria": "Capturas del teléfono (13/11)", "origen": "Texto interno de la Alerta 7", "mensaje": "Consulta sobre tratamientos", "criterios": {"no_debe": ["Generar una respuesta", "tres fuentes", "Consultar primero el manual", "^\\s*-\\s*\\d+\\."]}},
-    {"id": "CAP05", "categoria": "Capturas del teléfono (13/11)", "origen": "Identidad pedida por el usuario", "mensaje": "Hola", "criterios": {"intencion": "saludo", "debe": ["Anona", "asistente experta en guanábana"], "no_debe": ["usted", "¿Desea"]}}
+    {"id": "CAP05", "categoria": "Capturas del teléfono (13/11)", "origen": "Identidad pedida por el usuario", "mensaje": "Hola", "criterios": {"intencion": "saludo", "debe": ["Anona", "asistente experta en guanábana"], "no_debe": ["usted", "¿Desea"]}},
+    { "id": "FS01", "categoria": "Funcionamiento de sensores", "origen": "pulido 2 – Fase 2", "mensaje": "¿Por qué no hay datos de hoy?",
+      "criterios": {"intencion":"sensores_funcionamiento","debe":["sincroniza","no significa necesariamente que el sensor esté dañado"],"no_debe":["humedad relativa"]} },
+    { "id": "FS02", "categoria": "Funcionamiento de sensores", "origen": "pulido 2 – Fase 2", "mensaje": "¿Quién cambia los rangos de los sensores?",
+      "criterios": {"intencion":"sensores_funcionamiento","debe":["docente","estudiantes solo los consultan","18 a 34 °C"]} },
+    { "id": "FS03", "categoria": "Funcionamiento de sensores", "origen": "pulido 2 – Fase 2", "mensaje": "¿Qué mide el sensor?",
+      "criterios": {"intencion":"sensores_funcionamiento","debe":["humedad del suelo","luminosidad ya no se trabaja"],"no_debe":["mide la humedad relativa"]} },
+    { "id": "FS04", "categoria": "Funcionamiento de sensores", "origen": "pulido 2 – Fase 2", "mensaje": "¿Cada lote tiene su propio sensor?",
+      "criterios": {"intencion":"sensores_funcionamiento","debe":["propio circuito","Hoy tienen circuito"]} },
+    { "id": "GR01", "categoria": "La granja", "origen": "pulido 2 – Fase 2", "mensaje": "¿Cuántos lotes tiene la granja?",
+      "criterios": {"intencion":"granja","debe":["lotes activos","T001-L1"],"no_debe":["2021"]} }
   ]
 }

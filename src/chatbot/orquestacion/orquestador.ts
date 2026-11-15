@@ -17,6 +17,7 @@ import { limpiarTextoKb } from './kb-consultas';
 import { EntradaPlan, gramatica } from './plan-comun';
 import { menuLote, periodo, planComparacion, planEstadoGeneral, planEstadoLote, planFrecuencia, planHistorial, planLabores, planTendencias } from './plan-lote';
 import { planRiesgo, planSensores } from './plan-sensores';
+import { planFuncionamiento, planGranja } from './plan-granja';
 import { nombreDesconocido, planConversacion, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planSintomas, planTrazabilidad } from './plan-tecnico';
 import { construirPeticion } from './prompt';
 import { ResultadoRegla, validarRespuesta } from './validador';
@@ -178,6 +179,12 @@ export class Orquestador {
       case 'sensores':
         await this.conDatos(ent, { sensores: true, afectaciones: !!ent.lote });
         return planSensores(ent);
+      case 'sensores_funcionamiento':
+        await this.conDatos(ent, { sensores: true });
+        return planFuncionamiento(ent);
+      case 'granja':
+        await this.conDatos(ent, { sensores: true });
+        return planGranja(ent);
       case 'riesgo':
         await this.conDatos(ent, { sensores: true, afectaciones: !!ent.lote });
         return planRiesgo(ent);

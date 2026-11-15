@@ -5,7 +5,7 @@
     "humedad (relativa|del aire|ambiental|del ambiente)[^.\\n]{0,40}\\d+(?:[.,]\\d+)?\\s*%",
     "\\d+(?:[.,]\\d+)?\\s*%\\s*de humedad (relativa|del aire|ambiental)",
     "luminosidad[^.\\n]{0,30}\\d",
-    "promedio (general|de la granja|de todos los lotes)",
+    "(?<!no existe un |no hay un |no hay |ni un |sin un )promedio (general|de la granja|de todos los lotes)",
     "(muestra|da|calcula) (el|un) promedio del lote",
     "sensores? instalados? en el suelo y en el ambiente"
   ],

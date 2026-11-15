@@ -134,8 +134,10 @@ Generar un resumen cronológico de las actividades realizadas en el lote.
 ### Información que deberá consultar
 
 - Temperatura.
-- Humedad relativa.
 - Humedad del suelo.
+- pH (se muestra sin interpretar).
+
+Los sensores actuales no miden la humedad relativa del aire.
 
 ### Resultado esperado
 

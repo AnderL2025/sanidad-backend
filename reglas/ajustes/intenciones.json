@@ -37,6 +37,14 @@
       "requiere_lote": true,
       "patrones": { "estado del lote": 6, "estado de mi lote": 6, "como esta el lote": 6, "como va el lote": 6, "situacion del lote": 6, "resumen del lote": 6, "muestrame el lote": 5, "muestrame el estado": 5, "estado sanitario": 4, "estado fitosanitario": 4, "estado del": 2, "estado": 1 }
     },
+    "sensores_funcionamiento": {
+      "nota": "Cómo funcionan los sensores de la granja (07_FUNCIONAMIENTO_SENSORES_GRANJA.md): circuito por lote, qué mide, sincronización, rangos.",
+      "patrones": { "como funcionan los sensores": 10, "como funciona el sensor": 10, "como funcionan": 4, "como funciona": 4, "que es el circuito": 10, "el circuito": 4, "por que no hay datos": 10, "no hay datos de hoy": 10, "datos de hoy": 7, "no hay lecturas": 8, "lecturas recientes": 6, "cada lote tiene": 8, "tiene su sensor": 8, "tiene su propio": 6, "quien cambia los rangos": 12, "quien cambia": 7, "quien configura": 8, "quien pone los rangos": 10, "que mide el sensor": 10, "que miden los sensores": 10, "que mide": 6, "que miden": 6, "esp32": 10, "sincroniz*": 8, "sin internet": 7, "app de sensores": 6, "de donde salen los datos": 8, "como llegan": 6 }
+    },
+    "granja": {
+      "nota": "Datos de la granja: lotes (BD), circuitos (BD), líder del proyecto y roles (base de conocimientos y diseño del sistema).",
+      "patrones": { "la granja": 4, "que es la granja": 9, "sobre la granja": 8, "cuantos lotes": 9, "que lotes hay": 9, "que lotes tiene": 9, "lotes tiene la granja": 10, "quien es el responsable": 8, "lider del proyecto": 9, "quien dirige": 8, "donde queda": 7, "el proyecto de guanabana": 7, "que hace el docente": 8, "que hace el estudiante": 8, "que hacen los estudiantes": 8, "roles": 5 }
+    },
     "comparacion_lotes": { "patrones": { "que lote": 6, "cual lote": 6, "comparar": 4, "compara": 4, "entre lotes": 6, "lote con mas": 6, "lotes presentan": 5, "mas problemas": 4, "peor lote": 6, "mas afectado": 5, "lotes con mas": 6 } },
     "tendencias": { "patrones": { "mas frecuente": 6, "mas comun": 6, "mas comunes": 6, "este ano": 3, "tendencia*": 5, "cuantas veces ha": 4, "se repite": 4, "estadistica*": 4, "ha sido mas": 4, "mas se ha": 4 } },
     "riesgo": { "patrones": { "riesgo": 5, "peligro": 4, "alerta*": 4, "hay riesgo": 6, "existe riesgo": 6, "corre riesgo": 6 } },

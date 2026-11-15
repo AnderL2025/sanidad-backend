@@ -53,7 +53,12 @@ export function delLote(nombre: string): string {
 
 /** Corrige contracciones al rellenar plantillas: "de el" → "del", "a el" → "al" (sin tocar "de El Carmen"). */
 export function contracciones(t: string): string {
-  return t.replace(/\bde el\b/g, 'del').replace(/\ba el\b/g, 'al').replace(/\bDe el\b/g, 'Del').replace(/\bA el\b/g, 'Al');
+  // Sin letra antes (con tildes incluidas): "mediría el" no es "a el".
+  return t
+    .replace(/(?<!\p{L})de el\b/gu, 'del')
+    .replace(/(?<!\p{L})a el\b/gu, 'al')
+    .replace(/(?<!\p{L})De el\b/gu, 'Del')
+    .replace(/(?<!\p{L})A el\b/gu, 'Al');
 }
 
 /** "a, b y c". */

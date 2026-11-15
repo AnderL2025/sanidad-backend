@@ -509,3 +509,29 @@ describe('sensores verificados contra la BD (pulido 2, Fase 1)', () => {
     expect(validar('La humedad del suelo era de 84,2 % el 26/10/2026.')).toBe(true);
   });
 });
+
+describe('funcionamiento de los sensores y la granja (pulido 2, Fase 2)', () => {
+  it.each([
+    ['¿Cómo funcionan los sensores?', /propio circuito/],
+    ['¿Por qué no hay datos de hoy?', /sincroniza la app de sensores/],
+    ['¿Cada lote tiene su sensor?', /Hoy tienen circuito el Lote 1/],
+    ['¿Quién cambia los rangos?', /El docente actualiza los rangos/],
+    ['¿Qué mide el sensor?', /humedad del suelo/],
+    ['¿Funciona sin internet?', /sin Internet/],
+  ])('%s', async (m, patron) => {
+    const r = await preguntar(m);
+    expect(r.intencion).toBe('sensores_funcionamiento');
+    expect(r.respuesta).toMatch(patron);
+    expect(fallidas(r)).toEqual([]);
+  });
+  it('la granja: lotes de la BD y líder del proyecto de la base de conocimientos; sin inventar fechas', async () => {
+    const r = await preguntar('Háblame de la granja');
+    expect(r.intencion).toBe('granja');
+    expect(r.respuesta).toMatch(/ULEAM-El Carmen/);
+    expect(r.respuesta).toMatch(/Paúl González/);
+    expect(r.respuesta).not.toMatch(/2021/);
+  });
+  it('contracciones: "mediría el" no se convierte en "mediríal"', () => {
+    expect(contracciones('donde mediría el árbol, va a el lote')).toBe('donde mediría el árbol, va al lote');
+  });
+});

@@ -158,3 +158,82 @@ Nota: los sensores actuales de la granja no miden la humedad relativa del aire n
 
 Este ejemplo solo aplica si se conoce la humedad relativa del aire. Los sensores actuales miden la humedad del suelo, que no se usa para estimar el riesgo de enfermedades fungosas.
 ```
+
+## 8. reglas/4_CONSULTAS_BD.md
+
+**Motivo:** La regla pedía consultar la humedad relativa en la base; los sensores registrados son temperatura, humedad (del suelo) y pH.
+
+**Evidencia:** BD: `sensores` tipos TEMPERATURA, HUMEDAD y PH en los dispositivos 1 (Lote 1) y 2 (Norte A); documento del módulo de sensores: humedad del suelo.
+
+**Antes:**
+
+```text
+- Temperatura.
+- Humedad relativa.
+- Fecha de la medición.
+- Hora del registro.
+- Lote donde fue tomada la lectura.
+```
+
+**Después:**
+
+```text
+- Temperatura.
+- Humedad del suelo.
+- pH (sin rango validado).
+- Fecha de la medición.
+- Hora del registro.
+- Lote donde fue tomada la lectura (cada lote tiene su propio circuito de sensores).
+```
+
+## 9. reglas/13_CASOS_DE_USO.md
+
+**Motivo:** El caso de uso CU6 pedía consultar la humedad relativa, que ningún sensor de la granja mide; faltaba el pH, que sí se mide.
+
+**Evidencia:** BD: `sensores` (TEMPERATURA, HUMEDAD, PH). Documento del módulo de sensores (14/11/2026).
+
+**Antes:**
+
+```text
+- Temperatura.
+- Humedad relativa.
+- Humedad del suelo.
+
+### Resultado esperado
+```
+
+**Después:**
+
+```text
+- Temperatura.
+- Humedad del suelo.
+- pH (se muestra sin interpretar).
+
+Los sensores actuales no miden la humedad relativa del aire.
+
+### Resultado esperado
+```
+
+## 10. reglas/5_CONSULTAS_CONOCIMIENTO.md
+
+**Motivo:** Se comparaban los rangos de humedad relativa con los valores de los sensores; esos valores son de humedad del suelo.
+
+**Evidencia:** Documento del módulo de sensores; BD: umbral de HUMEDAD 50 a 90 %, distinto del 65 a 85 % de humedad relativa de la guía.
+
+**Antes:**
+
+```text
+- Temperatura.
+- Humedad relativa.
+
+Posteriormente deberá comparar dichos rangos
+```
+
+**Después:**
+
+```text
+- Temperatura.
+- Humedad relativa (solo cuando se conozca por otra vía: los sensores actuales miden la humedad del suelo).
+
+Posteriormente deberá comparar dichos rangos
+```

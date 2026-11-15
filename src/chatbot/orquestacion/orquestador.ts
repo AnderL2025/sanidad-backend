@@ -21,6 +21,7 @@ import { conArticulo, EntradaPlan, gramatica } from './plan-comun';
 import { menuLote, periodo, planComparacion, planEstadoGeneral, planEstadoLote, planFrecuencia, planHistorial, planLabores, planTendencias } from './plan-lote';
 import { planQueEstaSeco, planRiesgo, planSensores, planSueloSeco, variablesPedidas } from './plan-sensores';
 import { planFuncionamiento, planGranja } from './plan-granja';
+import { pasoHallazgo, planHallazgo } from './plan-hallazgo';
 import { descripcionColoquial, guiado, nombreDesconocido, nombrePopularUsado, planConversacion, planGuia, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planOpciones, planSintomas, planTrazabilidad } from './plan-tecnico';
 import { construirPeticion } from './prompt';
 import { ResultadoRegla, validarRespuesta } from './validador';
@@ -39,6 +40,10 @@ export interface RespuestaChatbot {
   sugerencias: string[];
   advertencias: string[];
   datos_usados: Record<string, unknown>;
+  /** Hallazgo nuevo: texto listo para copiar y enviar al ingeniero (la app ofrece «Copiar reporte»). */
+  reporte?: string;
+  /** Acciones que la app puede ofrecer; el chatbot nunca crea registros (la persona confirma en el formulario). */
+  acciones?: { tipo: 'registrar_deteccion'; lote_id: number; codigo_planta: string | null }[];
 }
 
 export interface OpcionesOrquestador {
@@ -149,6 +154,12 @@ export class Orquestador {
     if (!seg && !dominio && algunoCoincide(p.normal, (cfgI as { temas_personales?: string[] }).temas_personales ?? [])) {
       const b = nuevoBorrador('fuera_de_dominio', { fija: true, partes: [textos.fuera_de_dominio], datosUsados: { personal: true } });
       return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
+    }
+    // Guía de hallazgo nuevo abierta: el mensaje es la respuesta al paso pendiente (aunque sea corto o con erratas).
+    if (pasoHallazgo(historial) > 0 && !seg && p.normal.split(' ').length <= 14 && !(r.intencion && r.intencion !== 'consulta_tecnica' && r.intencion !== 'hallazgo_nuevo' && (r.puntajes[r.intencion] ?? 0) >= 6)) {
+      const ent0: EntradaPlan = { kb, textos, pregunta: p, intencion: r, entidad, termino, lote: enTexto.lote ?? null, lotes, historial, datos: null, ahora };
+      if (pasoHallazgo(historial) === 4) await this.conDatos(ent0, { afectaciones: true, sensores: true });
+      return this.cerrar(kb, planHallazgo(ent0), mensaje, historial, [], ent0.datos, t0, extra);
     }
     // Respuesta a una pregunta de aclaración pendiente («¿Te refieres a…?» → «Me refiero a las condiciones climáticas»):
     // se interpreta junto con la pregunta anterior y nunca como fuera de tema.
@@ -296,6 +307,8 @@ export class Orquestador {
       case 'granja':
         await this.conDatos(ent, { sensores: true });
         return planGranja(ent);
+      case 'hallazgo_nuevo':
+        return planHallazgo(ent);
       case 'riesgo':
         await this.conDatos(ent, { sensores: true, afectaciones: !!ent.lote });
         return planRiesgo(ent);
@@ -440,7 +453,7 @@ export class Orquestador {
     // Lenguaje para quien recién aprende: sin jerga y, la primera vez, el término técnico explicado (texto de la base).
     const lng: AjustesLenguaje = kb.ajustes.lenguaje ?? {};
     respuesta = sinJerga(respuesta, lng);
-    const yaDefinido = b.intencion === 'glosario' || b.fija || b.menu;
+    const yaDefinido = b.intencion === 'glosario' || b.fija || b.menu || !!b.datosUsados.sinExplicar;
     if (!yaDefinido && origen !== 'limitacion_segura') {
       // En una definición no se explica el término definido (la respuesta ya lo hace), pero sí otro que aparezca.
       const definido = b.aspecto === 'definicion' && b.entidad ? ` ${b.entidad.nombreCompleto}` : '';
@@ -472,6 +485,8 @@ export class Orquestador {
       sugerencias: b.sugerencias.map(gramatica),
       advertencias: [...new Set([...b.advertencias, ...b.limitaciones])],
       datos_usados,
+      ...(typeof b.datosUsados.reporte === 'string' ? { reporte: b.datosUsados.reporte } : {}),
+      ...(b.datosUsados.accion_registrar ? { acciones: [{ tipo: 'registrar_deteccion', ...(b.datosUsados.accion_registrar as { lote_id: number; codigo_planta: string | null }) }] } : {}),
     };
   }
 }

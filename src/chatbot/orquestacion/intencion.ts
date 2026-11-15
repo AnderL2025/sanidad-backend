@@ -2,7 +2,7 @@ import { algunoCoincide, coincide, PreguntaComprendida } from './comprension';
 
 export const INTENCIONES = [
   'saludo', 'cierre', 'fuera_de_dominio', 'trazabilidad', 'conversacion', 'glosario', 'frecuencia_aplicaciones',
-  'labores_pendientes', 'historial_lote', 'estado_lote', 'estado_general', 'comparacion_lotes', 'tendencias', 'riesgo', 'sensores_funcionamiento', 'granja', 'sensores', 'consulta_tecnica',
+  'labores_pendientes', 'historial_lote', 'estado_lote', 'estado_general', 'comparacion_lotes', 'tendencias', 'riesgo', 'hallazgo_nuevo', 'sensores_funcionamiento', 'granja', 'sensores', 'consulta_tecnica',
 ] as const;
 export type Intencion = (typeof INTENCIONES)[number];
 export type Aspecto = 'sintomas' | 'tratamiento' | 'prevencion' | 'definicion' | 'causas' | 'registros';

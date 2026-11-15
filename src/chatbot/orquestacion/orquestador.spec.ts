@@ -801,3 +801,27 @@ describe('compuerta de dominio y comprensión (consolidado, Fase 1)', () => {
     expect(r.respuesta).not.toMatch(/\d\.\d+ °C/);
   });
 });
+
+describe('hallazgo nuevo (consolidado, Fase 2)', () => {
+  it('guía de 4 pasos → opciones cercanas sin confirmar, pasos seguros, ingeniero y reporte; nunca registra', async () => {
+    const h: Turno[] = [];
+    const paso = async (m: string) => {
+      const r = await preguntar(m, { historial: [...h] });
+      h.push({ rol: 'usuario', texto: m }, { rol: 'asistente', texto: r.respuesta, sugerencias: r.sugerencias });
+      return r;
+    };
+    const r1 = await paso('Encontré un bicho que no conozco');
+    expect(r1.intencion).toBe('hallazgo_nuevo');
+    expect(r1.respuesta).toMatch(/\(paso 1 de 4\)/);
+    expect((await paso('1')).respuesta).toMatch(/\(paso 2 de 4\)/);
+    expect((await paso('3')).respuesta).toMatch(/\(paso 3 de 4\)/);
+    expect((await paso('2 plantas del Lote 1')).respuesta).toMatch(/\(paso 4 de 4\)/);
+    const r = await paso('Desde hoy');
+    expect(r.respuesta).toMatch(/puede que sea algo que no tengo registrado|No se parece a nada de lo que tengo registrado/);
+    expect(r.respuesta).toMatch(/no apliques ningún producto hasta que el ingeniero lo confirme/);
+    expect(r.respuesta).toMatch(/conviene que lo revise el ingeniero/);
+    expect(r.reporte).toMatch(/Lote: Lote 1 \(T001-L1\)/);
+    expect(r.reporte).toMatch(/NO confirmados/);
+    expect(r.acciones?.[0]).toMatchObject({ tipo: 'registrar_deteccion', lote_id: 1 });
+  });
+});

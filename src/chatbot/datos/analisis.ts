@@ -35,6 +35,9 @@ export function resumirLote(loteId: number, afs: AfectacionInfo[]): ResumenLote 
   let ultimoSeg: ResumenLote['ultimoSeguimiento'] = null;
   let ultimaInsp: string | null = null;
   for (const a of vigentes) {
+    // La detección misma es una inspección (en la bitácora es la fila raíz y puede no venir en la lista de eventos).
+    const det = diaLocal(a.fechaDeteccion);
+    if (!ultimaInsp || det > ultimaInsp) ultimaInsp = det;
     for (const e of a.eventos) {
       if (e.estado === 'ANULADO') continue;
       const dia = diaLocal(e.fecha);

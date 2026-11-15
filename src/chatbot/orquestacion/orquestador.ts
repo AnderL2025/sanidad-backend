@@ -18,7 +18,7 @@ import { preguntaDelPorQue, tipoSeguimiento, ultimaPregunta, ultimaPreguntaReal 
 import { AjustesIntenciones, clasificarIntencion, Intencion } from './intencion';
 import { limpiarTextoKb } from './kb-consultas';
 import { conArticulo, EntradaPlan, gramatica } from './plan-comun';
-import { menuLote, periodo, planComparacion, planEstadoGeneral, planEstadoLote, planFrecuencia, planHistorial, planLabores, planTendencias } from './plan-lote';
+import { menuLote, periodo, planComparacion, planEstadoGeneral, planEstadoLote, planFrecuencia, planHistorial, planInspeccion, planLabores, planTendencias } from './plan-lote';
 import { planQueEstaSeco, planRiesgo, planSensores, planSueloSeco, variablesPedidas } from './plan-sensores';
 import { planFuncionamiento, planGranja } from './plan-granja';
 import { pasoHallazgo, planHallazgo } from './plan-hallazgo';
@@ -309,6 +309,9 @@ export class Orquestador {
         return planGranja(ent);
       case 'hallazgo_nuevo':
         return planHallazgo(ent);
+      case 'inspeccion':
+        await this.conDatos(ent, { comparacion: true });
+        return planInspeccion(ent);
       case 'riesgo':
         await this.conDatos(ent, { sensores: true, afectaciones: !!ent.lote });
         return planRiesgo(ent);
@@ -482,7 +485,8 @@ export class Orquestador {
       respuesta: gramatica(respuesta),
       intencion: b.intencion,
       fuentes: b.fuentes,
-      sugerencias: b.sugerencias.map(gramatica),
+      // Después de una respuesta, máximo 2 sugerencias del mismo tema (los menús y los pasos con opciones van completos).
+      sugerencias: (b.menu || b.datosUsados.aclaracion ? b.sugerencias : b.sugerencias.slice(0, 2)).map(gramatica),
       advertencias: [...new Set([...b.advertencias, ...b.limitaciones])],
       datos_usados,
       ...(typeof b.datosUsados.reporte === 'string' ? { reporte: b.datosUsados.reporte } : {}),

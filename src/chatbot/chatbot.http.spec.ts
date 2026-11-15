@@ -75,6 +75,14 @@ describe('POST /api/v1/chatbot/preguntas', () => {
     expect(r.body.fuentes[0]).toMatchObject({ tipo: 'conocimiento', archivo: '02_ENFERMEDADES.md' });
   });
 
+  it('GET sugerencias: hasta 4, etiquetas cortas, solo lectura y con sesión', async () => {
+    const r = await request(app.getHttpServer()).get('/api/v1/chatbot/sugerencias?lote_id=1').set('Authorization', 'Bearer estudiante-1').expect(200);
+    expect(r.body.sugerencias.length).toBeGreaterThan(0);
+    expect(r.body.sugerencias.length).toBeLessThanOrEqual(4);
+    for (const s of r.body.sugerencias) expect(s.texto.length).toBeLessThanOrEqual(28);
+    await request(app.getHttpServer()).get('/api/v1/chatbot/sugerencias').expect(401);
+  });
+
   it('acepta historial y lote_id', async () => {
     const r = await request(app.getHttpServer())
       .post('/api/v1/chatbot/preguntas')

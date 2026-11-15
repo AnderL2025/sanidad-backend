@@ -1,6 +1,7 @@
 import { normalizar } from '../conocimiento/texto';
 import { diaLocal, diasEntre, fechaCorta, sumarDias } from '../datos/fechas';
 import { AfectacionInfo, TareaHistorial } from '../datos/tipos';
+import { resumirLote } from '../datos/analisis';
 import { Borrador, nuevoBorrador } from './borrador';
 import { algunoCoincide, coincide } from './comprension';
 import { Intencion } from './intencion';
@@ -488,3 +489,33 @@ export function loMasUrgente(activas: AfectacionInfo[], nombreLote: (id: number)
   return `${sinGraves}Lo más urgente son las ${sev[1]}; conviene empezar por ${abiertas.length ? 'las que siguen abiertas' : 'las más antiguas'}: ${unirLista(sel.map(enLote))}.`;
 }
 
+
+/**
+ * «¿Qué lote debo inspeccionar?»: días desde la última inspección (detección o seguimiento) de cada lote, comparados con
+ * el plazo de la Alerta 3 de la base («más de 7 días desde el último monitoreo»). Sin inventar plazos.
+ */
+export function planInspeccion(ent: EntradaPlan): Borrador {
+  const b = nuevoBorrador('inspeccion');
+  const afs = ent.datos?.afectaciones ?? [];
+  const s = seccionPorEtiqueta(ent, 'alerta 3');
+  const dias = s ? Number(/m[aá]s de (\d+) d[ií]as/i.exec(s.texto)?.[1] ?? NaN) : NaN;
+  if (s) citar(b, [s]);
+  citarDatos(b, 'Bitácora fitosanitaria de todos los lotes');
+  const filas = ent.lotes
+    .filter((l) => l.estado === 'ACTIVO' && (!ent.lote || l.id === ent.lote.id))
+    .map((l) => ({ l, r: resumirLote(l.id, afs) }))
+    .map(({ l, r }) => ({ l, ultima: r.ultimaInspeccion, dias: r.ultimaInspeccion ? diasEntre(r.ultimaInspeccion, ent.ahora) : null }));
+  const nombre = (l: { nombre: string }) => (/^lote\b/i.test(l.nombre) ? `el ${l.nombre}` : l.nombre);
+  const pendientes = filas.filter((f) => f.dias != null && Number.isFinite(dias) && f.dias > dias).sort((a, c) => c.dias! - a.dias!);
+  if (pendientes.length) {
+    b.partes.push(
+      `${pendientes.length === 1 ? 'Conviene inspeccionar' : 'Conviene inspeccionar primero'} ${unirLista(pendientes.map((f) => `${nombre(f.l)} (${f.dias} días sin inspección; la última fue el ${fechaCorta(f.ultima!)})`))}. La guía recomienda una nueva inspección cuando pasan más de ${dias} días desde el último monitoreo.`,
+    );
+  } else if (Number.isFinite(dias)) b.partes.push(`Ningún lote con registros pasa de ${dias} días sin inspección.`);
+  const sin = filas.filter((f) => f.dias == null).map((f) => nombre(f.l));
+  if (sin.length) b.partes.push(`${unirLista(sin).replace(/^el/, 'El')} no ${sin.length === 1 ? 'tiene' : 'tienen'} inspecciones registradas en Sanidad.`);
+  b.hechos.push(...filas.map((f) => `${f.l.nombre} | última inspección ${f.ultima ? fechaCorta(f.ultima) : 'ninguna'} | ${f.dias ?? '-'} días`));
+  b.sinCierre = true;
+  b.sugerencias = pendientes[0] ? [`Estado ${delLote(pendientes[0].l.nombre)}`] : [];
+  return b;
+}

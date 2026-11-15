@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Post, Req, UnprocessableEntityException, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query, Req, UnprocessableEntityException, UseGuards } from '@nestjs/common';
 import { Roles } from '../auth/guards/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { SesionGuard } from '../auth/guards/sesion.guard';
@@ -22,6 +22,16 @@ export class ChatbotController {
   @UseGuards(LimiteChatbotGuard)
   preguntar(@Body() dto: PreguntaDto, @Req() req: any) {
     return this.chatbot.responder(dto, req.authHeader);
+  }
+
+  /**
+   * Sugerencias de inicio (hasta 4) calculadas con los datos de la BD: labores atrasadas, plantas graves, sensores fuera
+   * de rango o desactualizados, lotes sin inspección. Solo lectura, sin modelo, caché de 60 s por lote.
+   */
+  @Get('sugerencias')
+  sugerencias(@Query('lote_id') loteId: string | undefined, @Req() req: any) {
+    const id = loteId && /^\d+$/.test(loteId) ? Number(loteId) : null;
+    return this.chatbot.sugerencias(id, req.authHeader);
   }
 
   /** Vuelve a leer conocimiento/ y reglas/ sin reiniciar el servidor. Si un archivo está roto, sigue la versión anterior. */

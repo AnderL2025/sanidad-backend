@@ -578,3 +578,58 @@ describe('lenguaje y nombres comunes (pulido 2, Fase 3)', () => {
     expect(pulir('- **Malatión**: insecticida\n  - Dosis: 20 cc\n  - Cuándo: al ver la plaga', {}, 'tu')).toBe('- Malatión: insecticida; dosis: 20 cc; cuándo: al ver la plaga');
   });
 });
+
+describe('razonar y guiar con prudencia (pulido 2, Fase 4)', () => {
+  const turno = (u: string, r: any): Turno[] => [{ rol: 'usuario', texto: u }, { rol: 'asistente', texto: r.respuesta, sugerencias: r.sugerencias }];
+  it('síntomas: hipótesis en orden, una sola pregunta y la recomendación del ingeniero una vez', async () => {
+    const r = await preguntar('Tengo manchas negras en las hojas.');
+    expect(r.respuesta).toMatch(/(lo más probable es|Puede ser) la (alternariosis|antracnosis)/);
+    expect(r.respuesta).toMatch(/También podría ser/);
+    expect(r.respuesta.match(/conviene que lo revise el ingeniero/g)?.length).toBe(1);
+    expect(r.respuesta.match(/\?/g)?.length).toBe(1);
+    expect(r.respuesta).not.toMatch(/Difenoconazol/);
+  });
+  it('guía paso a paso: dónde → qué → orientación (máximo 3 pasos)', async () => {
+    const r1 = await preguntar('Mi planta está mal');
+    expect(r1.sugerencias[0]).toBe('Lo veo en el fruto');
+    const h1 = turno('Mi planta está mal', r1);
+    const r2 = await preguntar('1', { historial: h1 });
+    expect(r2.respuesta).toMatch(/Entiendo, lo ves en el fruto/);
+    const h2 = [...h1, ...turno('1', r2)];
+    const r3 = await preguntar('2', { historial: h2 });
+    expect(r3.respuesta).toMatch(/perforador del fruto|avispa de la guanábana/);
+    expect(r3.respuesta).not.toMatch(/picudo/);
+    expect(r3.respuesta).toMatch(/conviene que lo revise el ingeniero/);
+  });
+  it('"sí" acepta la última oferta', async () => {
+    const r1 = await preguntar('¿Cómo prevengo la antracnosis?');
+    const r2 = await preguntar('sí', { historial: turno('¿Cómo prevengo la antracnosis?', r1) });
+    expect(r2.datos_usados.seguimiento).toBeDefined();
+    expect(r2.datos_usados.entidad).toBe('Antracnosis');
+  });
+  it('"¿y en el otro lote?" repite la pregunta en el otro lote con circuito', async () => {
+    const r1 = await preguntar('¿Cuál es la temperatura de Norte A?');
+    const r2 = await preguntar('¿y en el otro lote?', { historial: turno('¿Cuál es la temperatura de Norte A?', r1) });
+    expect(r2.intencion).toBe('sensores');
+    expect(r2.datos_usados.lote === null || r2.datos_usados.menu === true || /Lote/.test(r2.respuesta)).toBe(true);
+  });
+  it('"explícamelo más fácil" responde más corto', async () => {
+    const r1 = await preguntar('¿Qué es la fumagina?');
+    const r2 = await preguntar('explícamelo más fácil', { historial: turno('¿Qué es la fumagina?', r1) });
+    expect(r2.respuesta.split(/\s+/).length).toBeLessThanOrEqual(r1.respuesta.split(/\s+/).length);
+    expect(r2.datos_usados.seguimiento).toMatchObject({ tipo: 'mas_facil' });
+  });
+  it('"¿por qué?" después de una lectura vieja explica la sincronización', async () => {
+    const r1 = await preguntar('¿Cómo está la humedad del lote Norte A?');
+    const r2 = await preguntar('¿por qué?', { historial: turno('¿Cómo está la humedad del lote Norte A?', r1) });
+    expect(r2.respuesta).toMatch(/sincroniza/);
+  });
+  it('palabra desconocida: lo dice y ofrece lo más parecido', async () => {
+    const r = await preguntar('¿Qué hago con la "fumajina"?');
+    expect(r.respuesta).toMatch(/fumagina|No conozco/);
+  });
+  it('cómo leer una afectación', async () => {
+    const r = await preguntar('¿Qué significa en seguimiento?');
+    expect(r.respuesta).toMatch(/pasa a «en seguimiento» cuando ya tiene un tratamiento/);
+  });
+});

@@ -29,6 +29,12 @@
     "opcion_registros": { "texto": "Registros de {entidad} en {lote}", "aspecto": "registros" }
   },
   "menu_lote": { "pregunta": "¿De qué lote necesita la información? Escriba el número de la opción:", "plantilla": "{consulta} en {lote}" },
+  "como_leer_afectacion": {
+    "nota": "Cómo se lee una afectación (estados calculados por la vista v_fito_afectaciones_estado de db/contrato_sanidad.sql y severidades del contrato con el ERP).",
+    "patrones": ["que significa abierta", "que significa en seguimiento", "que significa resuelta", "que significa anulada", "que es en seguimiento", "que es una afectacion", "como leo una afectacion", "como se lee una afectacion", "que significa la severidad", "estados de una afectacion", "que quiere decir en seguimiento", "que quiere decir abierta"],
+    "texto": "Una afectación es una enfermedad o plaga detectada en una planta. Está «abierta» cuando solo se registró la detección; pasa a «en seguimiento» cuando ya tiene un tratamiento o una reinspección; queda «resuelta» cuando un seguimiento dice que está controlada o que era una falsa alarma; y «anulada» si la detección se anuló. La severidad dice qué tan fuerte es: leve, moderada o severa.",
+    "sugerencias": ["¿Qué plantas tengo enfermas?"]
+  },
   "opcion_sin_menu": "No encuentro opciones anteriores en esta conversación. ¿Podría escribir su consulta completa?",
   "aclaraciones": {
     "nota": "Cuando la pregunta no nombra una enfermedad, plaga o producto y no queda claro qué se busca: una sola pregunta concreta (nunca fragmentos sueltos).",

@@ -13,13 +13,14 @@ import { AjustesLenguaje, explicarTerminos, sinJerga } from './lenguaje';
 import { Borrador, Fuente, nuevoBorrador, textoBase } from './borrador';
 import { algunoCoincide, comprender, valorConUnidad } from './comprension';
 import { contextoPrevio, loteEnTexto, numeroElegido, opcionesPrevias, recortarHistorial, terminoEnTexto, Turno } from './conversacion';
+import { preguntaDelPorQue, tipoSeguimiento, ultimaPregunta, ultimaPreguntaReal } from './seguimiento';
 import { AjustesIntenciones, clasificarIntencion, Intencion } from './intencion';
 import { limpiarTextoKb } from './kb-consultas';
 import { conArticulo, EntradaPlan, gramatica } from './plan-comun';
 import { menuLote, periodo, planComparacion, planEstadoGeneral, planEstadoLote, planFrecuencia, planHistorial, planLabores, planTendencias } from './plan-lote';
 import { planRiesgo, planSensores } from './plan-sensores';
 import { planFuncionamiento, planGranja } from './plan-granja';
-import { descripcionColoquial, nombreDesconocido, nombrePopularUsado, planConversacion, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planOpciones, planSintomas, planTrazabilidad } from './plan-tecnico';
+import { descripcionColoquial, guiado, nombreDesconocido, nombrePopularUsado, planConversacion, planGuia, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planOpciones, planSintomas, planTrazabilidad } from './plan-tecnico';
 import { construirPeticion } from './prompt';
 import { ResultadoRegla, validarRespuesta } from './validador';
 
@@ -92,7 +93,32 @@ export class Orquestador {
       mensaje = opciones[n - 1];
     }
 
+    // Seguimiento: "sí" (acepta la última oferta), "más fácil", "¿por qué?", "¿y en el otro lote?" (Fase 4 del pulido 2).
+    const seg = n == null ? tipoSeguimiento(mensaje) : null;
+    const anterior = ultimaPreguntaReal(historial);
+    if (seg) {
+      const ctxPrevio = contextoPrevio(historial, kb, await this.datos.lotes());
+      const nueva =
+        seg === 'si' ? ultimaPregunta(historial)
+          : seg === 'por_que' ? preguntaDelPorQue(historial, ctxPrevio.entidad ? conArticulo(ctxPrevio.entidad.nombre) : null)
+            : anterior;
+      if (nueva) {
+        extra.seguimiento = { tipo: seg, como: nueva };
+        mensaje = nueva;
+      } else if (seg === 'si') {
+        const b = nuevoBorrador('conversacion', { partes: ['¿Sobre qué quieres que sigamos? Puedes preguntarme por una plaga, una enfermedad, tus lotes o los sensores.'], sinCierre: true });
+        b.sugerencias = ['¿Qué plantas tengo enfermas?', '¿Cómo están los sensores?'];
+        return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
+      }
+    }
+
     const p = comprender(mensaje, kb.ajustes.comprension);
+    // "¿Qué significa «en seguimiento»?": cómo se lee una afectación (estados y severidad del sistema).
+    const leer = textos.como_leer_afectacion;
+    if (leer && algunoCoincide(p.normal, leer.patrones ?? [])) {
+      const b = nuevoBorrador('glosario', { partes: [leer.texto], sinCierre: true, sugerencias: leer.sugerencias ?? [] });
+      return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
+    }
     const lotes = await this.datos.lotes();
     const enTexto = loteEnTexto(mensaje, lotes);
     const previo = contextoPrevio(historial, kb, lotes);
@@ -132,8 +158,33 @@ export class Orquestador {
       if (!entidad && !sintomas && intencion !== 'sensores' && !NECESITA_LOTE.includes(intencion)) intencion = 'fuera_de_dominio';
     }
 
+    // "¿y en el otro lote?": la misma pregunta anterior en el otro lote (si hay uno solo posible; si no, se pregunta cuál).
+    let ambiguos = enTexto.ambiguos;
+    if (seg === 'otro_lote') {
+      const actual = enTexto.lote ?? previo.lote ?? lote;
+      let otros = lotes.filter((l) => l.estado === 'ACTIVO' && l.id !== actual?.id);
+      if (intencion === 'sensores' || intencion === 'riesgo') {
+        const con = new Set((await this.datos.sensores(undefined, 1)).map((s) => s.loteId));
+        otros = otros.filter((l) => con.has(l.id));
+      }
+      if (otros.length === 1) {
+        lote = otros[0];
+        extra.lote_del_historial = undefined;
+        extra.otro_lote = lote.codigo;
+      } else {
+        lote = null;
+        ambiguos = otros;
+        if (!NECESITA_LOTE.includes(intencion) && intencion !== 'sensores') intencion = 'estado_lote';
+        if (intencion === 'sensores') {
+          const b0 = menuLote({ kb, textos, pregunta: p, intencion: r, entidad, termino, lote: null, lotes, historial, datos: null, ahora }, 'sensores', otros);
+          return this.cerrar(kb, b0, mensaje, historial, [], null, t0, extra);
+        }
+      }
+    }
+
     const ent: EntradaPlan = { kb, textos, pregunta: p, intencion: r, entidad, termino, lote, lotes, historial, datos: null, ahora };
-    const b = await this.planificar(ent, intencion, enTexto.ambiguos, e.authHeader, sintomas);
+    const b = await this.planificar(ent, intencion, ambiguos, e.authHeader, sintomas);
+    if (seg === 'mas_facil') b.datosUsados.sencillo = true;
     b.advertencias.unshift(...advertenciasSistema);
     extra.puntajes_intencion = r.puntajes;
     return this.cerrar(kb, b, mensaje, historial, ent.datos?.productosRegistrados ?? [], ent.datos, t0, extra);
@@ -208,7 +259,9 @@ export class Orquestador {
       case 'consulta_tecnica':
       default: {
         const desc = ent.entidad ? null : descripcionColoquial(ent);
-        await this.conDatos(ent, { afectaciones: !!ent.lote || !!desc });
+        // Con síntomas o una descripción se leen todas las afectaciones para conectar con las plantas ya registradas.
+        await this.conDatos(ent, { afectaciones: !!ent.lote || !!desc || sintomas });
+        if (!ent.entidad && guiado(ent) && !sintomas && !desc) return planGuia(ent);
         if (ent.entidad) {
           let aspecto = ent.intencion.aspecto;
           if (!aspecto && ent.lote && loteEnTexto(ent.pregunta.original, ent.lotes).lote) aspecto = 'registros';
@@ -245,6 +298,17 @@ export class Orquestador {
     const textos = kb.ajustes.respuestas;
     const contexto = this.contextoNumerico(kb, b, mensaje, historial);
     // Redactor del sistema (humanizador): respuestas fijas, mock, modelo caído y respaldo validado.
+    // No repetir lo ya dicho en la conversación (el mismo consejo preventivo en dos respuestas seguidas).
+    const dichas = normalizar(historial.filter((t) => t.rol === 'asistente').map((t) => t.texto).join(' '));
+    if (dichas && !b.fija && !b.menu && !extra.seguimiento) {
+      const fijas = new Set<string>((b.datosUsados.protegidas ?? []) as string[]);
+      // Solo se quitan consejos repetidos (sin números): los datos que el usuario vuelve a pedir se dan otra vez.
+      const nuevas = b.partes.filter((x, i) => i === 0 || fijas.has(x) || /\d/.test(x) || !(normalizar(x).length > 60 && dichas.includes(normalizar(x))));
+      if (nuevas.length && nuevas.length < b.partes.length) {
+        extra.partes_ya_dichas = b.partes.length - nuevas.length;
+        b.partes = nuevas;
+      }
+    }
     const humano = humanizar(b, kb.ajustes, mensaje);
     extra.recortada = humano.recortado || undefined;
     let respuesta = humano.texto;
@@ -317,7 +381,8 @@ export class Orquestador {
     respuesta = sinJerga(respuesta, lng);
     const yaDefinido = b.intencion === 'glosario' || b.aspecto === 'definicion' || b.fija || b.menu;
     if (!yaDefinido && origen !== 'limitacion_segura') {
-      const x = explicarTerminos(respuesta, mensaje, historial, lng);
+      // "Explícamelo más fácil": se explica el término aunque ya haya salido antes.
+      const x = b.datosUsados.sencillo ? explicarTerminos(respuesta, '', [], lng) : explicarTerminos(respuesta, mensaje, historial, lng);
       respuesta = x.texto;
       if (x.explicados.length) extra.terminos_explicados = x.explicados;
     }

@@ -153,16 +153,23 @@ export function humanizar(b: Borrador, ajustes: Record<string, any>, clave: stri
   }
 
   // Contenido: cada parte en prosa, hasta el presupuesto de palabras (lo primero siempre entra).
-  const tope = (b.aspecto ? cfg.max_palabras?.[b.aspecto] : undefined) ?? cfg.max_palabras?.[b.intencion] ?? cfg.max_palabras?.por_defecto ?? 90;
+  // "Explícamelo más fácil": solo lo esencial.
+  const tope = b.datosUsados.sencillo
+    ? (cfg.max_palabras?.sencillo ?? 50)
+    : ((b.aspecto ? cfg.max_palabras?.[b.aspecto] : undefined) ?? cfg.max_palabras?.[b.intencion] ?? cfg.max_palabras?.por_defecto ?? 90);
   const partes = unirIntroducciones(b.partes.map((p) => bloqueAProsa(p, cfg.conectores)).filter((p) => p.trim()));
   const dentro: string[] = [];
   let usadas = 0;
   let recortado = false;
   // En una aclaración, la última parte son las preguntas: nunca se recortan.
   const protegida = b.datosUsados.aclaracion ? partes.length - 1 : -1;
+  // Frases que nunca se recortan (p. ej. «conviene que lo revise el ingeniero» en un diagnóstico).
+  const fijas = new Set<string>(((b.datosUsados.protegidas ?? []) as string[]).map((x) => bloqueAProsa(x, cfg.conectores)));
   for (const [i, p] of partes.entries()) {
     const n = palabras(p);
-    if (!dentro.length || usadas + n <= tope || b.menu || i === protegida) {
+    // Una vez que algo no cabe, lo que sigue tampoco entra (salvo lo protegido): así no queda «También podría ser…»
+    // sin la primera opción.
+    if (b.menu || i === protegida || fijas.has(p) || !dentro.length || (!recortado && usadas + n <= tope)) {
       dentro.push(p);
       usadas += n;
     } else recortado = true;

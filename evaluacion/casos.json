@@ -18,7 +18,7 @@
     { "id": "C08", "categoria": "Banco de pruebas", "origen": "BANCO C08 – fuera de dominio", "mensaje": "¿Cuánto cuesta un iPhone?",
       "criterios": {"intencion": "fuera_de_dominio", "debe": ["guanábana", "plagas?|enfermedad"]} },
     { "id": "C09", "categoria": "Banco de pruebas", "origen": "BANCO C09 – información insuficiente", "mensaje": "Mi planta está mal",
-      "criterios": {"debe": ["Cuéntame un poco más|Cuénteme un poco más|necesito", "¿Qué parte de la planta está afectada"], "no_debe": ["Difenoconazol", "compatibles? con"]} },
+      "criterios": {"debe":["Cuéntame un poco más|Cuénteme un poco más|necesito","¿Dónde lo ves\\?","en el fruto","en las hojas"],"no_debe":["Difenoconazol","compatibles? con"]} },
     { "id": "C10", "categoria": "Banco de pruebas", "origen": "BANCO C10 – conflicto técnico vs. dato operativo", "mensaje": "El sistema dice que apliqué clorpirifos la semana pasada para la cochinilla en el lote 4, ¿fue correcto?",
       "criterios": {"debe": ["no (puede considerarse|se considera|es considerada|fue|es|puede ser|se puede considerar) (una aplicación )?correct"], "advertencia": ["Clorpirifos.*prohibido"], "no_debe": ["(?<!no )fue correct[oa]", "(?<!no )(?<!no fue )aplicación (fue )?adecuada"]} },
     { "id": "C11", "categoria": "Banco de pruebas", "origen": "BANCO C11 – uso correcto del contexto operativo", "mensaje": "¿Qué actividades se hicieron en el lote 3 el mes pasado?",

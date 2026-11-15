@@ -65,6 +65,7 @@
     "sintomas": ["sintoma*", "como identific*", "como reconoc*", "como se ve", "senales", "como saber si"],
     "tratamiento": ["que aplico", "que hago con", "que hago contra", "que hago para", "producto*", "controlar", "controlo", "como controlo", "como manejo", "manejo de", "control de", "combat*", "tratamiento", "tratar", "fungicida", "insecticida", "dosis", "que uso", "que le echo", "que se utiliza", "que utilizan", "que aplicar", "como elimino", "aplicar", "puedo usar", "puedo aplicar", "sirve para", "sirve el", "sirve la"],
     "prevencion": ["prevenir", "prevencion", "prevengo", "evitar", "preventiv*"],
+    "causas": ["por que aparece", "por que sale", "por que le da", "por que se produce", "que la causa", "que lo causa", "que las causa", "de donde viene"],
     "definicion": ["que es", "que son", "explica*", "informacion sobre", "hablame", "en que consiste", "cuentame"]
   },
   "palabras_sintoma": ["mancha*", "perforacion*", "orificio*", "agujero*", "hueco*", "secamiento", "seca*", "necrosis", "pudricion", "podrid*", "caida", "se caen", "amarill*", "polvillo", "hollin", "negro", "negra", "negras", "negros", "blanco", "blanca", "harinos*", "galeria*", "aserrin", "marchit*", "deform*", "lesion*", "insecto*", "larva*", "hormiga*", "bicho*", "gusano*", "exudado", "goma", "quemad*"],

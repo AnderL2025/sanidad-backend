@@ -88,5 +88,6 @@ export function ultimoMensajeUsuario(historial: Turno[]): string | null {
 /** ¿El asistente terminó su último turno con preguntas aclaratorias? */
 export function asistentePreguntoAntes(historial: Turno[]): boolean {
   const u = [...historial].reverse().find((t) => t.rol === 'asistente');
-  return !!u && (u.texto.match(/\?/g) ?? []).length >= 2;
+  // Desde el pulido 2 se hace una sola pregunta a la vez: basta con que el último turno termine preguntando.
+  return !!u && ((u.texto.match(/\?/g) ?? []).length >= 2 || /\?\s*$/.test(u.texto.trim()));
 }

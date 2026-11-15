@@ -15,11 +15,13 @@ const SECCIONES: Record<string, Record<Exclude<Aspecto, 'registros'>, string[]>>
     sintomas: ['Síntomas', 'Órganos afectados', 'Condiciones favorables'],
     prevencion: ['Prácticas preventivas', 'Control cultural', 'Control biológico'],
     tratamiento: ['Control cultural', 'Control biológico', 'Control químico', 'Tratamiento recomendado'],
+    causas: ['Condiciones favorables'],
   },
   PRODUCTO: {
     definicion: ['Tipo de producto', 'Ingrediente activo', 'Ingredientes activos', 'Grupo químico', 'Modo de acción', 'Enfermedades que controla', 'Enfermedades que ayuda a prevenir', 'Plagas que controla', 'Plaga que controla', 'Dosis confirmada en la granja', 'Frecuencia de aplicación', 'Forma de aplicación', 'Recomendaciones', 'Compatibilidad'],
     sintomas: [],
     prevencion: ['Recomendaciones', 'Compatibilidad'],
+    causas: [],
     tratamiento: ['Tipo de producto', 'Ingrediente activo', 'Ingredientes activos', 'Dosis confirmada en la granja', 'Frecuencia de aplicación', 'Forma de aplicación', 'Momento de aplicación', 'Recomendaciones', 'Compatibilidad'],
   },
   PRACTICA: {
@@ -27,6 +29,7 @@ const SECCIONES: Record<string, Record<Exclude<Aspecto, 'registros'>, string[]>>
     sintomas: [],
     prevencion: ['Descripción', 'Recomendaciones', 'Métodos utilizados', 'Momento recomendado', 'Beneficios'],
     tratamiento: ['Descripción', 'Recomendaciones', 'Métodos utilizados', 'Momento recomendado'],
+    causas: ['Descripción', 'Beneficios'],
   },
 };
 
@@ -196,6 +199,7 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
       sintomas: `Así se reconoce ${conArticulo(e.nombre)}:`,
       prevencion: `Para prevenir ${conArticulo(e.nombre)}:`,
       tratamiento: '',
+      causas: `${nombreEnFrase(e).replace(/ \(.*\)$/, '')} aparece sobre todo por esto:`,
     };
     if (intro[aspecto]) b.partes.push(intro[aspecto]);
     b.partes.push(...renderSecciones(ss, aspecto === 'definicion'));
@@ -225,7 +229,7 @@ export function productosNoRegistrados(ent: EntradaPlan): string[] {
 export function planSintomas(ent: EntradaPlan): Borrador {
   const t = ent.textos;
   const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote, aspecto: 'sintomas' });
-  const previo = asistentePreguntoAntes(ent.historial) ? ultimoMensajeUsuario(ent.historial) : null;
+  const previo = asistentePreguntoAntes(ent.historial) || guiado(ent) ? ultimoMensajeUsuario(ent.historial) : null;
   const consulta = [previo, ent.pregunta.expandido].filter(Boolean).join(' ');
   const res = ent.kb.recuperador.buscar(consulta, { categorias: ['ENFERMEDAD', 'PLAGA'], limite: 25 });
   const sintomaticos = res.filter((r) => r.fragmento.secciones.some((s) => /sintoma|organos afectados|consecuencia/.test(normalizar(s.etiqueta))));
@@ -246,9 +250,21 @@ export function planSintomas(ent: EntradaPlan): Borrador {
   const orden = [...porEntidad.entries()].sort((a, c) => c[1] - a[1]);
   const tope = orden[0]?.[1] ?? 0;
   const candidatos = orden.filter(([, p]) => p >= tope * 0.6).slice(0, 3);
-  const entidades = candidatos
+  let entidades = candidatos
     .map(([n]) => ent.kb.entidades.find((e) => e.nombreCompleto === n))
     .filter((e): e is EntidadKb => !!e);
+  // Guía paso a paso: solo quedan las que afectan la parte que dijo el usuario ("lo veo en el fruto").
+  const parte = /en (el fruto|las hojas|el tronco o las ramas|las flores)/i.exec(consulta)?.[1]?.toLowerCase();
+  const raiz: Record<string, string[]> = { 'el fruto': ['fruto'], 'las hojas': ['hoja'], 'el tronco o las ramas': ['tronco', 'rama'], 'las flores': ['flor'] };
+  if (parte && raiz[parte]) {
+    const conParte = entidades.filter((e) => {
+      // «Órganos afectados» manda (los síntomas pueden mencionar consecuencias, p. ej. «menos frutos»).
+      const organos = seccionesDe(ent.kb, e, ['Órganos afectados']);
+      const txt = normalizar((organos.length ? organos : seccionesDe(ent.kb, e, ['Síntomas'])).map((s) => s.texto).join(' '));
+      return raiz[parte].some((r) => new RegExp(`\\b${r}`).test(txt));
+    });
+    if (conParte.length) entidades = conParte;
+  }
   if (!entidades.length) {
     b.partes.push('Lo que describe no coincide con ninguna enfermedad o plaga que yo tenga registrada.');
     b.partes.push(t.incompleta.texto + '\n' + t.incompleta.preguntas.map((p: string) => `- ${p}`).join('\n'));
@@ -264,35 +280,44 @@ export function planSintomas(ent: EntradaPlan): Borrador {
       ? `Lo que describe puede deberse a varias ${clase}; solo con la descripción no puedo confirmar cuál es.`
       : `Lo que describe coincide con ${nombreConCientifico(entidades[0])}, aunque solo con la descripción no puedo confirmarlo; conviene inspeccionar la planta.`,
   );
-  for (const e of entidades) {
+  // Hipótesis en prosa, de más a menos probable, con lo que se ve según la base (sin afirmar el diagnóstico).
+  entidades.forEach((e, i) => {
     const ss = visibles(ent, seccionesDe(ent.kb, e, ['Síntomas'])).slice(0, 1);
     citar(b, ss);
-    const probable = e === entidades[0] && nivel !== 'baja' ? 'Lo más probable es' : 'Podría ser';
-    const conCientifico = nombreConCientifico(e);
-    b.partes.push(`${probable} ${conArticulo(e.nombre)}${conCientifico.slice(e.nombre.length)}:\n${ss.length ? comoLista(ss[0].texto, 4) : '- Sin síntomas registrados.'}`);
+    const que = ss.length ? sintomasBreves(ss[0].texto, i === 0 ? 3 : 2) : null;
+    const quien = conArticulo(e.nombre);
+    const inicio = i === 0 ? (nivel !== 'baja' ? `Por lo que cuentas, lo más probable es ${quien}` : `Puede ser ${quien}`) : i === 1 ? `También podría ser ${quien}` : `O ${quien}`;
+    b.partes.push(`${inicio}${que ? `: ${que}` : ''}.`);
+  });
+  // Conectar con las plantas ya registradas (sin confirmar nada por eso).
+  const regs = (ent.datos?.afectaciones ?? []).filter((a) => (a.estado === 'ABIERTA' || a.estado === 'EN_SEGUIMIENTO') && entidades.some((e) => normalizar(a.nombre) === normalizar(e.nombre)));
+  const protegidas = [INGENIERO];
+  if (regs.length) {
+    const r0 = regs[0];
+    const ya = `En tus lotes ya hay ${r0.nombre.toLowerCase()} registrada en la planta ${r0.planta}; quizá sea una de esas plantas.`;
+    b.partes.push(/^(el|los) /.test(conArticulo(r0.nombre)) ? ya.replace(' registrada ', ' registrado ') : ya);
+    protegidas.push(b.partes[b.partes.length - 1]);
+    b.hechos.push(...regs.map((a) => lineaAfectacion(a)));
+    b.registradas.push(...regs.map((a) => a.nombre));
   }
+  b.partes.push(INGENIERO);
+  b.datosUsados.protegidas = protegidas;
   const n = ent.pregunta.expandido;
   const clave = coincide(n, 'perforacion*') || coincide(n, 'orificio*') ? 'perforacion' : coincide(n, 'mancha*') ? 'mancha' : coincide(n, 'secamiento') || coincide(n, 'seca*') ? 'secamiento' : algunoCoincide(n, ['insecto*', 'larva*', 'bicho*', 'hormiga*']) ? 'insecto' : 'general';
-  if (!previo) {
-    b.partes.push(`Para orientarle mejor: ${(t.preguntas_sintomas[clave] ?? t.preguntas_sintomas.general).slice(0, 3).join(' ')}`);
+  if (!previo && !guiado(ent)) {
+    // Una sola pregunta, la que más distingue (la primera de la lista curada para ese síntoma).
+    b.partes.push((t.preguntas_sintomas[clave] ?? t.preguntas_sintomas.general)[0]);
     b.datosUsados.aclaracion = true;
-    b.cierre = null;
-  } else {
-    b.partes.push('Lo recomendable es hacer una inspección para confirmarlo y registrarla en Sanidad.');
-    b.cierre = t.cierres.sintomas;
   }
+  b.cierre = null;
+  b.sinCierre = true;
   b.sugerencias = entidades.slice(0, 2).map((e) => `Síntomas de ${conArticulo(e.nombre)}`);
   return b;
 }
 
 export function planIncompleta(ent: EntradaPlan): Borrador {
-  const t = ent.textos.incompleta;
-  const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote });
-  // Máximo 3 preguntas, en una sola frase y sin repetir la misma idea (caso «Mi planta está mal»).
-  b.partes.push(`${t.texto} ${t.preguntas.slice(0, 3).join(' ')}`);
-  b.cierre = t.cierre ?? null;
-  b.datosUsados.aclaracion = true;
-  return b;
+  // Una pregunta a la vez, con opciones sencillas (Fase 4 del pulido 2): primero, dónde lo ve.
+  return planGuia(ent);
 }
 
 /** ¿El usuario nombra algo concreto (enfermedad o plaga) que no está en la base de conocimientos? */
@@ -305,8 +330,32 @@ export function nombreDesconocido(ent: EntradaPlan): boolean {
   return !!entreComillas || algunoCoincide(texto, cfg.pistas_nombre ?? []);
 }
 
+/** La enfermedad o plaga cuyo nombre más se parece a una palabra desconocida ("antracnoss" → antracnosis). */
+export function masParecida(ent: EntradaPlan): { palabra: string; entidad: EntidadKb } | null {
+  const desconocidos = ent.kb.recuperador.terminosDesconocidos(ent.pregunta.sinModismos).filter((w) => w.length >= 5);
+  let mejor: { palabra: string; entidad: EntidadKb; d: number } | null = null;
+  for (const w of desconocidos) {
+    for (const e of ent.kb.entidades.filter((x) => x.tipo === 'ENFERMEDAD' || x.tipo === 'PLAGA')) {
+      for (const tok of e.alias.flatMap((a) => a.split(' ')).filter((x) => x.length >= 5)) {
+        const d = distancia(w, tok, 2);
+        if (d <= 2 && (!mejor || d < mejor.d)) mejor = { palabra: w, entidad: e, d };
+      }
+    }
+  }
+  return mejor ? { palabra: mejor.palabra, entidad: mejor.entidad } : null;
+}
+
 export function planDesconocido(ent: EntradaPlan): Borrador {
   const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote });
+  const parecida = masParecida(ent);
+  if (parecida) {
+    // No entiende la palabra: lo dice y ofrece lo que más se parece (Fase 4 del pulido 2).
+    b.partes.push(`No conozco la palabra «${parecida.palabra}». ¿Te refieres a ${conArticulo(parecida.entidad.nombre)}?`);
+    b.sugerencias = [`Síntomas de ${conArticulo(parecida.entidad.nombre)}`, `Prevención de ${conArticulo(parecida.entidad.nombre)}`];
+    b.datosUsados.aclaracion = true;
+    b.sinCierre = true;
+    return b;
+  }
   b.partes.push(ent.textos.sin_info_entidad);
   b.partes.push('Si observa síntomas en la planta, puede describirlos (por ejemplo, manchas, perforaciones o secamiento y en qué parte aparecen) para compararlos con las enfermedades y plagas registradas.');
   b.cierre = '¿Desea describir los síntomas que observa?';
@@ -482,4 +531,52 @@ export function nombreEnFrase(e: EntidadKb): string {
   const c = e.nombreCientifico && e.nombreCientifico.length <= 40 ? ` (${e.nombreCientifico.replace(/\.$/, '')})` : '';
   const n = conArticulo(e.nombre);
   return `${n.charAt(0).toUpperCase()}${n.slice(1)}${c}`;
+}
+
+/** Recomendación de confirmar con el ingeniero: una vez por respuesta de diagnóstico, nunca como muletilla. */
+export const INGENIERO = 'Para estar seguros, conviene que lo revise el ingeniero o el docente encargado de la granja.';
+
+/** Hasta 3 síntomas de la ficha en una frase ("manchas oscuras en hojas, pudrición de frutos y caída de flores"). */
+export function sintomasBreves(texto: string, max = 3): string {
+  const items = limpiarTextoKb(texto)
+    .split('\n')
+    .map((l) => l.replace(/^\s*[•\-–]\s*/, '').replace(/\.$/, '').trim())
+    .filter(Boolean)
+    .slice(0, max)
+    .map((l) => l.charAt(0).toLowerCase() + l.slice(1));
+  return unirLista(items);
+}
+
+const PARTES_GUIA: [string, string][] = [
+  ['el fruto', 'fruto'],
+  ['las hojas', 'hojas'],
+  ['el tronco o las ramas', 'tronco ramas'],
+  ['las flores', 'flores'],
+];
+
+/** ¿La pregunta es un paso de la guía ("Lo veo en el fruto", "En el fruto: huecos o perforaciones")? */
+export function guiado(ent: EntradaPlan): boolean {
+  return /^(lo veo )?en (el fruto|las hojas|el tronco o las ramas|las flores)\b/i.test(ent.pregunta.original.trim());
+}
+
+/**
+ * Guía paso a paso cuando el usuario no sabe describir el problema (máximo 3 pasos): 1) ¿dónde lo ves?, 2) ¿qué ves?,
+ * 3) orientación (planSintomas). Cada paso reconoce lo ya dicho y ofrece opciones sencillas.
+ */
+export function planGuia(ent: EntradaPlan): Borrador {
+  const t = ent.pregunta.original.trim();
+  const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote });
+  b.datosUsados.aclaracion = true;
+  b.sinCierre = true;
+  const paso2 = /^lo veo en (el fruto|las hojas|el tronco o las ramas|las flores)\.?$/i.exec(t);
+  if (paso2) {
+    const parte = paso2[1].toLowerCase();
+    const opciones = parte === 'las flores' ? ['se caen', 'tienen bichitos dentro'] : parte === 'el tronco o las ramas' ? ['huecos o aserrín', 'algo blanco como algodón', 'se secan'] : ['manchas negras o cafés', 'huecos o perforaciones', 'algo blanco como algodón'];
+    b.partes.push(`Entiendo, lo ves en ${parte}. ¿Qué ves? ${opciones.map((o, i) => `${i + 1}) ${o}`).join(', ')}.`);
+    b.sugerencias = opciones.map((o) => `En ${parte}: ${o}`);
+    return b;
+  }
+  b.partes.push(`${ent.textos.incompleta.texto.replace(/:$/, '.')} ¿Dónde lo ves? ${PARTES_GUIA.map(([p], i) => `${i + 1}) en ${p}`).join(', ')}.`);
+  b.sugerencias = PARTES_GUIA.map(([p]) => `Lo veo en ${p}`);
+  return b;
 }

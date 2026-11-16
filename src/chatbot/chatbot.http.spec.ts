@@ -83,6 +83,16 @@ describe('POST /api/v1/chatbot/preguntas', () => {
     await request(app.getHttpServer()).get('/api/v1/chatbot/sugerencias').expect(401);
   });
 
+  it('GET avisos: frases cortas con la pregunta que lanzan; con sesión', async () => {
+    const r = await request(app.getHttpServer()).get('/api/v1/chatbot/avisos').set('Authorization', 'Bearer estudiante-1').expect(200);
+    expect(Array.isArray(r.body.avisos)).toBe(true);
+    for (const a of r.body.avisos) {
+      expect(Object.keys(a).sort()).toEqual(['lote_id', 'pregunta', 'texto', 'tipo']);
+      expect(a.texto.length).toBeLessThanOrEqual(70);
+    }
+    await request(app.getHttpServer()).get('/api/v1/chatbot/avisos').expect(401);
+  });
+
   it('acepta historial y lote_id', async () => {
     const r = await request(app.getHttpServer())
       .post('/api/v1/chatbot/preguntas')

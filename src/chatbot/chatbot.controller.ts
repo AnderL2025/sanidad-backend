@@ -34,6 +34,21 @@ export class ChatbotController {
     return this.chatbot.sugerencias(id, req.authHeader);
   }
 
+  /**
+   * «Resumen de hoy» de la portada: labores atrasadas, plantas severas sin seguimiento reciente, sensores fuera del rango
+   * configurado o desactualizados y lotes sin inspección (plazos de las alertas de la base). Solo lectura, sin modelo.
+   */
+  @Get('avisos')
+  async avisos(@Query('lote_id') loteId: string | undefined, @Req() req: any) {
+    const id = loteId && /^\d+$/.test(loteId) ? Number(loteId) : null;
+    try {
+      const a = await this.chatbot.avisos(id, req.authHeader);
+      return { avisos: a.slice(0, 6).map(({ tipo, texto, pregunta, lote_id }) => ({ tipo, texto, pregunta, lote_id })) };
+    } catch {
+      return { avisos: [] };
+    }
+  }
+
   /** Vuelve a leer conocimiento/ y reglas/ sin reiniciar el servidor. Si un archivo está roto, sigue la versión anterior. */
   @Post('reindexar')
   @HttpCode(200)

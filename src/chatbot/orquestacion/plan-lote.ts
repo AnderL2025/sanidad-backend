@@ -509,7 +509,7 @@ export function planInspeccion(ent: EntradaPlan): Borrador {
   const pendientes = filas.filter((f) => f.dias != null && Number.isFinite(dias) && f.dias > dias).sort((a, c) => c.dias! - a.dias!);
   if (pendientes.length) {
     b.partes.push(
-      `${pendientes.length === 1 ? 'Conviene inspeccionar' : 'Conviene inspeccionar primero'} ${unirLista(pendientes.map((f) => `${nombre(f.l)} (${f.dias} días sin inspección; la última fue el ${fechaCorta(f.ultima!)})`))}. La guía recomienda una nueva inspección cuando pasan más de ${dias} días desde el último monitoreo.`,
+      `${pendientes.length === 1 ? 'Conviene inspeccionar' : 'Conviene inspeccionar primero'} ${unirLista(pendientes.map((f) => `${nombre(f.l)} (${f.dias} días sin inspección; la última fue el ${fechaCorta(f.ultima!)})`))}. Lo recomendable es hacer una nueva inspección cuando pasan más de ${dias} días desde el último monitoreo.`,
     );
   } else if (Number.isFinite(dias)) b.partes.push(`Ningún lote con registros pasa de ${dias} días sin inspección.`);
   const sin = filas.filter((f) => f.dias == null).map((f) => nombre(f.l));

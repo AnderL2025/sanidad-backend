@@ -3,6 +3,7 @@ import { BaseConocimiento, citaPresente } from '../conocimiento/base-conocimient
 import { explicarTerminos, sinJerga } from './lenguaje';
 import { pulir } from './humanizador';
 import { corregirErratas } from './erratas';
+import { calcularAvisos, diasAlertaInspeccion, sugerenciasDesdeAvisos } from './panel';
 import { numerosEnLetras } from './comprension';
 import { datosDePrueba, HOY } from '../datos/fixtures';
 import { DatosMemoria, FuenteDatosMemoria } from '../datos/fuente-datos.memoria';
@@ -823,5 +824,33 @@ describe('hallazgo nuevo (consolidado, Fase 2)', () => {
     expect(r.reporte).toMatch(/Lote: Lote 1 \(T001-L1\)/);
     expect(r.reporte).toMatch(/NO confirmados/);
     expect(r.acciones?.[0]).toMatchObject({ tipo: 'registrar_deteccion', lote_id: 1 });
+  });
+});
+
+describe('avisos «Resumen de hoy» y sugerencias de inicio (consolidado, Fases 3 y 5)', () => {
+  it('usa los datos reales y los plazos de la base; frases cortas que lanzan una pregunta', async () => {
+    const m = new FuenteDatosMemoria(datosDePrueba());
+    const a = await calcularAvisos(kb, m, m, null, 'Bearer x', HOY);
+    expect(diasAlertaInspeccion(kb)).toBe(7);
+    expect(a.some((x) => x.tipo === 'sensor_fuera_de_rango' && /Lote 4/.test(x.texto))).toBe(true);
+    expect(a.some((x) => x.tipo === 'sensor_desactualizado' && /Norte A/.test(x.texto))).toBe(true);
+    for (const x of a) {
+      expect(x.texto.length).toBeLessThanOrEqual(70);
+      expect(x.pregunta).toMatch(/\?$/);
+    }
+    const s = sugerenciasDesdeAvisos(a, null);
+    expect(s.length).toBeLessThanOrEqual(4);
+    expect(s.some((x) => x.texto === '¿Cómo están los sensores?')).toBe(true);
+    for (const x of s) expect(x.texto.length).toBeLessThanOrEqual(28);
+  });
+  it('sin avisos: sugerencias fijas', () => {
+    expect(sugerenciasDesdeAvisos([], null).map((x) => x.texto)).toEqual(['Mi planta está mal', '¿Qué es la antracnosis?', '¿Qué plantas tengo enfermas?']);
+  });
+  it('cada aviso lanza una pregunta que Anona sabe responder', async () => {
+    for (const q of ['¿Qué lote debo inspeccionar?', '¿Qué plantas están graves?', '¿Qué labores tengo pendientes?', '¿Por qué no hay datos de hoy?']) {
+      const r = await preguntar(q);
+      expect(r.intencion).not.toBe('fuera_de_dominio');
+      expect(fallidas(r)).toEqual([]);
+    }
   });
 });

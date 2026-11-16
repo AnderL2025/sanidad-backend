@@ -14,7 +14,7 @@ import { Borrador, Fuente, nuevoBorrador, textoBase } from './borrador';
 import { algunoCoincide, comprender, numerosEnLetras, valorConUnidad } from './comprension';
 import { corregirErratas } from './erratas';
 import { contextoPrevio, loteEnTexto, numeroElegido, opcionesPrevias, recortarHistorial, terminoEnTexto, Turno } from './conversacion';
-import { preguntaDelPorQue, tipoSeguimiento, ultimaPregunta, ultimaPreguntaReal } from './seguimiento';
+import { loteNuevoEnSeguimiento, preguntaDelPorQue, tipoSeguimiento, ultimaPregunta, ultimaPreguntaReal } from './seguimiento';
 import { AjustesIntenciones, clasificarIntencion, Intencion } from './intencion';
 import { limpiarTextoKb } from './kb-consultas';
 import { conArticulo, EntradaPlan, gramatica } from './plan-comun';
@@ -22,7 +22,7 @@ import { menuLote, periodo, planComparacion, planEstadoGeneral, planEstadoLote, 
 import { planQueEstaSeco, planRiesgo, planSensores, planSueloSeco, variablesPedidas } from './plan-sensores';
 import { planFuncionamiento, planGranja } from './plan-granja';
 import { pasoHallazgo, planHallazgo } from './plan-hallazgo';
-import { descripcionColoquial, guiado, nombreDesconocido, nombrePopularUsado, planConversacion, planGuia, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planOpciones, planSintomas, planTrazabilidad } from './plan-tecnico';
+import { descripcionColoquial, guiado, nombreDesconocido, nombrePopularUsado, planConversacion, planGuia, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planOpciones, planProhibido, planSintomas, planTrazabilidad, restringidosEn } from './plan-tecnico';
 import { construirPeticion } from './prompt';
 import { ResultadoRegla, validarRespuesta } from './validador';
 
@@ -88,6 +88,10 @@ export class Orquestador {
     const historial = recortarHistorial(e.historial, this.op.historialMaxTurnos);
     // Números dichos con letras («lote tres», «cero punto cinco») → dígitos; sirve también para el micrófono.
     let mensaje = numerosEnLetras(e.mensaje.replace(/\s+/g, ' ').trim());
+    // Frases que el micrófono dicta mal («pe hache» → «pH»): se corrigen en el mensaje mismo, antes de todo lo demás.
+    for (const [de, a] of Object.entries((kb.ajustes.comprension as { voz?: Record<string, string> } | undefined)?.voz ?? {})) {
+      mensaje = mensaje.replace(new RegExp(`(^|[^\\p{L}])${de}(?=$|[^\\p{L}])`, 'giu'), `$1${a}`);
+    }
     const extra: Record<string, unknown> = {};
     if (e.sinModelo) extra.sin_modelo = true;
 
@@ -106,10 +110,19 @@ export class Orquestador {
     // Seguimiento: "sí" (acepta la última oferta), "más fácil", "¿por qué?", "¿y en el otro lote?" (Fase 4 del pulido 2).
     const seg = n == null ? tipoSeguimiento(mensaje) : null;
     const anterior = ultimaPreguntaReal(historial);
+    // «¿Y el lote 2?»: la pregunta anterior con el lote nuevo (Fase 8 del consolidado).
+    const loteNuevo = !seg && n == null && anterior ? loteNuevoEnSeguimiento(mensaje) : null;
+    if (loteNuevo && anterior) {
+      const reemplazada = anterior.replace(/\b(?:(?:en|del|de) )?(?:el )?(?:lote\s+\S+?|norte(?:\s+[ab])?)(?=[\s?¿.,!]|$)/i, `el ${loteNuevo}`);
+      const nueva = reemplazada !== anterior ? reemplazada : `${anterior.replace(/[?¿\s]+$/, '')} en el ${loteNuevo}?`;
+      extra.seguimiento = { tipo: 'lote_nuevo', como: nueva };
+      mensaje = nueva;
+    }
     if (seg) {
       const ctxPrevio = contextoPrevio(historial, kb, await this.datos.lotes());
       const nueva =
-        seg === 'cuales' ? '¿Cuáles son las plantas con problemas?'
+        seg === 'relacion' ? (ctxPrevio.entidad ? `¿Por qué aparece ${conArticulo(ctxPrevio.entidad.nombre)}?` : anterior)
+        : seg === 'cuales' ? '¿Cuáles son las plantas con problemas?'
         : seg === 'que_hacer' ? (ctxPrevio.entidad ? `¿Cómo se maneja ${conArticulo(ctxPrevio.entidad.nombre)}?` : anterior)
         : seg === 'si' ? ultimaPregunta(historial)
           : seg === 'por_que' ? preguntaDelPorQue(historial, ctxPrevio.entidad ? conArticulo(ctxPrevio.entidad.nombre) : null)
@@ -153,6 +166,18 @@ export class Orquestador {
     if (algunoCoincide(p.normal, (cfgI as { temas_crisis?: string[] }).temas_crisis ?? [])) {
       const b = nuevoBorrador('fuera_de_dominio', { fija: true, partes: [textos.crisis], datosUsados: { crisis: true } });
       return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
+    }
+    // «Mi gato está enfermo», «tengo fiebre»: el sujeto es un animal o una persona y la frase no nombra planta, lote,
+    // ficha ni cultivo → fuera de tema aunque traiga «enfermo» (Fase 8 del consolidado).
+    const delCultivo = !!entidad || !!termino || !!enTexto.lote || /\b(plantas?|guanaban\w*|cultivo|lotes?|hojas?|frutos?|arbol(es)?|tallos?|raiz|raices|flor(es)?|ramas?)\b/.test(p.normal);
+    if (!delCultivo && algunoCoincide(p.normal, (cfgI as { sujetos_ajenos?: string[] }).sujetos_ajenos ?? [])) {
+      const b = nuevoBorrador('fuera_de_dominio', { fija: true, partes: [textos.fuera_de_dominio], datosUsados: { ajeno: true } });
+      return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
+    }
+    // «¿Puedo usar metilparatión?»: un producto prohibido sin otra ficha nombrada → lo primero, que está prohibido.
+    if (!entidad && restringidosEn({ kb, pregunta: p } as EntradaPlan, mensaje).length) {
+      const ent0: EntradaPlan = { kb, textos, pregunta: p, intencion: r, entidad, termino, lote: enTexto.lote ?? null, lotes, historial, datos: null, ahora };
+      return this.cerrar(kb, planProhibido(ent0), mensaje, historial, [], null, t0, extra);
     }
     if (!seg && !dominio && algunoCoincide(p.normal, (cfgI as { temas_personales?: string[] }).temas_personales ?? [])) {
       const b = nuevoBorrador('fuera_de_dominio', { fija: true, partes: [textos.fuera_de_dominio], datosUsados: { personal: true } });

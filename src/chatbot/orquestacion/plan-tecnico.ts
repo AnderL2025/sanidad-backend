@@ -89,7 +89,7 @@ export function lineaAfectacion(a: AfectacionInfo): string {
   return `- ${a.nombre} en la planta ${a.planta}: detectada el ${fechaCorta(a.fechaDeteccion)}, severidad ${(a.severidad ?? 'sin dato').toLowerCase()}, estado ${est[a.estado] ?? a.estado.toLowerCase()}${a.ultimoResultado ? `, último resultado ${a.ultimoResultado.toLowerCase().replace('_', ' ')}` : ''}.`;
 }
 
-function restringidosEn(ent: EntradaPlan, texto: string): string[] {
+export function restringidosEn(ent: EntradaPlan, texto: string): string[] {
   const lista: { nombre: string }[] = ent.kb.ajustes.validacion?.productos_restringidos ?? [];
   const n = normalizar(texto);
   return lista.filter((r) => n.includes(normalizar(r.nombre))).map((r) => r.nombre);
@@ -240,14 +240,19 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
     b.partes.push(`La guía no dice con qué se puede confundir ${conArticulo(e.nombre)}. Lo que sí puedo darte son sus síntomas, para que los compares con lo que ves; si tienes dudas, que lo confirme el ingeniero o el docente.`);
     b.sugerencias = [`Síntomas de ${conArticulo(e.nombre)}`];
     b.sinCierre = true;
+    // Respuesta fija: sin sección no hay nada que redactar, y el modelo no debe rellenar el hueco (con el modelo real
+    // inventó «manchas negras con halo, pudrición de frutos» para la alternariosis; Fase 8 del consolidado).
+    b.fija = true;
     return b;
   } else if (!ss.length && g === 'PRODUCTO' && aspecto === 'prevencion') {
-    b.partes.push(`La guía no indica qué enfermedades ayuda a prevenir ${e.nombre}. Si quieres, te cuento para qué se usa según la guía.`);
+    b.partes.push(`La guía no indica qué enfermedades ayuda a prevenir ${e.nombre}. Si quieres, te cuento para qué se usa.`);
     b.sugerencias = [`¿Para qué sirve ${e.nombre}?`];
     b.sinCierre = true;
+    b.fija = true;
     return b;
   } else if (!ss.length) {
     b.partes.push(`La guía no trae información de ${aspecto === 'sintomas' ? 'síntomas' : aspecto === 'causas' ? 'cuándo aparece' : 'ese tipo'} para ${e.nombre}.`);
+    b.fija = true; // sin sección: el modelo no debe rellenar el hueco
   } else {
     // «¿Cuándo se aplica X?» sin momento ni frecuencia en la ficha: se dice antes de dar lo que sí recomienda.
     const pideMomento = g === 'PRODUCTO' && aspecto === 'tratamiento' && /\bcuando\b/.test(ent.pregunta.normal);
@@ -256,7 +261,7 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
     const intro: Record<string, string> = {
       definicion: `Le cuento sobre ${nombre}.`,
       sintomas: `Así se reconoce ${conArticulo(e.nombre)}:`,
-      prevencion: g === 'PRODUCTO' ? `Según la guía, ${e.nombre} ayuda a prevenir:` : `Para prevenir ${conArticulo(e.nombre)}:`,
+      prevencion: g === 'PRODUCTO' ? `${e.nombre} ayuda a prevenir:` : `Para prevenir ${conArticulo(e.nombre)}:`,
       tratamiento: '',
       causas: `${nombreEnFrase(e).replace(/ \(.*\)$/, '')} ${/s$/i.test(e.nombre.split(' ')[0]) && !/is$/i.test(e.nombre.split(' ')[0]) ? 'aparecen' : 'aparece'} sobre todo por esto:`,
     };
@@ -273,6 +278,12 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
   avisoProhibidoPreguntado(ent, b);
   b.cierre = t.cierres[aspecto] ?? t.cierres.consulta_tecnica;
   b.sugerencias = (t.sugerencias[aspecto] ?? []).map((s: string) => plantilla(s, { entidad: conArticulo(e.nombre), lote: ent.lote?.nombre ?? 'el lote' }));
+  if (g === 'PRODUCTO') {
+    // Un producto no tiene «síntomas» ni se «previene»: cierre y sugerencias propios de un producto.
+    const corto = e.nombre.replace(/\s+\d+\s*(EC|SC|WP|WG|SL|SP)$/i, '').replace(/\s+spp?\.?$/i, '');
+    b.cierre = '¿Quieres saber para qué se usa o cómo se aplica?';
+    b.sugerencias = [`¿Para qué sirve ${corto}?`, `¿Cómo se aplica ${corto}?`].filter((s) => s.length <= 40);
+  }
   return b;
 }
 
@@ -662,5 +673,15 @@ export function planGuia(ent: EntradaPlan): Borrador {
   }
   b.partes.push(`${ent.textos.incompleta.texto.replace(/:$/, '.')} ¿Dónde lo ves? ${PARTES_GUIA.map(([p], i) => `${i + 1}) en ${p}`).join(', ')}.`);
   b.sugerencias = PARTES_GUIA.map(([p]) => `Lo veo en ${p}`);
+  return b;
+}
+
+/** «¿Puedo usar metilparatión?» sin otra ficha nombrada: primero que está prohibido; luego lo que sí puede orientar. */
+export function planProhibido(ent: EntradaPlan): Borrador {
+  const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote });
+  avisoProhibidoPreguntado(ent, b);
+  b.partes.push('Si me dices qué plaga o enfermedad quieres controlar, te digo qué productos están registrados para ella.');
+  b.sinCierre = true;
+  b.sugerencias = ['¿Qué producto uso para la avispa?', '¿Qué productos están prohibidos?'];
   return b;
 }

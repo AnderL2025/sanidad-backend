@@ -926,3 +926,24 @@ describe('Anona conoce la granja (consolidado, Fase 7)', () => {
     expect((await preguntar('¿Qué es la poscosecha?')).respuesta).not.toMatch(/\bmd\./);
   });
 });
+
+describe('sin sección en la guía, el modelo no rellena el hueco (consolidado, Fase 8)', () => {
+  it('«¿Con qué se confunde…?» no llama al modelo', async () => {
+    const m = new ModeloFalso(['La alternariosis se confunde con manchas negras con halo y pudrición de frutos.']);
+    const r = await preguntar('¿Con qué se confunde la alternariosis?', {}, orq(m));
+    expect(m.llamadas.length).toBe(0);
+    expect(r.respuesta).toMatch(/La guía no dice con qué se puede confundir la alternariosis/);
+    expect(r.respuesta).not.toMatch(/halo|pudrición de frutos/);
+  });
+});
+
+describe('medidas sin respaldo que agregó el modelo real (consolidado, Fase 8)', () => {
+  it.each([
+    ['¿Cómo se trata la antracnosis?', 'Usa difenoconazol. Su uso continuo puede favorecer resistencia; consulta al técnico para rotar con otro modo de acción.', /resistencia|rotar/],
+    ['¿Cómo está la humedad del suelo en el lote 1?', 'Te recomiendo aumentar la frecuencia del riego y revisar que el agua penetre en la zona de raíces.', /frecuencia del riego|zona de ra/],
+  ])('%s: se rechaza y queda el borrador validado', async (q, inventado, patron) => {
+    const m = new ModeloFalso([inventado]);
+    const r = await preguntar(q, {}, orq(m));
+    expect(r.respuesta).not.toMatch(patron);
+  });
+});

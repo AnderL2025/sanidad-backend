@@ -8,6 +8,8 @@ export interface AjustesHumanizador {
   saludo?: string[];
   fuera_de_dominio?: string[];
   personal?: string[];
+  /** Animal o persona enferma: fuera de tema con derivación al veterinario o al médico. */
+  ajeno?: string[];
   inyeccion?: string[];
   despedida?: string[];
   cierres?: Record<string, string[]>;
@@ -183,6 +185,7 @@ export function humanizar(b: Borrador, ajustes: Record<string, any>, clave: stri
     // Temas personales: una frase amable, sin consejos, y vuelta al cultivo. Crisis: texto propio del borrador (ECU 911).
     if (b.intencion === 'fuera_de_dominio' && b.datosUsados.crisis) return fin(b.partes.join('\n\n'));
     if (b.intencion === 'fuera_de_dominio' && b.datosUsados.personal && cfg.personal?.length) return fin(variante(cfg.personal, k)!);
+    if (b.intencion === 'fuera_de_dominio' && b.datosUsados.ajeno && cfg.ajeno?.length) return fin(variante(cfg.ajeno, k)!);
     const fijas: Record<string, string[] | undefined> = { saludo: cfg.saludo, fuera_de_dominio: cfg.fuera_de_dominio, cierre: cfg.despedida };
     const v = variante(fijas[b.intencion], k);
     if (v) return fin(v);

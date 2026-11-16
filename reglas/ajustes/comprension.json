@@ -14,49 +14,182 @@
     "lte": "lote",
     "lot": "lote",
     "offline": "sin internet",
-    "online": "con internet"
+    "online": "con internet",
+    "peache": "ph",
+    "pehache": "ph",
+    "pH": "ph"
   },
   "modismos": [
-    { "frase": "quemando las hojas", "significa": "secamiento necrosis hojas manchas" },
-    { "frase": "hojas quemadas", "significa": "secamiento necrosis hojas manchas" },
-    { "frase": "se estan quemando", "significa": "secamiento necrosis" },
-    { "frase": "cayo el hongo", "significa": "enfermedad fungosa hongo" },
-    { "frase": "le dio hongo", "significa": "enfermedad fungosa hongo" },
-    { "frase": "tiene hongo", "significa": "enfermedad fungosa hongo" },
-    { "frase": "toca fumigar", "significa": "frecuencia aplicacion fumigacion" },
-    { "frase": "fumigar otra vez", "significa": "frecuencia aplicacion fumigacion" },
-    { "frase": "volver a fumigar", "significa": "frecuencia aplicacion fumigacion" },
-    { "frase": "cada cuanto", "significa": "frecuencia intervalo" },
-    { "frase": "bichos", "significa": "insectos plaga" },
-    { "frase": "bicho", "significa": "insecto plaga" },
-    { "frase": "gusano", "significa": "larva" },
-    { "frase": "gusanos", "significa": "larvas" },
-    { "frase": "la mata", "significa": "la planta" },
-    { "frase": "las matas", "significa": "las plantas" },
-    { "frase": "se esta secando", "significa": "secamiento" },
-    { "frase": "se estan secando", "significa": "secamiento" },
-    { "frase": "se pudre", "significa": "pudricion" },
-    { "frase": "podrido", "significa": "pudricion" },
-    { "frase": "podrida", "significa": "pudricion" },
-    { "frase": "huequitos", "significa": "perforaciones orificios" },
-    { "frase": "huecos", "significa": "perforaciones orificios" },
-    { "frase": "agujeros", "significa": "perforaciones orificios" },
-    { "frase": "polvillo negro", "significa": "fumagina negro" },
-    { "frase": "echarle veneno", "significa": "aplicar producto" },
-    { "frase": "veneno", "significa": "producto fitosanitario" },
-    { "frase": "remedio", "significa": "tratamiento producto" },
-    { "frase": "que le echo", "significa": "que producto aplicar tratamiento" },
-    { "frase": "que le pongo", "significa": "que producto aplicar tratamiento" },
-    { "frase": "esta mal", "significa": "enferma" },
-    { "frase": "esta fea", "significa": "enferma" }
+    {
+      "frase": "quemando las hojas",
+      "significa": "secamiento necrosis hojas manchas"
+    },
+    {
+      "frase": "hojas quemadas",
+      "significa": "secamiento necrosis hojas manchas"
+    },
+    {
+      "frase": "se estan quemando",
+      "significa": "secamiento necrosis"
+    },
+    {
+      "frase": "cayo el hongo",
+      "significa": "enfermedad fungosa hongo"
+    },
+    {
+      "frase": "le dio hongo",
+      "significa": "enfermedad fungosa hongo"
+    },
+    {
+      "frase": "tiene hongo",
+      "significa": "enfermedad fungosa hongo"
+    },
+    {
+      "frase": "toca fumigar",
+      "significa": "frecuencia aplicacion fumigacion"
+    },
+    {
+      "frase": "fumigar otra vez",
+      "significa": "frecuencia aplicacion fumigacion"
+    },
+    {
+      "frase": "volver a fumigar",
+      "significa": "frecuencia aplicacion fumigacion"
+    },
+    {
+      "frase": "cada cuanto",
+      "significa": "frecuencia intervalo"
+    },
+    {
+      "frase": "bichos",
+      "significa": "insectos plaga"
+    },
+    {
+      "frase": "bicho",
+      "significa": "insecto plaga"
+    },
+    {
+      "frase": "gusano",
+      "significa": "larva"
+    },
+    {
+      "frase": "gusanos",
+      "significa": "larvas"
+    },
+    {
+      "frase": "la mata",
+      "significa": "la planta"
+    },
+    {
+      "frase": "las matas",
+      "significa": "las plantas"
+    },
+    {
+      "frase": "se esta secando",
+      "significa": "secamiento"
+    },
+    {
+      "frase": "se estan secando",
+      "significa": "secamiento"
+    },
+    {
+      "frase": "se pudre",
+      "significa": "pudricion"
+    },
+    {
+      "frase": "podrido",
+      "significa": "pudricion"
+    },
+    {
+      "frase": "podrida",
+      "significa": "pudricion"
+    },
+    {
+      "frase": "huequitos",
+      "significa": "perforaciones orificios"
+    },
+    {
+      "frase": "huecos",
+      "significa": "perforaciones orificios"
+    },
+    {
+      "frase": "agujeros",
+      "significa": "perforaciones orificios"
+    },
+    {
+      "frase": "polvillo negro",
+      "significa": "fumagina negro"
+    },
+    {
+      "frase": "echarle veneno",
+      "significa": "aplicar producto"
+    },
+    {
+      "frase": "veneno",
+      "significa": "producto fitosanitario"
+    },
+    {
+      "frase": "remedio",
+      "significa": "tratamiento producto"
+    },
+    {
+      "frase": "que le echo",
+      "significa": "que producto aplicar tratamiento"
+    },
+    {
+      "frase": "que le pongo",
+      "significa": "que producto aplicar tratamiento"
+    },
+    {
+      "frase": "esta mal",
+      "significa": "enferma"
+    },
+    {
+      "frase": "esta fea",
+      "significa": "enferma"
+    }
   ],
   "sinonimos": [
-    ["fumigar", "fumigacion", "aplicacion", "aplicar"],
-    ["hoja", "follaje", "foliar"],
-    ["fruto", "fruta"],
-    ["perforacion", "orificio"],
-    ["secamiento", "necrosis"],
-    ["maleza", "arvense"],
-    ["calor", "temperatura"]
-  ]
+    [
+      "fumigar",
+      "fumigacion",
+      "aplicacion",
+      "aplicar"
+    ],
+    [
+      "hoja",
+      "follaje",
+      "foliar"
+    ],
+    [
+      "fruto",
+      "fruta"
+    ],
+    [
+      "perforacion",
+      "orificio"
+    ],
+    [
+      "secamiento",
+      "necrosis"
+    ],
+    [
+      "maleza",
+      "arvense"
+    ],
+    [
+      "calor",
+      "temperatura"
+    ]
+  ],
+  "voz": {
+    "pe hache": "ph",
+    "p h": "ph",
+    "pea che": "ph",
+    "pe ache": "ph",
+    "guanabana s": "guanabana",
+    "lo te": "lote",
+    "an tracnosis": "antracnosis",
+    "sensor es": "sensores"
+  }
 }

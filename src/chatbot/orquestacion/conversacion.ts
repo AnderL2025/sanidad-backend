@@ -95,10 +95,21 @@ export function terminoEnTexto(texto: string, glosario: TerminoGlosario[]): Term
 export function contextoPrevio(historial: Turno[], kb: Instantanea, lotes: LoteInfo[]): { entidad: EntidadKb | null; lote: LoteInfo | null } {
   let entidad: EntidadKb | null = null;
   let lote: LoteInfo | null = null;
+  // El tema es lo que preguntó la persona: en cada intercambio manda la ficha que nombró el usuario; la que aparece en la
+  // respuesta de Anona («el mancozeb ayuda a prevenir la alternariosis») solo cuenta si el usuario no nombró ninguna.
+  for (let i = historial.length - 1; i >= 0 && !entidad; i--) {
+    const t = historial[i];
+    if (t.rol === 'usuario') entidad = buscarEntidades(t.texto, kb.entidades)[0] ?? null;
+    else {
+      const u = historial[i - 1]?.rol === 'usuario' ? historial[i - 1] : null;
+      const delUsuario = u ? buscarEntidades(u.texto, kb.entidades)[0] ?? null : null;
+      entidad = delUsuario ?? buscarEntidades(t.texto, kb.entidades)[0] ?? null;
+      if (u) i--;
+    }
+  }
   for (const t of [...historial].reverse()) {
-    if (!entidad) entidad = buscarEntidades(t.texto, kb.entidades)[0] ?? null;
     if (!lote) lote = loteEnTexto(t.texto, lotes).lote;
-    if (entidad && lote) break;
+    if (lote) break;
   }
   return { entidad, lote };
 }

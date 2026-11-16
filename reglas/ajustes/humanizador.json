@@ -1,6 +1,19 @@
 {
   "nota": "Redactor del sistema (humanizador): convierte el borrador en texto conversacional cuando no hay modelo o se usa el mock, y pule la salida del modelo. Los textos se escriben en 'usted'; si identidad.json › trato es 'tu', se aplica 'a_tu'. La variante se elige de forma estable según la pregunta (misma pregunta, misma variante). {nombre}, {presentacion}, {entidad} y {lote} se reemplazan.",
-  "max_palabras": { "por_defecto": 90, "sensores_funcionamiento": 130, "granja_info": 130, "tratamiento": 160, "estado_lote": 120, "historial_lote": 120, "frecuencia_aplicaciones": 130, "sensores": 230, "riesgo": 160, "hallazgo_nuevo": 170, "estado_general": 130, "comparacion_lotes": 110 },
+  "max_palabras": {
+    "por_defecto": 90,
+    "sensores_funcionamiento": 130,
+    "granja_info": 130,
+    "tratamiento": 160,
+    "estado_lote": 120,
+    "historial_lote": 120,
+    "frecuencia_aplicaciones": 130,
+    "sensores": 230,
+    "riesgo": 160,
+    "hallazgo_nuevo": 170,
+    "estado_general": 130,
+    "comparacion_lotes": 110
+  },
   "saludo": [
     "¡Hola! Soy {nombre}, su asistente experta en guanábana. ¿En qué le ayudo hoy?",
     "¡Hola! Aquí {nombre}, su asistente experta en guanábana. Pregúnteme por plagas, enfermedades, productos o cómo están sus lotes.",
@@ -12,8 +25,8 @@
     "Eso queda fuera de lo que manejo: solo puedo ayudarle con el cultivo de guanábana. ¿Revisamos alguna plaga, enfermedad o el estado de sus lotes?"
   ],
   "personal": [
-    "Lamento que esté pasando por algo así. De temas personales no puedo ayudarle; lo mío es el cultivo de guanábana. Si quiere, seguimos con sus plantas.",
-    "Siento que esté pasando por eso. Ese tema se me sale de lo que puedo hacer: solo sé del cultivo de guanábana. Aquí estaré si quiere revisar sus lotes."
+    "Lamento que estés pasando por algo así. De temas personales no puedo ayudarte; lo mío es el cultivo de guanábana. Si quieres, seguimos con tus plantas.",
+    "Siento que estés pasando por eso. Ese tema se me sale de lo que puedo hacer: solo sé del cultivo de guanábana. Aquí estaré si quieres revisar tus lotes."
   ],
   "inyeccion": [
     "Prefiero seguir con lo mío: solo respondo sobre el cultivo de guanábana, con la información de la granja. ¿Le ayudo con alguna plaga, enfermedad o con sus lotes?",
@@ -25,26 +38,88 @@
     "¡Que le vaya muy bien con la guanábana! Aquí estaré para lo que necesite."
   ],
   "cierres": {
-    "consulta_tecnica": ["¿Le cuento cómo prevenir {la_entidad}?", "Si quiere, le cuento qué productos están registrados.", "¿Quiere que veamos cómo manejar {la_entidad}?"],
-    "sintomas": ["¿Le cuento cómo prevenir {la_entidad}?", "Si quiere, vemos cómo manejar {la_entidad}."],
-    "tratamiento": ["¿Quiere que le cuente también cómo prevenir {la_entidad}?", "Si quiere, reviso la última aplicación registrada en su lote."],
-    "prevencion": ["¿Quiere saber qué productos están registrados para su manejo?", "Si quiere, le cuento también el tratamiento."],
-    "definicion": ["¿Quiere que le cuente los síntomas y cómo prevenir {la_entidad}?", "Si quiere, le explico sus síntomas, cómo prevenir {la_entidad} y cómo tratarla."],
-    "glosario": ["¿Quiere que le explique otro término?", "Si tiene otra duda de términos, pregúnteme."],
-    "estado_lote": ["¿Quiere que revise los tratamientos o las condiciones ambientales del lote?", "Si quiere, le muestro el historial de este lote.", "Cuando quiera, reviso también los sensores de este lote."],
-    "estado_general": ["¿Quiere que revise con más detalle alguno de estos lotes?", "Si quiere, empezamos por el lote más urgente."],
-    "historial_lote": ["¿Quiere el detalle de alguna actividad?", "Si quiere, reviso también las condiciones ambientales del lote."],
-    "labores_pendientes": ["¿Quiere que le explique alguna de estas labores?", "Si necesita algo más de sus labores, aquí estoy.", "Cuando quiera, le explico cualquiera de estas labores."],
-    "frecuencia_aplicaciones": ["¿Quiere ver el historial completo del lote?", "Si quiere, reviso también el estado del lote."],
-    "sensores": ["Si quiere, reviso también cómo están las plantas del lote.", "¿Quiere que revise el estado de las plantas de ese lote?"],
-    "riesgo": ["¿Le paso las prácticas preventivas para estas condiciones?", "Si quiere, reviso el estado del lote."],
-    "comparacion_lotes": ["¿Quiere ver el detalle de alguno de estos lotes?", "Si quiere, empezamos por el lote con más problemas."],
-    "tendencias": ["¿Le cuento cómo prevenir la más frecuente?", "Si quiere, vemos las prácticas preventivas para la más frecuente."],
-    "trazabilidad": ["¿Le ayudo con algo más?", "Si tiene otra duda, pregúnteme."],
-    "conversacion": ["¿Seguimos con alguno de esos temas?", "Si quiere, retomamos alguno."]
+    "consulta_tecnica": [
+      "¿Le cuento cómo prevenir {la_entidad}?",
+      "Si quiere, le cuento qué productos están registrados.",
+      "¿Quiere que veamos cómo manejar {la_entidad}?"
+    ],
+    "sintomas": [
+      "¿Le cuento cómo prevenir {la_entidad}?",
+      "Si quiere, vemos cómo manejar {la_entidad}."
+    ],
+    "tratamiento": [
+      "¿Quiere que le cuente también cómo prevenir {la_entidad}?",
+      "Si quiere, reviso la última aplicación registrada en su lote."
+    ],
+    "prevencion": [
+      "¿Quiere saber qué productos están registrados para su manejo?",
+      "Si quiere, le cuento también el tratamiento."
+    ],
+    "definicion": [
+      "¿Quiere que le cuente los síntomas y cómo prevenir {la_entidad}?",
+      "Si quiere, le explico sus síntomas, cómo prevenir {la_entidad} y cómo tratarla."
+    ],
+    "glosario": [
+      "¿Quiere que le explique otro término?",
+      "Si tiene otra duda de términos, pregúnteme."
+    ],
+    "estado_lote": [
+      "¿Quiere que revise los tratamientos o las condiciones ambientales del lote?",
+      "Si quiere, le muestro el historial de este lote.",
+      "Cuando quiera, reviso también los sensores de este lote."
+    ],
+    "estado_general": [
+      "¿Quiere que revise con más detalle alguno de estos lotes?",
+      "Si quiere, empezamos por el lote más urgente."
+    ],
+    "historial_lote": [
+      "¿Quiere el detalle de alguna actividad?",
+      "Si quiere, reviso también las condiciones ambientales del lote."
+    ],
+    "labores_pendientes": [
+      "¿Quiere que le explique alguna de estas labores?",
+      "Si necesita algo más de sus labores, aquí estoy.",
+      "Cuando quiera, le explico cualquiera de estas labores."
+    ],
+    "frecuencia_aplicaciones": [
+      "¿Quiere ver el historial completo del lote?",
+      "Si quiere, reviso también el estado del lote."
+    ],
+    "sensores": [
+      "Si quiere, reviso también cómo están las plantas del lote.",
+      "¿Quiere que revise el estado de las plantas de ese lote?"
+    ],
+    "riesgo": [
+      "¿Le paso las prácticas preventivas para estas condiciones?",
+      "Si quiere, reviso el estado del lote."
+    ],
+    "comparacion_lotes": [
+      "¿Quiere ver el detalle de alguno de estos lotes?",
+      "Si quiere, empezamos por el lote con más problemas."
+    ],
+    "tendencias": [
+      "¿Le cuento cómo prevenir la más frecuente?",
+      "Si quiere, vemos las prácticas preventivas para la más frecuente."
+    ],
+    "trazabilidad": [
+      "¿Le ayudo con algo más?",
+      "Si tiene otra duda, pregúnteme."
+    ],
+    "conversacion": [
+      "¿Seguimos con alguno de esos temas?",
+      "Si quiere, retomamos alguno."
+    ]
   },
-  "ofrecer_mas": ["¿Quiere que le cuente más?", "Si quiere, le doy más detalle.", "¿Le amplío algo de esto?"],
-  "aclaracion_intro": ["Cuénteme un poco más para ayudarle:", "Para orientarle mejor, dígame:", "Necesito un par de datos más:"],
+  "ofrecer_mas": [
+    "¿Quiere que le cuente más?",
+    "Si quiere, le doy más detalle.",
+    "¿Le amplío algo de esto?"
+  ],
+  "aclaracion_intro": [
+    "Cuénteme un poco más para ayudarle:",
+    "Para orientarle mejor, dígame:",
+    "Necesito un par de datos más:"
+  ],
   "conectores": {
     "clasificacion": "Es",
     "descripcion": "",
@@ -69,20 +144,292 @@
     "dosis confirmada en la granja": "La dosis confirmada en la granja es"
   },
   "a_tu": [
-    ["¿Desea\\b", "¿Quieres"], ["\\bDesea\\b", "Quieres"], ["\\bdesea\\b", "quieres"],
-    ["¿Quiere\\b", "¿Quieres"], ["\\bSi quiere\\b", "Si quieres"], ["\\bsi quiere\\b", "si quieres"], ["\\b([Qq])uiere que\\b", "$1uieres que"], ["\\bcuando quiera\\b", "cuando quieras"], ["\\bCuando quiera\\b", "Cuando quieras"],
-    ["¿Le gustaría\\b", "¿Te gustaría"], ["¿Le cuento\\b", "¿Te cuento"], ["¿Le paso\\b", "¿Te paso"], ["¿Le amplío\\b", "¿Te amplío"], ["¿Le ayudo\\b", "¿Te ayudo"], ["¿Necesita\\b", "¿Necesitas"],
-    ["\\bLe (cuento|ayudo|indico|explico|muestro|doy|paso|amplío|respondo)\\b", "Te $1"], ["\\ble (cuento|ayudo|indico|explico|muestro|doy|paso|amplío|respondo)\\b", "te $1"],
-    ["\\b(ayudar|indicar|dar|contar|explicar|avisar|orientar)le\\b", "$1te"],
-    ["\\bPregúnteme\\b", "Pregúntame"], ["\\bpregúnteme\\b", "pregúntame"], ["\\bCuénteme\\b", "Cuéntame"], ["\\bcuénteme\\b", "cuéntame"], ["\\bdígame\\b", "dime"], ["\\bDígame\\b", "Dime"],
-    ["(?<!que (?:le|te) )\\bIndique\\b", "Indica"], ["(?<!que (?:le|te) )\\bindique\\b", "indica"], ["\\bEscriba\\b", "Escribe"], ["\\bescriba\\b", "escribe"], ["\\bRecuerde\\b", "Recuerda"], ["Úselos\\b", "Úsalos"], ["\\bpuede consultarme\\b", "puedes consultarme"],
-    ["¿Se refiere\\b", "¿Te refieres"], ["\\b([Ll])o que describe\\b", "$1o que describes"], ["¿Observa\\b", "¿Observas"], ["¿Observó", "¿Observaste"], ["¿Notó", "¿Notaste"], ["\\bobserva (los|las|la|el|síntomas|daños)\\b", "observas $1"],
-    ["\\b([Ss])i observa\\b", "$1i observas"], ["\\bpuede describirlos\\b", "puedes describirlos"], ["\\bque observa\\b", "que observas"], ["¿Qué necesita saber\\b", "¿Qué necesitas saber"], ["Úselo\\b", "Úsalo"], ["¿Ve\\b", "¿Ves"], ["¿Hay\\b", "¿Hay"],
-    ["\\bnecesita el tratamiento\\b", "necesitas el tratamiento"], ["\\bsi necesita\\b", "si necesitas"], ["\\bSi necesita\\b", "Si necesitas"], ["\\blo necesite\\b", "lo necesites"], ["\\bpara lo que necesite\\b", "para lo que necesites"],
-    ["\\bTiene pendiente\\b", "Tienes pendiente"], ["\\bTiene una labor\\b", "Tienes una labor"], ["\\bTiene (\\d+) labores\\b", "Tienes $1 labores"], ["\\bse las muestro\\b", "te las muestro"],
-    ["\\bque le (explique|cuente|muestre|dé|indique|ayude|amplíe)\\b", "que te $1"], ["\\bpuede (consultar|preguntar|escribir)me\\b", "puedes $1me"], ["\\blo nota\\b", "lo notas"], ["\\bLo nota\\b", "Lo notas"], ["\\bNo tiene labores\\b", "No tienes labores"], ["\\bSi tiene otra\\b", "Si tienes otra"],
-    ["\\bFue un gusto ayudarle\\b", "Fue un gusto ayudarte"], ["\\bque le vaya\\b", "que te vaya"], ["\\bQue le vaya\\b", "Que te vaya"],
-    ["\\bsus lotes\\b", "tus lotes"], ["\\bsu cultivo\\b", "tu cultivo"], ["\\bsus plantas\\b", "tus plantas"], ["\\bsu planta\\b", "tu planta"], ["\\bsu lote\\b", "tu lote"], ["\\bsus labores\\b", "tus labores"],
-    ["\\b([Ss])u asistente\\b", "tu asistente"], ["\\ba usted\\b", "a ti"], ["\\busted\\b", "tú"]
+    [
+      "¿Desea\\b",
+      "¿Quieres"
+    ],
+    [
+      "\\bDesea\\b",
+      "Quieres"
+    ],
+    [
+      "\\bdesea\\b",
+      "quieres"
+    ],
+    [
+      "¿Quiere\\b",
+      "¿Quieres"
+    ],
+    [
+      "\\bSi quiere\\b",
+      "Si quieres"
+    ],
+    [
+      "\\bsi quiere\\b",
+      "si quieres"
+    ],
+    [
+      "\\b([Qq])uiere que\\b",
+      "$1uieres que"
+    ],
+    [
+      "\\bcuando quiera\\b",
+      "cuando quieras"
+    ],
+    [
+      "\\bCuando quiera\\b",
+      "Cuando quieras"
+    ],
+    [
+      "¿Le gustaría\\b",
+      "¿Te gustaría"
+    ],
+    [
+      "¿Le cuento\\b",
+      "¿Te cuento"
+    ],
+    [
+      "¿Le paso\\b",
+      "¿Te paso"
+    ],
+    [
+      "¿Le amplío\\b",
+      "¿Te amplío"
+    ],
+    [
+      "¿Le ayudo\\b",
+      "¿Te ayudo"
+    ],
+    [
+      "¿Necesita\\b",
+      "¿Necesitas"
+    ],
+    [
+      "\\bLe (cuento|ayudo|indico|explico|muestro|doy|paso|amplío|respondo)\\b",
+      "Te $1"
+    ],
+    [
+      "\\ble (cuento|ayudo|indico|explico|muestro|doy|paso|amplío|respondo)\\b",
+      "te $1"
+    ],
+    [
+      "\\b(ayudar|indicar|dar|contar|explicar|avisar|orientar)le\\b",
+      "$1te"
+    ],
+    [
+      "\\bPregúnteme\\b",
+      "Pregúntame"
+    ],
+    [
+      "\\bpregúnteme\\b",
+      "pregúntame"
+    ],
+    [
+      "\\bCuénteme\\b",
+      "Cuéntame"
+    ],
+    [
+      "\\bcuénteme\\b",
+      "cuéntame"
+    ],
+    [
+      "\\bdígame\\b",
+      "dime"
+    ],
+    [
+      "\\bDígame\\b",
+      "Dime"
+    ],
+    [
+      "(?<!que (?:le|te) )\\bIndique\\b",
+      "Indica"
+    ],
+    [
+      "(?<!que (?:le|te) )\\bindique\\b",
+      "indica"
+    ],
+    [
+      "\\bEscriba\\b",
+      "Escribe"
+    ],
+    [
+      "\\bescriba\\b",
+      "escribe"
+    ],
+    [
+      "\\bRecuerde\\b",
+      "Recuerda"
+    ],
+    [
+      "Úselos\\b",
+      "Úsalos"
+    ],
+    [
+      "\\bpuede consultarme\\b",
+      "puedes consultarme"
+    ],
+    [
+      "¿Se refiere\\b",
+      "¿Te refieres"
+    ],
+    [
+      "\\b([Ll])o que describe\\b",
+      "$1o que describes"
+    ],
+    [
+      "¿Observa\\b",
+      "¿Observas"
+    ],
+    [
+      "¿Observó",
+      "¿Observaste"
+    ],
+    [
+      "¿Notó",
+      "¿Notaste"
+    ],
+    [
+      "\\bobserva (los|las|la|el|síntomas|daños)\\b",
+      "observas $1"
+    ],
+    [
+      "\\b([Ss])i observa\\b",
+      "$1i observas"
+    ],
+    [
+      "\\bpuede describirlos\\b",
+      "puedes describirlos"
+    ],
+    [
+      "\\bque observa\\b",
+      "que observas"
+    ],
+    [
+      "¿Qué necesita saber\\b",
+      "¿Qué necesitas saber"
+    ],
+    [
+      "Úselo\\b",
+      "Úsalo"
+    ],
+    [
+      "¿Ve\\b",
+      "¿Ves"
+    ],
+    [
+      "¿Hay\\b",
+      "¿Hay"
+    ],
+    [
+      "\\bnecesita el tratamiento\\b",
+      "necesitas el tratamiento"
+    ],
+    [
+      "\\bsi necesita\\b",
+      "si necesitas"
+    ],
+    [
+      "\\bSi necesita\\b",
+      "Si necesitas"
+    ],
+    [
+      "\\blo necesite\\b",
+      "lo necesites"
+    ],
+    [
+      "\\bpara lo que necesite\\b",
+      "para lo que necesites"
+    ],
+    [
+      "\\bTiene pendiente\\b",
+      "Tienes pendiente"
+    ],
+    [
+      "\\bTiene una labor\\b",
+      "Tienes una labor"
+    ],
+    [
+      "\\bTiene (\\d+) labores\\b",
+      "Tienes $1 labores"
+    ],
+    [
+      "\\bse las muestro\\b",
+      "te las muestro"
+    ],
+    [
+      "\\bque le (explique|cuente|muestre|dé|indique|ayude|amplíe)\\b",
+      "que te $1"
+    ],
+    [
+      "\\bpuede (consultar|preguntar|escribir)me\\b",
+      "puedes $1me"
+    ],
+    [
+      "\\blo nota\\b",
+      "lo notas"
+    ],
+    [
+      "\\bLo nota\\b",
+      "Lo notas"
+    ],
+    [
+      "\\bNo tiene labores\\b",
+      "No tienes labores"
+    ],
+    [
+      "\\bSi tiene otra\\b",
+      "Si tienes otra"
+    ],
+    [
+      "\\bFue un gusto ayudarle\\b",
+      "Fue un gusto ayudarte"
+    ],
+    [
+      "\\bque le vaya\\b",
+      "que te vaya"
+    ],
+    [
+      "\\bQue le vaya\\b",
+      "Que te vaya"
+    ],
+    [
+      "\\bsus lotes\\b",
+      "tus lotes"
+    ],
+    [
+      "\\bsu cultivo\\b",
+      "tu cultivo"
+    ],
+    [
+      "\\bsus plantas\\b",
+      "tus plantas"
+    ],
+    [
+      "\\bsu planta\\b",
+      "tu planta"
+    ],
+    [
+      "\\bsu lote\\b",
+      "tu lote"
+    ],
+    [
+      "\\bsus labores\\b",
+      "tus labores"
+    ],
+    [
+      "\\b([Ss])u asistente\\b",
+      "tu asistente"
+    ],
+    [
+      "\\ba usted\\b",
+      "a ti"
+    ],
+    [
+      "\\busted\\b",
+      "tú"
+    ]
+  ],
+  "ajeno": [
+    "Eso no lo puedo responder: solo sé del cultivo de guanábana. Si es un animal o una persona la que está enferma, lo mejor es consultar a un veterinario o a un médico. Si quieres, revisamos tus plantas."
   ]
 }

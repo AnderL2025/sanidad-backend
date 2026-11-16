@@ -111,5 +111,22 @@
       "limitacion_segura": 0,
       "regeneradas": 0
     }
+  },
+  {
+    "n": 10,
+    "pasan": 11,
+    "total": 12,
+    "nota": "Consolidado fase 8",
+    "modelo": "groq (openai/gpt-oss-120b → openai/gpt-oss-20b → qwen/qwen3.8-27b)",
+    "tono": {
+      "respuestas_redactadas": 10,
+      "abre_con_formula_pct": 0,
+      "con_emojis": 0,
+      "palabras_promedio": 74,
+      "palabras_max": 153,
+      "borrador_sin_modelo": 0,
+      "limitacion_segura": 0,
+      "regeneradas": 1
+    }
   }
 ]

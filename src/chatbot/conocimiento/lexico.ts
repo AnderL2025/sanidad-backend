@@ -87,6 +87,13 @@ export function entidadesDesde(fragmentos: Fragmento[], glosario: TerminoGlosari
     }
     // Nombres compuestos con « y »: la primera parte también nombra la ficha si tiene dos o más palabras
     // («pudrición radicular y del cuello» → «pudrición radicular»; «hormigas cortadoras y hormigas…» → «hormigas cortadoras»).
+    // Productos: el ingrediente sin la formulación («difenoconazol 250 ec» → «difenoconazol») y el género sin «spp».
+    if (f.categoria === 'PRODUCTO') {
+      for (const a of [...alias]) {
+        const sin = a.replace(/\s+\d+\s*(ec|sc|wp|wg|sl|sp)$/, '').replace(/\s+spp?$/, '');
+        if (sin !== a && sin.length >= 6) alias.add(sin);
+      }
+    }
     if (f.categoria === 'ENFERMEDAD' || f.categoria === 'PLAGA') {
       for (const a of [...alias]) {
         const primera = a.split(' y ')[0];

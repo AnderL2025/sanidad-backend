@@ -98,8 +98,8 @@ el cliente debe reenviar el `historial`. No se aceptan campos extra (responde 40
 | `datos_usados` | Detalle técnico: lote, entidad, resumen de datos, modelo y resultado de la validación. | No es para el usuario final; útil para depurar. |
 
 **Intenciones:** `saludo`, `cierre`, `fuera_de_dominio`, `consulta_tecnica`, `glosario`, `estado_lote`, `estado_general`, `historial_lote`,
-`frecuencia_aplicaciones`, `labores_pendientes`, `sensores`, `sensores_funcionamiento`, `granja`, `riesgo`,
-`comparacion_lotes`, `tendencias`, `trazabilidad`, `conversacion`.
+`frecuencia_aplicaciones`, `labores_pendientes`, `sensores`, `sensores_funcionamiento`, `granja_info`, `riesgo`,
+`comparacion_lotes`, `tendencias`, `trazabilidad`, `conversacion`, `hallazgo_nuevo`, `inspeccion`.
 
 Desde el 14/11/2026 (pulido 2):
 
@@ -125,6 +125,25 @@ Si la pregunta es ambigua, el chatbot responde un menú:
 El usuario puede escribir `2` (o `la 2`, `opción dos`) o tocar la sugerencia. Para que `2` funcione, el siguiente envío debe
 incluir este turno en `historial` (con sus `sugerencias`).
 
+Desde el 15/11/2026 (consolidado):
+
+- `granja_info` (antes `granja`): lotes, plantas por lote, circuitos, roles, módulos, flujo detección → tratamiento →
+  seguimiento, estados y cómo registrar. `hallazgo_nuevo`: guía de 4 pasos para algo que no se reconoce.
+  `inspeccion`: qué lote conviene inspeccionar.
+- Campos **opcionales** nuevos en la respuesta (solo aparecen al cerrar la guía de hallazgo nuevo):
+
+| Campo | Qué es | Cómo mostrarlo |
+|---|---|---|
+| `reporte` | Texto plano listo para enviar al ingeniero (lote, planta, parte, qué se ve, desde cuándo, posibles causas sin confirmar). | Botón «Copiar reporte» (portapapeles). |
+| `acciones[]` | Acciones que la app puede ofrecer. Hoy solo `{ "tipo": "registrar_deteccion", "lote_id": 1, "codigo_planta": "T001-L1-F03C04" }` (`codigo_planta` puede ser `null`). | Botón «Registrar detección»: abre el registro con ese lote (y la planta, si viene). Anona no registra nada. |
+
+- `datos_usados` agrega (solo para depurar): `ms_comprension`, `ms_datos`, `ms_modelo`, `ms_validacion` (milisegundos por
+  etapa) y `modelo.origen_respuesta: "redactor_por_turno"` cuando el mismo usuario ya tenía otra respuesta del modelo en
+  curso. Si la BD tarda más de 3 s, la respuesta llega sin esos datos y lo dice («No pude consultar los datos de la granja
+  a tiempo…»).
+- Las respuestas JSON de más de 1 KB van comprimidas con gzip si el cliente envía `Accept-Encoding: gzip` (Dart y los
+  navegadores lo hacen solos).
+
 ### Errores
 
 Todos los errores usan el formato común de Sanidad:
@@ -137,7 +156,7 @@ Todos los errores usan el formato común de Sanidad:
 |---|---|---|
 | 400 | Entrada inválida (`message` es texto o lista de textos). | Corregir la petición. |
 | 401 | Falta el token o venció. | Renovar la sesión una vez y repetir. |
-| 429 | Más de 20 preguntas por minuto del mismo usuario (configurable). Trae cabecera `Retry-After` (segundos). | Esperar y reintentar. |
+| 429 | Más de 20 preguntas por minuto del mismo usuario, o más de 600 por minuto entre todos (configurables). Trae cabecera `Retry-After` (segundos). | Esperar y reintentar. |
 | 503 | El login no responde, o la base de conocimientos no se pudo cargar. | Mostrar "servicio no disponible" y reintentar luego. |
 
 Si el modelo de lenguaje no responde o se agota su cupo, **no** hay error ni aviso para el usuario: la respuesta llega igual,
@@ -166,6 +185,30 @@ historial.push({ rol: 'usuario', texto: mensaje }, { rol: 'asistente', texto: da
 
 ---
 
+## `GET /chatbot/sugerencias?lote_id=` (solo lectura)
+
+Botones de la portada del chat, calculados con los datos de hoy (caché de 60 s por usuario y lote). `lote_id` es opcional.
+
+```json
+{ "sugerencias": [ { "texto": "¿Qué lote inspecciono?", "pregunta": "¿Qué lote debo inspeccionar?" } ] }
+```
+
+Hasta 4; `texto` (máximo 28 caracteres) es lo que se muestra y `pregunta` lo que se envía como `mensaje` al tocarlo.
+`401` sin sesión. Si algo falla, devuelve sugerencias fijas (nunca un error).
+
+## `GET /chatbot/avisos?lote_id=` (solo lectura)
+
+Tarjeta «Resumen de hoy» de la bienvenida (misma caché de 60 s). Hasta 6 avisos, del más urgente al menos urgente:
+
+```json
+{ "avisos": [ { "tipo": "labor_atrasada", "texto": "Inspección del Lote 1: atrasada 18 días", "pregunta": "¿Qué labores tengo pendientes?", "lote_id": 1 } ] }
+```
+
+`tipo`: `labor_atrasada`, `severa_sin_seguimiento`, `sensor_fuera_de_rango` (solo con lecturas recientes),
+`sensor_desactualizado` y `sin_inspeccion` (más días que la alerta de la guía). `texto` tiene como máximo 70 caracteres; al
+tocarlo se envía `pregunta`. `401` sin sesión; si algo falla, `{ "avisos": [] }`. No envía notificaciones: la app los lee
+al abrir el chat.
+
 ## `POST /chatbot/reindexar` (docente o administrador)
 
 Vuelve a leer `conocimiento/` y `reglas/` sin reiniciar el servidor (después de corregir un archivo). Sin cuerpo.
@@ -183,7 +226,8 @@ Vuelve a leer `conocimiento/` y `reglas/` sin reiniciar el servidor (después de
 | `LLM_API_KEY` | vacío | Clave del proveedor (no se imprime ni se registra). |
 | `LLM_MODEL` | según proveedor | Groq: `openai/gpt-oss-120b`. |
 | `LLM_BASE_URL` | según proveedor | Para servidores compatibles u Ollama. |
-| `LLM_TIMEOUT_MS` / `LLM_REINTENTOS` | 60000 / 2 | Tiempo máximo y reintentos del modelo. |
+| `LLM_TIMEOUT_MS` / `LLM_REINTENTOS` | 12000 / 2 | Tiempo máximo y reintentos del modelo. Tras 3 fallos seguidos el modelo se pausa 30 s (luego el doble, hasta 10 min); mientras, responde el redactor del sistema. |
+| `LLM_ESPERA_MAXIMA_MS` | 3000 | Cuánto puede esperar una pregunta a que haya cupo del modelo; si no hay, responde el redactor del sistema al instante. |
 | `LLM_MAX_TOKENS_RESPUESTA` | según proveedor | Groq: 1200. |
 | `CHATBOT_PRESUPUESTO_TOKENS` | según proveedor | Groq: 6000 (entrada + salida; se recortan fragmentos y turnos viejos). |
 | `LLM_PETICIONES_POR_MINUTO` / `LLM_TOKENS_POR_MINUTO` / `LLM_PETICIONES_POR_DIA` | del plan | Groq gratuito: 30 / 8000 / 1000 por modelo. |
@@ -191,5 +235,7 @@ Vuelve a leer `conocimiento/` y `reglas/` sin reiniciar el servidor (después de
 | `CEREBRAS_API_KEY` | vacío | Segunda clave opcional: último respaldo antes del redactor del sistema. |
 | `CHATBOT_CACHE_MAXIMO` / `CHATBOT_CACHE_MINUTOS` | 300 / 720 | Caché de respuestas del modelo (0 = sin caché). |
 | `CHATBOT_LIMITE_POR_MINUTO` | 20 | Preguntas por usuario por minuto. |
+| `CHATBOT_LIMITE_GLOBAL_POR_MINUTO` | 600 | Preguntas por minuto entre todos los usuarios (0 = sin límite). |
+| `DB_POOL_MAX` | 10 | Conexiones máximas a la base (todo el backend). |
 | `CHATBOT_HISTORIAL_MAX_TURNOS` | 8 | Turnos del historial que se usan. |
 | `CORS_ORIGENES` | vacío | Orígenes web permitidos, separados por coma. |

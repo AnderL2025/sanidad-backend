@@ -1,5 +1,7 @@
 // @nestjs/config v12 es ESM y Jest (CommonJS) no lo carga; aquí solo se necesita el tipo ConfigService.
 jest.mock('@nestjs/config', () => ({ ConfigService: class ConfigService {}, ConfigModule: class ConfigModule {} }));
+// Con la suite de aceptación corriendo en paralelo, una petición puede pasar de los 5 s por defecto.
+jest.setTimeout(30_000);
 import { ExecutionContext, INestApplication, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { join } from 'path';

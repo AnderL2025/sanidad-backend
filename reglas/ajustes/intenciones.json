@@ -34,7 +34,12 @@
         "buenas noches": 3,
         "buenas": 2,
         "que tal": 2,
-        "saludos": 3
+        "saludos": 3,
+        "ola": 3,
+        "holi": 3,
+        "holis": 3,
+        "hey": 2,
+        "que mas": 2
       }
     },
     "cierre": {
@@ -512,7 +517,21 @@
     "mi papa",
     "pelea con",
     "me peleo",
-    "corazon roto"
+    "corazon roto",
+    "triste",
+    "tristeza",
+    "muy triste",
+    "me siento mal",
+    "me siento fatal",
+    "estresad*",
+    "estres",
+    "quiero llorar",
+    "lloro mucho",
+    "mi familia",
+    "mi hijo",
+    "mi hija",
+    "mi hermano",
+    "mi hermana"
   ],
   "temas_crisis": [
     "suicid*",
@@ -583,7 +602,8 @@
       "preventiv*",
       "previene",
       "se evita",
-      "como se evita"
+      "como se evita",
+      "preven*"
     ],
     "causas": [
       "por que aparece",
@@ -679,5 +699,33 @@
     "la plaga",
     "la enfermedad",
     "el insecto"
+  ],
+  "nota_sujetos_ajenos": "Animales o personas como sujeto («mi gato está enfermo», «tengo fiebre»): si la frase no nombra planta, lote, ficha ni cultivo, es fuera de tema con derivación al veterinario o al médico.",
+  "sujetos_ajenos": [
+    "mi gato",
+    "mi perro",
+    "mi perrito",
+    "mi mascota",
+    "mi vaca",
+    "mi caballo",
+    "mi gallina*",
+    "mi pollo*",
+    "mi cerdo",
+    "mi chancho",
+    "mi hijo",
+    "mi hija",
+    "mi bebe",
+    "mi mama",
+    "mi papa",
+    "mi abuel*",
+    "mi hermano",
+    "mi hermana",
+    "estoy enfermo",
+    "estoy enferma",
+    "me duele",
+    "tengo fiebre",
+    "tengo gripe",
+    "tengo tos",
+    "tengo covid"
   ]
 }

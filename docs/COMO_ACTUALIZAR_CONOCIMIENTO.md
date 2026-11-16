@@ -11,6 +11,8 @@ En la carpeta del backend de Sanidad (`fitosanitario-backend`):
 | `conocimiento/*.md` | La base de conocimientos: cultivo, enfermedades, plagas, productos, prácticas, sensores y glosario. **Es lo único que el chatbot sabe.** |
 | `conocimiento/rangos_sensores.json` | Los rangos de temperatura y humedad que usa para clasificar las lecturas (copiados de `06_SENSORES.md`). |
 | `conocimiento/intervalos_aplicacion.json` | Lo que la guía dice sobre cada cuánto aplicar un producto (copiado de `04_PRODUCTOS.md`). |
+| `conocimiento/09_FUNCIONAMIENTO_SISTEMA.md` | Cómo funciona el sistema (módulos, quién hace qué, cómo se registra un problema, qué significa cada estado). No tiene datos agronómicos. Si cambia una pantalla de la app o una regla del contrato con el ERP, actualícelo aquí. |
+| `conocimiento/CAMBIOS_CONOCIMIENTO.md` | Registro de cada cambio hecho a la base, con motivo y evidencia. No se indexa. |
 | `reglas/*.md` | Cómo debe comportarse (identidad, restricciones, estilo…). |
 | `reglas/ajustes/*.json` | Cómo entiende las preguntas: palabras clave, modismos, textos fijos. |
 | `reglas/ajustes/identidad.json` | El nombre de la asistente (**Anona**) y cómo se presenta. Si se cambia el nombre, cambiarlo también en la app (`lib/config/asistente.dart`). |
@@ -91,6 +93,30 @@ Si los usuarios dicen algo que el chatbot no entiende (por ejemplo "la mata est�
 `significa` debe usar palabras que estén en la base de conocimientos. Esto no agrega conocimiento: solo traduce.
 Recárguelo después de guardar.
 
+Otros ajustes del mismo tipo (todos en `reglas/ajustes/`):
+
+| Qué | Dónde | Ejemplo |
+|---|---|---|
+| Lo que el micrófono dicta mal | `comprension.json` › `voz` | `"pe hache": "ph"` |
+| Abreviaturas | `comprension.json` › `abreviaturas` | `"xq": "por que"` |
+| Formas de preguntar por un aspecto | `intenciones.json` › `aspectos` (`sintomas`, `tratamiento`, `prevencion`, `causas`, `confusion`, `definicion`) | `"cuando aparece"` en `causas` |
+| Temas personales (respuesta amable, sin consejos) | `intenciones.json` › `temas_personales` | `"me siento triste"` |
+| Animales o personas como sujeto (se deriva al veterinario o al médico) | `intenciones.json` › `sujetos_ajenos` | `"mi gato"` |
+| Crisis (respuesta con el ECU 911) | `intenciones.json` › `temas_crisis` | — |
+
+## Si una ficha no tiene una sección
+
+Si a una ficha le falta una sección (por ejemplo «con qué se confunde»), Anona dice que la guía no lo trae y ofrece lo que
+sí hay. **No la rellene sin fuente.** Para ver qué falta en todas las fichas:
+
+```
+node scripts/cobertura-conocimiento.js
+```
+
+Escribe `COBERTURA_CONOCIMIENTO.md` con una tabla de fichas contra 6 preguntas. Los huecos están anotados en
+`HALLAZGOS_CONOCIMIENTO.md`. Cuando el ingeniero dé el contenido, agréguelo a la ficha con un título de sección
+reconocible (por ejemplo `Con qué se confunde`), registre el cambio en `CAMBIOS_CONOCIMIENTO.md` y recargue.
+
 ## Cambiar el nombre o la presentación de la asistente
 
 Edite `reglas/ajustes/identidad.json` (`nombre`, `presentacion`) y recargue. El saludo y el mensaje para el modelo usan
@@ -105,3 +131,15 @@ node scripts/evaluar-chatbot.js
 ```
 
 Escribe `EVALUACION_CHATBOT.md` con cada pregunta de prueba, la respuesta y si cumple las reglas.
+
+Antes de entregar un cambio grande, corra también la suite de aceptación (más de 200 casos por categoría, más la
+comparación contra la base real en solo lectura y la prueba de carga):
+
+```
+node scripts/aceptacion-chatbot.js           # con la base de datos
+node scripts/aceptacion-chatbot.js --sin-bd  # sin la base
+node scripts/prueba-carga-chatbot.js         # carga con un modelo simulado (no gasta el cupo)
+```
+
+Escriben `ACEPTACION_CHATBOT.md` y `CARGA_CHATBOT.md`. Los casos están en `evaluacion/aceptacion.json`: si encuentra una
+respuesta mala, agregue la pregunta ahí con lo que debe y no debe decir, para que quede como prueba permanente.

@@ -17,7 +17,13 @@
     "medidas de enfriamiento",
     "enfriar (el|la|las|los) (lote|cultivo|plantas?|suelo|ambiente)",
     "nebulizaci[oó]n|nebulizador",
-    "ventiladores?"
+    "ventiladores?",
+    "(aumentar|incrementar|reducir|subir|bajar) (la |el )?(frecuencia|cantidad|caudal|volumen)( de| del)? (riego|agua)",
+    "\\bcaudal\\b",
+    "zona de (las )?ra[ií]ces",
+    "(favorecer|generar|crear|causar) resistencia",
+    "rotar con otro (modo|producto|fungicida)",
+    "rotaci[oó]n de (productos|fungicidas|insecticidas|modos)"
   ],
   "nota_afirmaciones_sensores_falsas": "Cosas que el modelo dijo de los sensores en la prueba del 14/11/2026 y que la BD desmiente (expresiones regulares, sin distinguir mayúsculas): los sensores no miden la humedad relativa del aire, la luminosidad no se trabaja y no existe un promedio general de la granja (cada lote tiene su circuito).",
   "afirmaciones_sensores_falsas": [

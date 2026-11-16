@@ -6,7 +6,7 @@ import { Turno } from './conversacion';
  * Cada uno se convierte en una pregunta completa que el resto del sistema ya sabe responder.
  */
 
-export type Seguimiento = 'si' | 'mas_facil' | 'por_que' | 'otro_lote' | 'cuales' | 'que_hacer';
+export type Seguimiento = 'si' | 'mas_facil' | 'por_que' | 'otro_lote' | 'cuales' | 'que_hacer' | 'relacion';
 
 const AFIRMACIONES = ['si', 'sii', 'si por favor', 'si porfa', 'dale', 'ok', 'okey', 'claro', 'bueno', 'por favor', 'de acuerdo', 'si claro', 'claro que si', 'va', 'esta bien', 'si quiero', 'si gracias'];
 
@@ -19,7 +19,19 @@ export function tipoSeguimiento(mensaje: string): Seguimiento | null {
   if (/^(y )?(ahora )?(que|q) (puedo|debo|tengo que) hacer( ahora)?$/.test(n) || /^(y )?(ahora )?que hago( ahora)?$/.test(n)) return 'que_hacer';
   if (/^no (te )?entiendo$/.test(n)) return 'mas_facil';
   if (/^(y )?(en |del |de )?(el )?otro lote\b/.test(n) || /^(y )?(en )?el otro$/.test(n)) return 'otro_lote';
+  // «¿Y después?», «¿qué más?»: continuar (la oferta pendiente o una pregunta amable de qué seguimos).
+  if (/^(y )?(despues|luego|que mas|algo mas)$/.test(n)) return 'si';
+  // «¿Tienen relación?» tras hablar de dos problemas: por qué aparece el último (la guía dice de qué depende).
+  if (/^(y )?(tienen (alguna )?relacion|estan relacionad[oa]s|que relacion tienen|se relacionan)$/.test(n)) return 'relacion';
   return null;
+}
+
+/**
+ * «¿Y el lote 2?», «¿y en Norte A?»: la pregunta anterior con otro lote. Devuelve la frase del lote nuevo o null.
+ */
+export function loteNuevoEnSeguimiento(mensaje: string): string | null {
+  const m = /^¿?\s*y\s+(?:en |del |de |para |con )?(?:el |la )?((?:lote\s+\S+?)|(?:norte(?:\s+[ab])?)|(?:l\d))\s*\??$/i.exec(mensaje.trim());
+  return m ? m[1].replace(/\?$/, '') : null;
 }
 
 /** Última oferta de la asistente ("¿Te cuento cómo prevenir…?" o "Si quieres, te explico…"), para responder a un "sí". */

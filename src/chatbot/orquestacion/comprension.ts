@@ -8,6 +8,8 @@ import { contieneFrase, normalizar } from '../conocimiento/texto';
 export interface AjustesComprension {
   abreviaturas?: Record<string, string>;
   modismos?: { frase: string; significa: string }[];
+  /** Frases de varias palabras que dicta mal el reconocimiento de voz («pe hache» → «ph»). */
+  voz?: Record<string, string>;
 }
 
 export interface PreguntaComprendida {
@@ -23,7 +25,9 @@ export interface PreguntaComprendida {
 
 export function comprender(texto: string, a: AjustesComprension = {}): PreguntaComprendida {
   const abrev = a.abreviaturas ?? {};
-  const normal = normalizar(texto)
+  let base = normalizar(texto);
+  for (const [de, a2] of Object.entries(a.voz ?? {})) base = base.replace(new RegExp(`\\b${de}\\b`, 'g'), a2);
+  const normal = base
     .split(' ')
     .map((t) => abrev[t] ?? t)
     .join(' ');

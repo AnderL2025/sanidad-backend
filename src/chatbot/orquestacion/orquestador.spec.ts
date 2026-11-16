@@ -532,7 +532,7 @@ describe('funcionamiento de los sensores y la granja (pulido 2, Fase 2)', () => 
   });
   it('la granja: lotes de la BD y líder del proyecto de la base de conocimientos; sin inventar fechas', async () => {
     const r = await preguntar('Háblame de la granja');
-    expect(r.intencion).toBe('granja');
+    expect(r.intencion).toBe('granja_info');
     expect(r.respuesta).toMatch(/ULEAM-El Carmen/);
     expect(r.respuesta).toMatch(/Paúl González/);
     expect(r.respuesta).not.toMatch(/2021/);
@@ -878,5 +878,51 @@ describe('rendimiento y degradación (consolidado, Fase 6)', () => {
     expect(typeof r.datos_usados.ms_comprension).toBe('number');
     expect(typeof r.datos_usados.ms_datos).toBe('number');
     expect(typeof r.datos_usados.ms_validacion).toBe('number');
+  });
+});
+
+describe('Anona conoce la granja (consolidado, Fase 7)', () => {
+  it.each([
+    ['¿Cuántas plantas tiene el Lote 1?', /El Lote 1 \(T001-L1\) tiene 40 plantas registradas/],
+    ['¿Cuántas plantas hay en la granja?', /Hay 151 plantas registradas en los 5 lotes activos/],
+    ['¿Qué lotes tengo?', /La granja tiene 5 lotes activos/],
+    ['¿Qué puedo hacer yo como estudiante?', /El estudiante hace las labores que le asignan/],
+    ['¿Cómo registro una detección?', /«Registrar afectación»/],
+    ['¿Quién me asigna labores?', /El docente planifica las labores en el ERP/],
+    ['¿Qué módulos tiene el sistema?', /ERP agronómico lleva los lotes/],
+    ['¿Quién valida los registros?', /falta confirmarlo con el tutor/],
+    ['¿Cuántas plantas tiene el lote 9?', /No encuentro el lote 9/],
+    ['¿Cuántos tractores tiene la granja?', /No tengo ese dato de la granja/],
+  ])('%s', async (q, esperado) => {
+    const r = await preguntar(q);
+    expect(r.intencion).toBe('granja_info');
+    expect(r.respuesta).toMatch(esperado);
+  });
+  it('«¿Qué significa en seguimiento?» explica el estado sin inventar', async () => {
+    const r = await preguntar('¿Qué significa "en seguimiento"?');
+    expect(r.respuesta).toMatch(/seguimiento/i);
+    expect(r.respuesta).toMatch(/tratamiento/);
+  });
+  it('tratamiento: orden preventivo → cultural → químico con una frase de por qué', async () => {
+    const r = await preguntar('¿Cómo se trata la alternariosis?');
+    expect(r.respuesta).toMatch(/primero lo preventivo, luego el manejo cultural y, al final, los productos químicos/);
+    expect(r.respuesta).toMatch(/porque lo preventivo evita/);
+  });
+  it('«con qué se confunde»: la guía no lo trae; lo dice y ofrece los síntomas', async () => {
+    const r = await preguntar('¿Con qué se confunde la fumagina?');
+    expect(r.respuesta).toMatch(/La guía no dice con qué se puede confundir la fumagina/);
+  });
+  it('nombres compuestos y plurales: «pudrición radicular», «las hormigas cortadoras … aparecen»', async () => {
+    expect((await preguntar('¿Cómo se previene la pudrición radicular?')).respuesta).toMatch(/Para prevenir la pudrición radicular y del cuello/);
+    expect((await preguntar('¿Cuándo aparecen las hormigas cortadoras?')).respuesta).toMatch(/Las hormigas cortadoras .* aparecen sobre todo/);
+  });
+  it('productos: «qué ayuda a prevenir» y «cuándo se aplica» sin frases sin sentido', async () => {
+    const p = await preguntar('¿Qué enfermedades ayuda a prevenir el mancozeb?');
+    expect(p.respuesta).not.toMatch(/Para prevenir el mancozeb/i);
+    expect(p.respuesta).toMatch(/ayuda a prevenir/);
+    expect((await preguntar('¿Cuándo se aplica el mancozeb?')).respuesta).toMatch(/no trae un momento de aplicación definido/);
+  });
+  it('el glosario no deja restos de la línea de fuente («md.»)', async () => {
+    expect((await preguntar('¿Qué es la poscosecha?')).respuesta).not.toMatch(/\bmd\./);
   });
 });

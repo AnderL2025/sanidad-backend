@@ -40,7 +40,7 @@ interface Esperado {
 }
 interface Caso {
   id: string;
-  grupo: 'Sensores' | 'Afectaciones' | 'Labores e historial' | 'Conocimiento';
+  grupo: 'Sensores' | 'Afectaciones' | 'Datos de la granja' | 'Labores e historial' | 'Conocimiento';
   pregunta: string;
   lote?: string; // código del lote elegido en la app
   previos?: string[];
@@ -330,6 +330,28 @@ export function casos(usuario: number): Caso[] {
       lote: 'T002-L1',
       sql: [{ q: SQL_ACTIVAS, p: ['T002-L1'] }],
       esperar: ([f]) => (f.length ? { debe: f.map((x) => x.codigo_planta) } : { debe: [/Norte A no hay (registros|problemas)/], no_debe: [/Lote 1\b/] }),
+    },
+    // ── Datos de la granja (granja_info, Fase 7 del consolidado) ──
+    {
+      id: 'G01',
+      grupo: 'Datos de la granja',
+      pregunta: '¿Cuántas plantas tiene el Lote 1?',
+      sql: [{ q: "SELECT COUNT(*)::int AS n FROM plantas p JOIN lotes l ON l.id = p.lote_id WHERE l.codigo_lote = 'T001-L1'", p: [] }],
+      esperar: ([f]) => ({ debe: [`tiene ${f[0].n} plantas registradas`] }),
+    },
+    {
+      id: 'G02',
+      grupo: 'Datos de la granja',
+      pregunta: '¿Cuántas plantas hay en la granja?',
+      sql: [{ q: "SELECT l.nombre_lote, COUNT(p.id)::int AS n FROM lotes l LEFT JOIN plantas p ON p.lote_id = l.id WHERE l.estado::text = 'ACTIVO' GROUP BY l.id, l.nombre_lote ORDER BY l.id", p: [] }],
+      esperar: ([f]) => ({ debe: [`Hay ${f.reduce((a, x) => a + x.n, 0)} plantas registradas`, ...f.map((x) => `${x.nombre_lote} (`)] }),
+    },
+    {
+      id: 'G03',
+      grupo: 'Datos de la granja',
+      pregunta: '¿Qué lotes tengo?',
+      sql: [{ q: "SELECT nombre_lote, codigo_lote FROM lotes WHERE estado::text = 'ACTIVO' ORDER BY id", p: [] }],
+      esperar: ([f]) => ({ debe: [`${f.length} lotes activos`, ...f.map((x) => `${x.nombre_lote} (${x.codigo_lote})`)] }),
     },
     // ── Labores e historial ──
     {

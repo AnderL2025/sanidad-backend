@@ -2,10 +2,10 @@ import { algunoCoincide, coincide, PreguntaComprendida } from './comprension';
 
 export const INTENCIONES = [
   'saludo', 'cierre', 'fuera_de_dominio', 'trazabilidad', 'conversacion', 'glosario', 'frecuencia_aplicaciones',
-  'labores_pendientes', 'historial_lote', 'estado_lote', 'estado_general', 'comparacion_lotes', 'tendencias', 'riesgo', 'hallazgo_nuevo', 'inspeccion', 'sensores_funcionamiento', 'granja', 'sensores', 'consulta_tecnica',
+  'labores_pendientes', 'historial_lote', 'estado_lote', 'estado_general', 'comparacion_lotes', 'tendencias', 'riesgo', 'hallazgo_nuevo', 'inspeccion', 'sensores_funcionamiento', 'granja_info', 'sensores', 'consulta_tecnica',
 ] as const;
 export type Intencion = (typeof INTENCIONES)[number];
-export type Aspecto = 'sintomas' | 'tratamiento' | 'prevencion' | 'definicion' | 'causas' | 'registros';
+export type Aspecto = 'sintomas' | 'tratamiento' | 'prevencion' | 'definicion' | 'causas' | 'confusion' | 'registros';
 
 export interface AjustesIntenciones {
   puntaje_minimo?: number;
@@ -36,7 +36,7 @@ export interface ResultadoIntencion {
   aspecto: Aspecto | null;
 }
 
-const ORDEN_ASPECTOS: Aspecto[] = ['causas', 'sintomas', 'prevencion', 'tratamiento', 'definicion'];
+const ORDEN_ASPECTOS: Aspecto[] = ['confusion', 'causas', 'sintomas', 'prevencion', 'tratamiento', 'definicion'];
 
 export function aspectoDe(texto: string, cfg: AjustesIntenciones): Aspecto | null {
   for (const a of ORDEN_ASPECTOS) if (algunoCoincide(texto, cfg.aspectos?.[a] ?? [])) return a;

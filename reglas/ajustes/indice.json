@@ -8,7 +8,8 @@
     "05_": "PRACTICA",
     "06_": "SENSOR",
     "07_": "SENSOR",
-    "08_": "GLOSARIO"
+    "08_": "GLOSARIO",
+    "09_": "SISTEMA"
   },
   "categoria_por_defecto": "GENERAL",
   "nota_archivos_excluidos": "Archivos de conocimiento/ que son registros de trabajo, no contenido: no se indexan ni llegan a una respuesta.",

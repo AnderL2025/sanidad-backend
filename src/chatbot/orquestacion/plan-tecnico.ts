@@ -14,15 +14,20 @@ const SECCIONES: Record<string, Record<Exclude<Aspecto, 'registros'>, string[]>>
     definicion: ['Clasificación', 'Descripción', 'Síntomas', 'Condiciones favorables', 'Consecuencias', 'Prácticas preventivas'],
     sintomas: ['Síntomas', 'Órganos afectados', 'Condiciones favorables'],
     prevencion: ['Prácticas preventivas', 'Control cultural', 'Control biológico'],
-    tratamiento: ['Control cultural', 'Control biológico', 'Control químico', 'Tratamiento recomendado'],
+    // Orden de la guía (regla 2 de 10_RECOMENDACIONES.md): lo preventivo antes que lo correctivo.
+    tratamiento: ['Prácticas preventivas', 'Control cultural', 'Control biológico', 'Control químico', 'Tratamiento recomendado'],
     causas: ['Condiciones favorables'],
+    confusion: ['Diagnóstico diferencial', 'Con qué se confunde'],
   },
   PRODUCTO: {
     definicion: ['Tipo de producto', 'Ingrediente activo', 'Ingredientes activos', 'Grupo químico', 'Modo de acción', 'Enfermedades que controla', 'Enfermedades que ayuda a prevenir', 'Plagas que controla', 'Plaga que controla', 'Dosis confirmada en la granja', 'Frecuencia de aplicación', 'Forma de aplicación', 'Recomendaciones', 'Compatibilidad'],
     sintomas: [],
-    prevencion: ['Recomendaciones', 'Compatibilidad'],
+    // «¿Qué ayuda a prevenir el mancozeb?»: lo que la ficha dice que previene (no «cómo prevenir el mancozeb»).
+    prevencion: ['Enfermedades que ayuda a prevenir'],
     causas: [],
-    tratamiento: ['Tipo de producto', 'Ingrediente activo', 'Ingredientes activos', 'Dosis confirmada en la granja', 'Frecuencia de aplicación', 'Forma de aplicación', 'Momento de aplicación', 'Recomendaciones', 'Compatibilidad'],
+    confusion: [],
+    // «¿Para qué sirve…?», «¿cómo se aplica…?»: qué controla va justo después del tipo de producto.
+    tratamiento: ['Tipo de producto', 'Enfermedades que controla', 'Plagas que controla', 'Plaga que controla', 'Enfermedades que ayuda a prevenir', 'Uso', 'Uso confirmado en la granja', 'Ingrediente activo', 'Ingredientes activos', 'Dosis confirmada en la granja', 'Frecuencia de aplicación', 'Forma de aplicación', 'Momento de aplicación', 'Recomendaciones', 'Compatibilidad'],
   },
   PRACTICA: {
     definicion: ['Descripción', 'Recomendaciones', 'Métodos utilizados', 'Momento recomendado', 'Beneficios', 'Observaciones'],
@@ -30,6 +35,7 @@ const SECCIONES: Record<string, Record<Exclude<Aspecto, 'registros'>, string[]>>
     prevencion: ['Descripción', 'Recomendaciones', 'Métodos utilizados', 'Momento recomendado', 'Beneficios'],
     tratamiento: ['Descripción', 'Recomendaciones', 'Métodos utilizados', 'Momento recomendado'],
     causas: ['Descripción', 'Beneficios'],
+    confusion: [],
   },
 };
 
@@ -213,7 +219,8 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
       b.datosUsados.tope = 110;
       b.sinCierre = true;
     } else {
-      b.partes.push(`Para ${conArticulo(e.nombre)}, lo primero son las prácticas preventivas y culturales; los productos químicos son un complemento.`);
+      // Orden de la guía con una frase de por qué (Fase 7 del consolidado; regla 2 de 10_RECOMENDACIONES.md).
+      b.partes.push(`Para ${conArticulo(e.nombre)}, el orden es: primero lo preventivo, luego el manejo cultural y, al final, los productos químicos. Va así porque lo preventivo evita que el problema avance o vuelva; los productos son un complemento cuando eso no alcanza.`);
       b.partes.push(...renderSecciones(ss));
       citar(b, ss);
       productos(ent, b, e);
@@ -228,15 +235,30 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
     b.partes.push(que ? `${nombreEnFrase(e)} es ${articulo}${que.charAt(0).toLowerCase()}${que.slice(1)}.` : `Le cuento sobre ${nombre}.`);
     if (desc) b.partes.push(prosa(desc.texto, 2));
     citar(b, ss);
+  } else if (!ss.length && aspecto === 'confusion') {
+    // La guía no trae «con qué se confunde»: se dice y se ofrece lo que sí hay (síntomas) para comparar; no se inventa.
+    b.partes.push(`La guía no dice con qué se puede confundir ${conArticulo(e.nombre)}. Lo que sí puedo darte son sus síntomas, para que los compares con lo que ves; si tienes dudas, que lo confirme el ingeniero o el docente.`);
+    b.sugerencias = [`Síntomas de ${conArticulo(e.nombre)}`];
+    b.sinCierre = true;
+    return b;
+  } else if (!ss.length && g === 'PRODUCTO' && aspecto === 'prevencion') {
+    b.partes.push(`La guía no indica qué enfermedades ayuda a prevenir ${e.nombre}. Si quieres, te cuento para qué se usa según la guía.`);
+    b.sugerencias = [`¿Para qué sirve ${e.nombre}?`];
+    b.sinCierre = true;
+    return b;
   } else if (!ss.length) {
-    b.partes.push(`No tengo información de ${aspecto === 'sintomas' ? 'síntomas' : 'ese tipo'} para ${e.nombre}.`);
+    b.partes.push(`La guía no trae información de ${aspecto === 'sintomas' ? 'síntomas' : aspecto === 'causas' ? 'cuándo aparece' : 'ese tipo'} para ${e.nombre}.`);
   } else {
+    // «¿Cuándo se aplica X?» sin momento ni frecuencia en la ficha: se dice antes de dar lo que sí recomienda.
+    const pideMomento = g === 'PRODUCTO' && aspecto === 'tratamiento' && /\bcuando\b/.test(ent.pregunta.normal);
+    const conMomento = ss.some((s) => /^(momento|frecuencia) de aplicacion$/.test(normalizar(s.etiqueta)));
+    if (pideMomento && !conMomento) b.partes.push(`La guía no trae un momento de aplicación definido para ${e.nombre}; esto es lo que sí indica:`);
     const intro: Record<string, string> = {
       definicion: `Le cuento sobre ${nombre}.`,
       sintomas: `Así se reconoce ${conArticulo(e.nombre)}:`,
-      prevencion: `Para prevenir ${conArticulo(e.nombre)}:`,
+      prevencion: g === 'PRODUCTO' ? `Según la guía, ${e.nombre} ayuda a prevenir:` : `Para prevenir ${conArticulo(e.nombre)}:`,
       tratamiento: '',
-      causas: `${nombreEnFrase(e).replace(/ \(.*\)$/, '')} aparece sobre todo por esto:`,
+      causas: `${nombreEnFrase(e).replace(/ \(.*\)$/, '')} ${/s$/i.test(e.nombre.split(' ')[0]) && !/is$/i.test(e.nombre.split(' ')[0]) ? 'aparecen' : 'aparece'} sobre todo por esto:`,
     };
     if (intro[aspecto]) b.partes.push(intro[aspecto]);
     b.partes.push(...renderSecciones(ss, aspecto === 'definicion'));
@@ -483,7 +505,8 @@ export function planGlosario(ent: EntradaPlan): Borrador {
     return { ...planGeneral(ent), intencion: 'glosario' };
   }
   const f = ent.kb.fragmentos.find((x) => x.id === g.fragmentoId)!;
-  b.partes.push(`${g.termino}: ${limpiarTextoKb(g.definicion).replace(/\n*Fuente:.*$/s, '').trim()}`);
+  // La línea «Fuente: 01_CULTIVO.md…» se quita ANTES de limpiar (si no, la limpieza deja restos como «md.»).
+  b.partes.push(`${g.termino}: ${limpiarTextoKb(g.definicion.replace(/\s*Fuente:[\s\S]*$/, '')).trim()}`);
   citar(b, [{ etiqueta: g.termino, texto: g.definicion, fragmento: f }]);
   b.cierre = ent.textos.cierres.glosario;
   return b;

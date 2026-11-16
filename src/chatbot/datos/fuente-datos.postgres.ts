@@ -41,11 +41,16 @@ export class FuenteDatosPostgres implements FuenteDatos {
 
   lotes(): Promise<LoteInfo[]> {
     return this.cacheado('lotes', async () =>
-      (await this.ds.query('SELECT id, codigo_lote, nombre_lote, estado::text AS estado FROM lotes ORDER BY id')).map((r: any) => ({
+      (
+        await this.ds.query(
+          'SELECT l.id, l.codigo_lote, l.nombre_lote, l.estado::text AS estado, (SELECT COUNT(*)::int FROM plantas p WHERE p.lote_id = l.id) AS plantas FROM lotes l ORDER BY l.id',
+        )
+      ).map((r: any) => ({
         id: r.id,
         codigo: r.codigo_lote,
         nombre: r.nombre_lote,
         estado: r.estado,
+        plantas: r.plantas,
       })),
     );
   }

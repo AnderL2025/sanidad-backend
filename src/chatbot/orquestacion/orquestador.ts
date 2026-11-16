@@ -324,7 +324,7 @@ export class Orquestador {
       case 'sensores_funcionamiento':
         await this.conDatos(ent, { sensores: true });
         return planFuncionamiento(ent);
-      case 'granja':
+      case 'granja_info':
         await this.conDatos(ent, { sensores: true });
         return planGranja(ent);
       case 'hallazgo_nuevo':

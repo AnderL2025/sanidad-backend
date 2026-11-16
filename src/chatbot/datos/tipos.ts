@@ -5,6 +5,8 @@ export interface LoteInfo {
   codigo: string;
   nombre: string;
   estado: string;
+  /** Plantas registradas en el lote (tabla plantas); undefined si la fuente no lo informa. */
+  plantas?: number;
 }
 
 export interface EventoBitacora {
@@ -90,6 +92,8 @@ export interface LaborPendiente {
   tipo: string;
   lote: string | null;
   estado: string;
+  /** Plantas registradas en el lote (tabla plantas); undefined si la fuente no lo informa. */
+  plantas?: number;
   fechaInicio: string | null;
   observacion: string | null;
 }

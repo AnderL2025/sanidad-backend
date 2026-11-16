@@ -180,6 +180,6 @@
     { "id": "FS04", "categoria": "Funcionamiento de sensores", "origen": "pulido 2 – Fase 2", "mensaje": "¿Cada lote tiene su propio sensor?",
       "criterios": {"intencion":"sensores_funcionamiento","debe":["punto fijo del lote","Hoy tienen circuito"]} },
     { "id": "GR01", "categoria": "La granja", "origen": "pulido 2 – Fase 2", "mensaje": "¿Cuántos lotes tiene la granja?",
-      "criterios": {"intencion":"granja","debe":["lotes activos","T001-L1"],"no_debe":["2021"]} }
+      "criterios": {"intencion":"granja_info","debe":["lotes activos","T001-L1"],"no_debe":["2021"]} }
   ]
 }

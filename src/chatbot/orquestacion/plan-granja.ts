@@ -12,10 +12,10 @@ import { valorTxt } from './plan-sensores';
  * lectura) sale de la BD en cada consulta, para no repetir datos que pueden quedar viejos.
  */
 
-function seccion07(ent: EntradaPlan, bloque: string, etiqueta: string): SeccionKb | null {
+function seccion07(ent: EntradaPlan, bloque: string, etiqueta: string, archivo = '07_'): SeccionKb | null {
   const b = normalizar(bloque);
   const e = normalizar(etiqueta);
-  for (const f of ent.kb.fragmentos.filter((x) => x.archivo.startsWith('07_') && normalizar(x.bloque).includes(b))) {
+  for (const f of ent.kb.fragmentos.filter((x) => x.archivo.startsWith(archivo) && normalizar(x.bloque).includes(b))) {
     const s = f.secciones.find((x) => normalizar(x.etiqueta) === e);
     if (s) return { etiqueta: s.etiqueta, texto: s.texto, fragmento: f };
   }
@@ -23,8 +23,8 @@ function seccion07(ent: EntradaPlan, bloque: string, etiqueta: string): SeccionK
 }
 
 /** Texto de una sección del archivo 07 (limpio, en prosa) y la cita. */
-function texto07(ent: EntradaPlan, b: Borrador, bloque: string, etiqueta: string, max = 4): string | null {
-  const s = seccion07(ent, bloque, etiqueta);
+function texto07(ent: EntradaPlan, b: Borrador, bloque: string, etiqueta: string, max = 4, archivo = '07_'): string | null {
+  const s = seccion07(ent, bloque, etiqueta, archivo);
   if (!s) return null;
   citar(b, [s]);
   const t = limpiarTextoKb(s.texto).replace(/\s*\n\s*/g, ' ').trim();
@@ -102,39 +102,131 @@ export function planFuncionamiento(ent: EntradaPlan): Borrador {
   return b;
 }
 
-/** "¿Cuántos lotes tiene la granja?", "¿quién es el responsable?": solo con la BD y la base de conocimientos. */
+/** Una sección de 09_FUNCIONAMIENTO_SISTEMA.md, filtrada a las oraciones que interesan (o las primeras `max`). */
+function texto09(ent: EntradaPlan, b: Borrador, bloque: string, etiqueta: string, max = 4, filtro?: RegExp): string | null {
+  const s = seccion07(ent, bloque, etiqueta, '09_');
+  if (!s) return null;
+  citar(b, [s]);
+  const oraciones = limpiarTextoKb(s.texto).replace(/\s*\n\s*/g, ' ').trim().split(/(?<=[.!?])\s+/);
+  const elegidas = filtro ? oraciones.filter((o) => filtro.test(normalizar(o))) : oraciones;
+  return (elegidas.length ? elegidas : oraciones).slice(0, max).join(' ');
+}
+
+const ESTADOS: [string, RegExp][] = [
+  ['abierta', /^abierta/],
+  ['en seguimiento', /^en seguimiento/],
+  ['resuelta', /^resuelta/],
+  ['anulada', /^anulada/],
+];
+
+/**
+ * Datos de la granja y del sistema (`granja_info`, Fase 7 del consolidado): lotes y plantas por lote (BD), circuitos (BD),
+ * líder del proyecto (base de conocimientos), roles, módulos, flujo detección → tratamiento → seguimiento, estados y cómo
+ * registrar (09_FUNCIONAMIENTO_SISTEMA.md). Si un dato no existe, lo dice.
+ */
 export function planGranja(ent: EntradaPlan): Borrador {
-  const b = nuevoBorrador('granja', { lote: ent.lote });
+  const b = nuevoBorrador('granja_info', { lote: ent.lote });
   const t = ent.pregunta.normal;
   const activos = ent.lotes.filter((l) => l.estado === 'ACTIVO');
   const kbTexto = (patron: RegExp) => ent.kb.fragmentos.find((f) => patron.test(f.texto)) ?? null;
   const lider = kbTexto(/Ing\. Paúl González \(2026\), líder del proyecto de guanábana ULEAM-El Carmen/);
   const zona = kbTexto(/cantón El Carmen \(provincia de Manabí\)/);
-  citarDatos(b, 'Lotes registrados');
-  const quiereLider = algunoCoincide(t, ['responsable', 'lider', 'quien dirige', 'encargado', 'ingeniero']);
-  const quiereLotes = algunoCoincide(t, ['lote*', 'cuantos', 'cuantas']);
-  const quiereRoles = algunoCoincide(t, ['docente*', 'estudiante*', 'quien registra', 'quien planifica', 'roles', 'quien hace']);
-  const general = !quiereLider && !quiereLotes && !quiereRoles;
+  const quiere = {
+    plantas: algunoCoincide(t, ['cuantas plantas tiene', 'cuantas plantas hay', 'plantas tiene', 'numero de plantas', 'cantidad de plantas', 'plantas por lote']),
+    estados:
+      algunoCoincide(t, ['que significa', 'que quiere decir', 'estado de una afectacion', 'estados']) &&
+      algunoCoincide(t, ['abierta', 'seguimiento', 'resuelta', 'anulada', 'estado*']),
+    registrar: algunoCoincide(t, ['como registro', 'como se registra', 'como registrar', 'como hago para registrar', 'donde registro', 'registrar una deteccion', 'registrar una afectacion']),
+    flujo: algunoCoincide(t, ['flujo', 'pasos', 'deteccion tratamiento', 'como funciona sanidad', 'que es una deteccion', 'que es un seguimiento', 'que es un tratamiento']),
+    modulos: algunoCoincide(t, ['modulo*', 'erp', 'que hace sanidad', 'para que sirve la app', 'para que sirve sanidad', 'que es sanidad', 'login', 'inicio de sesion']),
+    asigna: algunoCoincide(t, ['quien me asigna', 'quien asigna', 'quien planifica', 'quien crea las labores', 'quien crea las tareas', 'de donde salen las labores', 'quien programa']),
+    roles: algunoCoincide(t, ['docente*', 'estudiante*', 'quien registra', 'roles', 'quien hace', 'que puedo hacer yo', 'administrador', 'quien valida', 'quien anula']),
+    lider: algunoCoincide(t, ['responsable', 'lider', 'quien dirige', 'encargado del proyecto', 'ingeniero']),
+    lotes: algunoCoincide(t, ['lote*', 'cuantos', 'cuantas']),
+    validar: algunoCoincide(t, ['quien valida', 'quien anula', 'validar', 'anular']),
+  };
+  // «¿Cuántos tractores…?»: un conteo de algo que no es lote, planta ni circuito no está en los datos.
+  const conteoAjeno = /\bcuant[oa]s\b/.test(t) && !/\b(lotes?|plantas?|circuitos?|sensor|sensores)\b/.test(t);
+  // «¿Cuántas plantas tiene el lote 9?» con un lote que no existe: se dice, no se responde con todos.
+  const loteDicho = /\blote (\d+)\b/.exec(t);
+  const loteInexistente = !ent.lote && loteDicho && !ent.lotes.some((l) => l.estado === 'ACTIVO' && new RegExp(`\\b${loteDicho[1]}$`).test(normalizar(l.nombre)));
+  if (loteInexistente) {
+    b.partes.push(`No encuentro el lote ${loteDicho![1]} entre los lotes activos. Los lotes activos son ${unirLista(activos.map((l) => `${l.nombre} (${l.codigo})`))}.`);
+    citarDatos(b, 'Lotes registrados');
+    b.sinCierre = true;
+    b.sugerencias = ['¿Cuántas plantas tiene el Lote 1?', '¿Qué lotes tengo?'];
+    return b;
+  }
+  const especifico = quiere.plantas || quiere.estados || quiere.registrar || quiere.flujo || quiere.modulos || quiere.asigna || quiere.roles || quiere.lider;
+  const general = !especifico && !quiere.lotes && !conteoAjeno;
   if (general) {
     b.partes.push(`Es la granja experimental ULEAM-El Carmen${zona ? ', en el cantón El Carmen (Manabí)' : ''}, donde se cultiva guanábana.`);
     if (zona) citar(b, [{ etiqueta: zona.secciones[0]?.etiqueta ?? zona.bloque, texto: '', fragmento: zona }]);
   }
-  if (quiereLotes || general) {
-    b.partes.push(`Tiene ${activos.length} lotes activos: ${unirLista(activos.map((l) => `${l.nombre} (${l.codigo})`))}.`);
+  if (quiere.plantas) {
+    citarDatos(b, 'Lotes registrados');
+    const objetivo = ent.lote ? [ent.lote] : activos;
+    const conDato = objetivo.map((l) => ent.lotes.find((x) => x.id === l.id) ?? l).filter((l) => typeof l.plantas === 'number');
+    if (!conDato.length) b.partes.push('No tengo el número de plantas por lote en los datos que puedo consultar.');
+    else if (ent.lote) {
+      const l = conDato[0];
+      b.partes.push(`${nombreLote(ent, l.id).replace(/^el /, 'El ')} tiene ${l.plantas} ${l.plantas === 1 ? 'planta registrada' : 'plantas registradas'}.`);
+    } else {
+      const total = conDato.reduce((a, l) => a + (l.plantas ?? 0), 0);
+      b.partes.push(`Hay ${total} plantas registradas en los ${conDato.length} lotes activos: ${unirLista(conDato.map((l) => `${l.nombre} (${l.codigo}) ${l.plantas ? `con ${l.plantas}` : 'sin plantas registradas'}`))}.`);
+    }
+    b.hechos.push(...conDato.map((l) => `${l.nombre} | ${l.codigo} | ${l.plantas} plantas`));
+  }
+  if (general || (quiere.lotes && !especifico && !conteoAjeno)) {
+    citarDatos(b, 'Lotes registrados');
+    b.partes.push(`La granja tiene ${activos.length} lotes activos: ${unirLista(activos.map((l) => `${l.nombre} (${l.codigo})`))}.`);
     b.hechos.push(...ent.lotes.map((l) => `${l.nombre} | ${l.codigo} | ${l.estado}`));
     const v = datosVivos(ent);
     if (v.lotes.length) b.partes.push(`Tienen circuito de sensores ${unirLista(v.lotes.map((id) => nombreLote(ent, id)))}.`);
   }
-  if (quiereLider || general) {
-    if (lider) {
-      b.partes.push('El líder del proyecto de guanábana es el Ing. Paúl González.');
-      citar(b, [{ etiqueta: 'Fuentes', texto: '', fragmento: lider }]);
-    }
+  if (quiere.estados) {
+    const pedido = ESTADOS.filter(([n]) => t.includes(n));
+    const filtro = pedido.length ? new RegExp(pedido.map(([, r]) => r.source).join('|')) : undefined;
+    const x = texto09(ent, b, 'Qué significa cada estado', 'Descripción', pedido.length ? 2 : 5, filtro);
+    if (x) b.partes.push(x);
   }
-  if (quiereRoles || general) {
-    b.partes.push('El docente planifica las labores en el ERP y cambia los rangos de los sensores; los estudiantes registran sus inspecciones y tratamientos en Sanidad y consultan la información.');
+  if (quiere.registrar) {
+    const x = texto09(ent, b, 'Cómo se registra un problema sanitario', 'En la app', 2);
+    if (x) b.partes.push(x);
+  } else if (quiere.flujo) {
+    const x = texto09(ent, b, 'Cómo se registra un problema sanitario', 'Descripción', 5);
+    if (x) b.partes.push(x);
+  }
+  if (quiere.modulos) {
+    const x = texto09(ent, b, 'Módulos del sistema', 'Descripción', 5);
+    if (x) b.partes.push(x);
+  }
+  if (quiere.asigna) {
+    const x = texto09(ent, b, 'Quién hace qué', 'Descripción', 2, /planifica las labores|no crea labores/);
+    if (x) b.partes.push(x);
+  } else if (quiere.validar) {
+    const p = texto09(ent, b, 'Quién hace qué', 'Pendiente de validación', 1);
+    if (p) b.partes.push(p);
+  } else if (quiere.roles || general) {
+    const estudiante = /\b(yo|estudiante)\b/.test(t) && !/docente/.test(t);
+    const docente = /docente/.test(t) && !/estudiante/.test(t);
+    const filtro = estudiante ? /^el estudiante/ : docente ? /^el docente/ : undefined;
+    const x = texto09(ent, b, 'Quién hace qué', 'Descripción', filtro ? 1 : 2, filtro);
+    if (x) b.partes.push(x);
+  }
+  if ((quiere.lider || general) && lider) {
+    b.partes.push('El líder del proyecto de guanábana es el Ing. Paúl González.');
+    citar(b, [{ etiqueta: 'Fuentes', texto: '', fragmento: lider }]);
+  }
+  if (!b.partes.length) {
+    b.partes.push('No tengo ese dato de la granja en lo que puedo consultar. Sí puedo decirte qué lotes hay, cuántas plantas tiene cada uno, quién hace qué y cómo se registra un problema.');
   }
   b.sinCierre = true;
-  b.sugerencias = ['¿Qué plantas tengo enfermas?', '¿Cómo funcionan los sensores?'];
+  b.sugerencias =
+    quiere.registrar || quiere.flujo
+      ? ['¿Qué significa «en seguimiento»?', '¿Qué plantas tengo enfermas?']
+      : quiere.plantas
+        ? ['¿Qué plantas tengo enfermas?', '¿Qué lotes tengo?']
+        : ['¿Cómo registro una detección?', '¿Qué plantas tengo enfermas?'];
   return b;
 }

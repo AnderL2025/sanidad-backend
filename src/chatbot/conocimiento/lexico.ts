@@ -85,6 +85,14 @@ export function entidadesDesde(fragmentos: Fragmento[], glosario: TerminoGlosari
       const corto = a.replace(/ de la guanabana$/, '');
       if (corto !== a && corto.length >= 4) alias.add(corto);
     }
+    // Nombres compuestos con « y »: la primera parte también nombra la ficha si tiene dos o más palabras
+    // («pudrición radicular y del cuello» → «pudrición radicular»; «hormigas cortadoras y hormigas…» → «hormigas cortadoras»).
+    if (f.categoria === 'ENFERMEDAD' || f.categoria === 'PLAGA') {
+      for (const a of [...alias]) {
+        const primera = a.split(' y ')[0];
+        if (primera !== a && primera.split(' ').length >= 2) alias.add(primera);
+      }
+    }
     porBloque.set(clave, {
       nombre: limpio,
       nombreCompleto: f.entidad,

@@ -91,6 +91,7 @@ export function gramatica(t: string): string {
 export function conArticulo(nombre: string): string {
   const n = nombre.replace(/\s*\(.*\)\s*$/, '').trim();
   const primera = n.split(' ')[0].toLowerCase();
-  const art = /(is|a|ión|ion|dad|tud)$/.test(primera) ? 'la' : /s$/.test(primera) ? 'los' : 'el';
+  // Plural femenino (hormigas, pudriciones, escamas) → «las»; plural masculino (ácaros, insecticidas) → «los».
+  const art = /(as|iones)$/.test(primera) && !/^(insecticidas|herbicidas|fungicidas)$/.test(primera) ? 'las' : /(is|a|ión|ion|dad|tud)$/.test(primera) ? 'la' : /s$/.test(primera) ? 'los' : 'el';
   return `${art} ${n.charAt(0).toLowerCase()}${n.slice(1)}`;
 }

@@ -38,12 +38,12 @@ function sensor(sensorId: number, loteId: number, tipo: string, unidad: string, 
 export function datosDePrueba(): DatosMemoria {
   return {
     lotes: [
-      { id: 1, codigo: 'T001-L1', nombre: 'Lote 1', estado: 'ACTIVO' },
-      { id: 2, codigo: 'T001-L2', nombre: 'Lote 2', estado: 'ACTIVO' },
-      { id: 3, codigo: 'T001-L3', nombre: 'Lote 3', estado: 'ACTIVO' },
-      { id: 4, codigo: 'T001-L4', nombre: 'Lote 4', estado: 'ACTIVO' },
-      { id: 5, codigo: 'T002-L1', nombre: 'Norte A', estado: 'ACTIVO' },
-      { id: 7, codigo: 'T003-L1', nombre: 'Lote 1', estado: 'INACTIVO' },
+      { id: 1, codigo: 'T001-L1', nombre: 'Lote 1', estado: 'ACTIVO', plantas: 40 },
+      { id: 2, codigo: 'T001-L2', nombre: 'Lote 2', estado: 'ACTIVO', plantas: 36 },
+      { id: 3, codigo: 'T001-L3', nombre: 'Lote 3', estado: 'ACTIVO', plantas: 30 },
+      { id: 4, codigo: 'T001-L4', nombre: 'Lote 4', estado: 'ACTIVO', plantas: 25 },
+      { id: 5, codigo: 'T002-L1', nombre: 'Norte A', estado: 'ACTIVO', plantas: 20 },
+      { id: 7, codigo: 'T003-L1', nombre: 'Lote 1', estado: 'INACTIVO', plantas: 0 },
     ],
     afectaciones: [
       af(1, 1, 'T001-L1-F03C04', 'ENFERMEDAD', 'Antracnosis', 'EN_SEGUIMIENTO', [

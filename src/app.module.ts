@@ -30,6 +30,12 @@ import { ModoPruebaModule } from './modo-prueba/modo-prueba.module'; // TEMPORAL
         database: configService.get<string>('DB_NAME'),
         autoLoadEntities: true,
         synchronize: false,
+        // Pool dimensionado y sin fugas (Fase 6 del chatbot): conexiones ociosas se cierran; no se espera eternamente.
+        extra: {
+          max: Number(configService.get<string>('DB_POOL_MAX') ?? 10),
+          idleTimeoutMillis: 30_000,
+          connectionTimeoutMillis: 5_000,
+        },
       }),
     }),
     FitosanitarioModule,

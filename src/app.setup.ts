@@ -1,6 +1,7 @@
 import { ClassSerializerInterceptor, INestApplication, ValidationPipe } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import helmet from 'helmet';
+import { gzipJson } from './common/gzip.middleware';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
 /** Orígenes permitidos por CORS a partir de CORS_ORIGENES ("https://a,https://b"). Vacío = cualquier origen. */
@@ -14,6 +15,7 @@ export function origenesCors(valor: string | undefined): string[] {
  */
 export function configurarApp(app: INestApplication, corsOrigenes = process.env.CORS_ORIGENES) {
   app.use(helmet());
+  app.use(gzipJson);
   const origenes = origenesCors(corsOrigenes);
   app.enableCors(
     origenes.length

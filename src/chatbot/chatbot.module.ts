@@ -12,6 +12,7 @@ import { LaboresErpClient } from './datos/labores.client';
 import { LimiteChatbotGuard } from './limite.guard';
 import { PROVEEDOR_LLM } from './llm/proveedor';
 import { crearProveedorLimitado, ProveedorMock } from './llm/proveedores';
+import { ProveedorConDisyuntor } from './llm/disyuntor';
 
 @Module({
   imports: [ConfigModule, AfectacionesModule, AuthModule],
@@ -23,7 +24,8 @@ import { crearProveedorLimitado, ProveedorMock } from './llm/proveedores';
       inject: [CONFIG_CHATBOT],
       useFactory: (cfg: ConfigChatbot) => {
         try {
-          const p = crearProveedorLimitado(cfg);
+          // Disyuntor: con fallos repetidos se salta el modelo un rato (respuesta inmediata del redactor propio).
+          const p = new ProveedorConDisyuntor(crearProveedorLimitado(cfg));
           new Logger('Chatbot').log(`Modelo: ${p.nombre} (${p.modelo}); límites: ${cfg.llmPeticionesPorMinuto || '∞'}/min, ${cfg.llmTokensPorMinuto || '∞'} tokens/min, ${cfg.llmPeticionesPorDia || '∞'}/día`);
           return p;
         } catch (e) {

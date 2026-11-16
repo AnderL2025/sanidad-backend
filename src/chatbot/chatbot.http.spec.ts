@@ -21,7 +21,7 @@ import { ProveedorMock } from './llm/proveedores';
 const RAIZ = join(__dirname, '..', '..');
 const CFG: ConfigChatbot = {
   proveedor: 'mock', apiKey: '', modelo: 'mock', urlBase: '', timeoutMs: 1000, reintentos: 0, maxTokensRespuesta: 1000,
-  presupuestoTokens: 30000, dirConocimiento: join(RAIZ, 'conocimiento'), dirReglas: join(RAIZ, 'reglas'), limitePorMinuto: 3,
+  presupuestoTokens: 30000, dirConocimiento: join(RAIZ, 'conocimiento'), dirReglas: join(RAIZ, 'reglas'), limitePorMinuto: 3, limiteGlobalPorMinuto: 600,
   historialMaxTurnos: 8, erpUrl: '', llmPeticionesPorMinuto: 0, llmTokensPorMinuto: 0, llmPeticionesPorDia: 0, llmEsperaMaximaMs: 0,
   llmRazonamiento: '', llmModelosRespaldo: [], cerebrasApiKey: '', cacheMaximo: 0, cacheMinutos: 0,
 };
@@ -91,6 +91,17 @@ describe('POST /api/v1/chatbot/preguntas', () => {
       expect(a.texto.length).toBeLessThanOrEqual(70);
     }
     await request(app.getHttpServer()).get('/api/v1/chatbot/avisos').expect(401);
+  });
+
+  it('comprime con gzip las respuestas grandes si el cliente lo acepta', async () => {
+    const r = await request(app.getHttpServer())
+      .post('/api/v1/chatbot/preguntas')
+      .set('Authorization', 'Bearer estudiante-2')
+      .set('Accept-Encoding', 'gzip')
+      .send({ mensaje: 'Muéstrame el estado del lote 1' })
+      .expect(200);
+    expect(r.headers['content-encoding']).toBe('gzip');
+    expect(r.body.respuesta).toMatch(/Lote 1/);
   });
 
   it('acepta historial y lote_id', async () => {

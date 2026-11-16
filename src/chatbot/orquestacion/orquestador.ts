@@ -31,6 +31,8 @@ export interface EntradaPregunta {
   historial?: Turno[];
   loteId?: number;
   authHeader?: string;
+  /** true = no usar el modelo en esta pregunta (reparto justo: ese usuario ya tiene una en curso). */
+  sinModelo?: boolean;
 }
 
 export interface RespuestaChatbot {
@@ -87,6 +89,7 @@ export class Orquestador {
     // Números dichos con letras («lote tres», «cero punto cinco») → dígitos; sirve también para el micrófono.
     let mensaje = numerosEnLetras(e.mensaje.replace(/\s+/g, ' ').trim());
     const extra: Record<string, unknown> = {};
+    if (e.sinModelo) extra.sin_modelo = true;
 
     // Respuesta con un número a un menú anterior ("2").
     const n = numeroElegido(mensaje);
@@ -250,15 +253,32 @@ export class Orquestador {
       return this.cerrar(kb, b0, mensaje, historial, [], null, t0, extra);
     }
 
+    extra.ms_comprension = Date.now() - t0;
     const b = await this.planificar(ent, intencion, ambiguos, e.authHeader, sintomas);
+    if (ent.msDatos != null) extra.ms_datos = ent.msDatos;
+    // La BD no respondió a tiempo: se dice en cualquier respuesta (no se presenta como si no hubiera registros).
+    for (const a of ent.datos?.avisos ?? []) if (/a tiempo/.test(a) && !b.limitaciones.includes(a)) b.limitaciones.push(a);
     if (seg === 'mas_facil') b.datosUsados.sencillo = true;
     b.advertencias.unshift(...advertenciasSistema);
     extra.puntajes_intencion = r.puntajes;
     return this.cerrar(kb, b, mensaje, historial, ent.datos?.productosRegistrados ?? [], ent.datos, t0, extra);
   }
 
+  /** Tope de la consulta de datos: si la BD tarda más, se responde sin esos datos y se dice (nunca un error). */
+  static readonly MS_MAX_DATOS = 3000;
+
   private async conDatos(ent: EntradaPlan, nec: Necesidades, auth?: string): Promise<ContextoConsulta> {
-    ent.datos = await this.contexto.construir(ent.kb, ent.lote, nec, ent.ahora, auth);
+    const t = Date.now();
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    const tope = new Promise<null>((r) => (reloj = setTimeout(() => r(null), Orquestador.MS_MAX_DATOS)));
+    try {
+      const c = await Promise.race([this.contexto.construir(ent.kb, ent.lote, nec, ent.ahora, auth).catch(() => null), tope]);
+      ent.datos = c ?? contextoVacio(ent.lote, 'No pude consultar los datos de la granja a tiempo; te respondo con lo que sé de la guía. Inténtalo de nuevo en un momento para ver tus datos.');
+      if (!c) this.registro?.warn(JSON.stringify({ evento: 'chatbot_datos_lentos', ms: Date.now() - t }));
+    } finally {
+      clearTimeout(reloj);
+      ent.msDatos = (ent.msDatos ?? 0) + (Date.now() - t);
+    }
     return ent.datos;
   }
 
@@ -389,9 +409,10 @@ export class Orquestador {
     const humano = humanizar(b, kb.ajustes, mensaje);
     extra.recortada = humano.recortado || undefined;
     let respuesta = humano.texto;
+    const tModelo = Date.now();
     let validacion: ResultadoRegla[] = [];
     let regenerada = false;
-    let origen = b.fija ? 'fija' : this.llm.nombre;
+    let origen = b.fija ? 'fija' : extra.sin_modelo && this.llm.nombre !== 'mock' ? 'redactor_por_turno' : this.llm.nombre;
     const fallos = (v: ResultadoRegla[]) => v.filter((x) => !x.cumple);
     const pulirModelo = (t: string) => pulir(limpiarSalidaModelo(t), kb.ajustes.humanizador ?? {}, kb.ajustes.identidad?.trato);
 
@@ -406,7 +427,7 @@ export class Orquestador {
       respuesta = enCache;
       origen = `${this.llm.nombre} (caché)`;
       extra.cache = true;
-    } else if (!b.fija && this.llm.nombre !== 'mock') {
+    } else if (!b.fija && this.llm.nombre !== 'mock' && !extra.sin_modelo) {
       try {
         const pr = construirPeticion(kb, b, mensaje, historial, this.op.presupuestoTokens, this.op.maxTokensRespuesta);
         extra.tokens_estimados = pr.tokensEstimados;
@@ -449,7 +470,10 @@ export class Orquestador {
       const ultimo = (this.llm as { ultimoModelo?: string | null }).ultimoModelo;
       if (ultimo) extra.modelo_que_respondio = ultimo;
     }
+    if (origen !== 'fija' && origen !== 'mock' && origen !== 'redactor_por_turno') extra.ms_modelo = Date.now() - tModelo;
+    const tValid = Date.now();
     if (!validacion.length) validacion = validarRespuesta(kb, b, respuesta, contexto, productos);
+    extra.ms_validacion = Date.now() - tValid;
     // Solo se guarda una redacción del modelo que pasó todas las reglas (nunca el respaldo).
     if (cache && !enCache && !b.fija && origen === this.llm.nombre && !fallos(validacion).length) cache.guardar(claveCache, respuesta);
 
@@ -479,7 +503,7 @@ export class Orquestador {
       version_conocimiento: kb.version,
     };
     this.registro?.log(
-      JSON.stringify({ evento: 'chatbot_respuesta', intencion: b.intencion, origen, regenerada, reglas_falladas: fallos(validacion).map((f) => f.regla), fuentes: b.fuentes.length, ms: Date.now() - t0 }),
+      JSON.stringify({ evento: 'chatbot_respuesta', intencion: b.intencion, origen, regenerada, reglas_falladas: fallos(validacion).map((f) => f.regla), fuentes: b.fuentes.length, ms: Date.now() - t0, etapas: { comprension: extra.ms_comprension, datos: extra.ms_datos, modelo: extra.ms_modelo, validacion: extra.ms_validacion } }),
     );
     return {
       respuesta: gramatica(respuesta),
@@ -517,4 +541,23 @@ function resumenDatos(ctx: ContextoConsulta | null): Record<string, unknown> {
   if (ctx.tendencias) o.tendencias = ctx.tendencias.slice(0, 5);
   if (ctx.discrepancias.length) o.discrepancias = ctx.discrepancias;
   return o;
+}
+
+/** Contexto sin datos (la BD no respondió a tiempo): los planificadores dicen que no hay datos en vez de fallar. */
+function contextoVacio(lote: LoteInfo | null, aviso: string): ContextoConsulta {
+  return {
+    lote,
+    lotesConsultados: [],
+    afectaciones: null,
+    resumen: null,
+    historial: null,
+    frecuencia: null,
+    sensores: null,
+    labores: null,
+    comparacion: null,
+    tendencias: null,
+    productosRegistrados: [],
+    discrepancias: [],
+    avisos: [aviso],
+  };
 }

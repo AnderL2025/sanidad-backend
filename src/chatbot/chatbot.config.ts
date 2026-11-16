@@ -17,6 +17,8 @@ export interface ConfigChatbot {
   dirConocimiento: string;
   dirReglas: string;
   limitePorMinuto: number;
+  /** Preguntas por minuto entre todos los usuarios (protege el servidor y la BD). */
+  limiteGlobalPorMinuto: number;
   historialMaxTurnos: number;
   erpUrl: string;
   /** Límites del proveedor (0 = sin límite). Los aplica el limitador antes de llamar al modelo. */
@@ -97,19 +99,22 @@ export function configDesde(get: (k: string) => string | undefined): ConfigChatb
     apiKey: get('LLM_API_KEY') ?? '',
     modelo,
     urlBase,
-    timeoutMs: num('LLM_TIMEOUT_MS', 60000),
+    // Fase 6 del consolidado: tope de 12 s por llamada al modelo; si no responde, el redactor propio.
+    timeoutMs: num('LLM_TIMEOUT_MS', 12000),
     reintentos: num('LLM_REINTENTOS', 2),
     maxTokensRespuesta: num('LLM_MAX_TOKENS_RESPUESTA', perfil.maxTokensRespuesta),
     presupuestoTokens: num('CHATBOT_PRESUPUESTO_TOKENS', perfil.presupuestoTokens),
     dirConocimiento: ruta(get('CHATBOT_DIR_CONOCIMIENTO'), 'conocimiento'),
     dirReglas: ruta(get('CHATBOT_DIR_REGLAS'), 'reglas'),
     limitePorMinuto: num('CHATBOT_LIMITE_POR_MINUTO', 20),
+    limiteGlobalPorMinuto: num('CHATBOT_LIMITE_GLOBAL_POR_MINUTO', 600),
     historialMaxTurnos: num('CHATBOT_HISTORIAL_MAX_TURNOS', 8),
     erpUrl: (get('ERP_URL') ?? '').replace(/\/+$/, ''),
     llmPeticionesPorMinuto: num('LLM_PETICIONES_POR_MINUTO', perfil.peticionesPorMinuto),
     llmTokensPorMinuto: num('LLM_TOKENS_POR_MINUTO', perfil.tokensPorMinuto),
     llmPeticionesPorDia: num('LLM_PETICIONES_POR_DIA', perfil.peticionesPorDia),
-    llmEsperaMaximaMs: num('LLM_ESPERA_MAXIMA_MS', 20000),
+    // Cola corta: quien no cabe en el cupo por minuto recibe la respuesta del redactor propio al instante.
+    llmEsperaMaximaMs: num('LLM_ESPERA_MAXIMA_MS', 3000),
     llmRazonamiento: get('LLM_RAZONAMIENTO') ?? (/gpt-oss/i.test(modelo) ? 'low' : ''),
     // Vacío = los del perfil (Groq: gpt-oss-20b y qwen3.8-27b, verificados el 14/11/2026); "ninguno" = sin respaldo.
     llmModelosRespaldo: (() => {

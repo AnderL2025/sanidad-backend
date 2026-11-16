@@ -7,6 +7,8 @@ import { HistorialTareasSql } from './historial-tareas.sql';
 import { AfectacionInfo, HistorialTareas, LoteInfo, SensorLecturas } from './tipos';
 
 const CACHE_MS = 5 * 60 * 1000;
+/** Datos que cambian durante el día (afectaciones, lecturas, tareas): caché corta. */
+const CACHE_CORTA_MS = 30 * 1000;
 
 /** Datos reales de `guanabana_prueba`. Solo SELECT; nunca escribe. */
 @Injectable()
@@ -21,11 +23,19 @@ export class FuenteDatosPostgres implements FuenteDatos {
     this.historial = new HistorialTareasSql(ds);
   }
 
-  private async cacheado<T>(clave: string, fn: () => Promise<T>): Promise<T> {
+  /**
+   * Caché con deduplicación: se guarda la PROMESA, así N usuarios que piden lo mismo a la vez comparten una sola consulta
+   * (Fase 6 del consolidado). Si la consulta falla, se borra para que la siguiente reintente.
+   */
+  private cacheado<T>(clave: string, fn: () => Promise<T>, ms = CACHE_MS): Promise<T> {
     const c = this.cache.get(clave);
-    if (c && c.hasta > Date.now()) return c.valor as T;
-    const valor = await fn();
-    this.cache.set(clave, { hasta: Date.now() + CACHE_MS, valor });
+    if (c && c.hasta > Date.now()) return c.valor as Promise<T>;
+    const valor = fn().catch((e) => {
+      this.cache.delete(clave);
+      throw e;
+    });
+    this.cache.set(clave, { hasta: Date.now() + ms, valor });
+    if (this.cache.size > 300) for (const [k, v] of this.cache) if (v.hasta <= Date.now()) this.cache.delete(k);
     return valor;
   }
 
@@ -40,7 +50,11 @@ export class FuenteDatosPostgres implements FuenteDatos {
     );
   }
 
-  async afectaciones(loteId?: number): Promise<AfectacionInfo[]> {
+  afectaciones(loteId?: number): Promise<AfectacionInfo[]> {
+    return this.cacheado(`afs|${loteId ?? 'todos'}`, () => this.afectacionesBd(loteId), CACHE_CORTA_MS);
+  }
+
+  private async afectacionesBd(loteId?: number): Promise<AfectacionInfo[]> {
     const filas = await this.afectacionesSrv.listar({ lote_id: loteId, limite: 500 });
     const iso = (d: any) => (d ? new Date(d).toISOString() : null);
     return filas.map((a: any) => ({
@@ -73,10 +87,14 @@ export class FuenteDatosPostgres implements FuenteDatos {
   }
 
   historialTareas(loteId: number, dias: number): Promise<HistorialTareas> {
-    return this.historial.leer(loteId, dias);
+    return this.cacheado(`hist|${loteId}|${dias}`, () => this.historial.leer(loteId, dias), CACHE_CORTA_MS);
   }
 
-  async sensores(loteId: number | undefined, dias: number): Promise<SensorLecturas[]> {
+  sensores(loteId: number | undefined, dias: number): Promise<SensorLecturas[]> {
+    return this.cacheado(`sens|${loteId ?? 'todos'}|${dias}`, () => this.sensoresBd(loteId, dias), CACHE_CORTA_MS);
+  }
+
+  private async sensoresBd(loteId: number | undefined, dias: number): Promise<SensorLecturas[]> {
     const sensores = await this.ds.query(
       `SELECT s.id, d.lote_id, d.nombre AS dispositivo, s.tipo::text AS tipo, s.unidad,
               s.umbral_min::float AS umbral_min, s.umbral_max::float AS umbral_max,

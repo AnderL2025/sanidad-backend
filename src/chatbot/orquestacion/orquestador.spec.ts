@@ -854,3 +854,29 @@ describe('avisos «Resumen de hoy» y sugerencias de inicio (consolidado, Fases 
     }
   });
 });
+
+describe('rendimiento y degradación (consolidado, Fase 6)', () => {
+  it('si la BD tarda más del tope, responde sin datos y lo dice (nunca un error)', async () => {
+    const lenta = new FuenteDatosMemoria(datosDePrueba());
+    const orig = lenta.afectaciones.bind(lenta);
+    lenta.afectaciones = (l?: number) => new Promise((r) => setTimeout(() => r(orig(l)), Orquestador.MS_MAX_DATOS + 500)) as any;
+    const o = new Orquestador(() => kb, lenta, lenta, new ProveedorMock(), OP, () => HOY);
+    const t0 = Date.now();
+    const r = await o.responder({ mensaje: '¿Qué plantas tengo enfermas?' });
+    expect(Date.now() - t0).toBeLessThan(Orquestador.MS_MAX_DATOS + 400);
+    expect(r.respuesta.length).toBeGreaterThan(0);
+    expect(r.advertencias.join(' ')).toMatch(/No pude consultar los datos de la granja a tiempo/);
+  }, 10000);
+  it('sinModelo: no llama al modelo (reparto justo) y responde con el redactor propio', async () => {
+    const m = new ModeloFalso(['no debería usarse']);
+    const r = await preguntar('¿Qué es la antracnosis?', { sinModelo: true }, orq(m));
+    expect(r.respuesta).not.toMatch(/no debería usarse/);
+    expect(r.datos_usados.modelo).toMatchObject({ origen_respuesta: 'redactor_por_turno' });
+  });
+  it('registra tiempos por etapa', async () => {
+    const r = await preguntar('¿Cómo está el lote 1?');
+    expect(typeof r.datos_usados.ms_comprension).toBe('number');
+    expect(typeof r.datos_usados.ms_datos).toBe('number');
+    expect(typeof r.datos_usados.ms_validacion).toBe('number');
+  });
+});

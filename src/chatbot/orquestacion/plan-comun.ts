@@ -20,6 +20,8 @@ export interface EntradaPlan {
   historial: Turno[];
   datos: ContextoConsulta | null;
   ahora: Date;
+  /** Milisegundos de la consulta de datos (medición por etapa, Fase 6). */
+  msDatos?: number;
 }
 
 /** Nombre de insumo; si es un producto restringido, lo marca en la misma línea (el registro se respeta como hecho). */

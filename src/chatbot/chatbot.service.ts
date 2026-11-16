@@ -43,8 +43,20 @@ export class ChatbotService {
     } catch {
       throw new ServiceUnavailableException('La base de conocimientos del chatbot no está disponible');
     }
-    return this.orq.responder({ mensaje: dto.mensaje, historial: dto.historial, loteId: dto.lote_id, authHeader });
+    // Reparto justo del modelo: una respuesta del modelo en curso por usuario; las demás de ese usuario, redactor propio.
+    const usuario = authHeader ? createHash('sha256').update(authHeader).digest('hex').slice(0, 16) : '-';
+    const enCurso = this.enCurso.get(usuario) ?? 0;
+    this.enCurso.set(usuario, enCurso + 1);
+    try {
+      return await this.orq.responder({ mensaje: dto.mensaje, historial: dto.historial, loteId: dto.lote_id, authHeader, sinModelo: enCurso > 0 });
+    } finally {
+      const n = (this.enCurso.get(usuario) ?? 1) - 1;
+      if (n <= 0) this.enCurso.delete(usuario);
+      else this.enCurso.set(usuario, n);
+    }
   }
+
+  private readonly enCurso = new Map<string, number>();
 
   /** Caché corta del panel (avisos y sugerencias) por lote y usuario, con una sola consulta para peticiones simultáneas. */
   private readonly panel = new Map<string, { hasta: number; valor: Promise<Aviso[]> }>();

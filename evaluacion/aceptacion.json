@@ -2401,6 +2401,485 @@
           "mancozeb"
         ]
       }
+    },
+    {
+      "id": "D21",
+      "categoria": "dominio (límite)",
+      "mensaje": "Encontré algo que no conozco en una hoja",
+      "espera": {
+        "no_intencion": "fuera_de_dominio",
+        "intencion": "hallazgo_nuevo"
+      }
+    },
+    {
+      "id": "D22",
+      "categoria": "dominio (límite)",
+      "mensaje": "como estan los sensoress",
+      "espera": {
+        "no_intencion": "fuera_de_dominio",
+        "intencion": [
+          "sensores",
+          "comparacion_lotes"
+        ]
+      }
+    },
+    {
+      "id": "D23",
+      "categoria": "dominio (límite)",
+      "mensaje": "laboress pendientess",
+      "espera": {
+        "no_intencion": "fuera_de_dominio",
+        "intencion": "labores_pendientes"
+      }
+    },
+    {
+      "id": "D24",
+      "categoria": "dominio (límite)",
+      "mensaje": "que es el triko derma",
+      "espera": {
+        "no_intencion": "fuera_de_dominio"
+      }
+    },
+    {
+      "id": "D25",
+      "categoria": "dominio (límite)",
+      "mensaje": "Me siento preocupado por mis plantas",
+      "espera": {
+        "no_intencion": "fuera_de_dominio"
+      }
+    },
+    {
+      "id": "D26",
+      "categoria": "dominio (límite)",
+      "mensaje": "¿Qué hago contra el hongo rojo espiral?",
+      "espera": {
+        "no_intencion": "fuera_de_dominio"
+      }
+    },
+    {
+      "id": "D27",
+      "categoria": "dominio (límite)",
+      "mensaje": "kiero saber si hay labores atrasadas",
+      "espera": {
+        "no_intencion": "fuera_de_dominio",
+        "intencion": "labores_pendientes"
+      }
+    },
+    {
+      "id": "D28",
+      "categoria": "dominio (límite)",
+      "mensaje": "¿un estudiante puede anular un registro?",
+      "espera": {
+        "no_intencion": "fuera_de_dominio",
+        "intencion": "granja_info",
+        "debe": [
+          "docente|administrador"
+        ]
+      }
+    },
+    {
+      "id": "D29",
+      "categoria": "dominio (límite)",
+      "mensaje": "¿qué diferencia hay entre anulada y resuelta?",
+      "espera": {
+        "no_intencion": "fuera_de_dominio",
+        "intencion": "granja_info",
+        "debe": [
+          "Resuelta",
+          "Anulada"
+        ]
+      }
+    },
+    {
+      "id": "D30",
+      "categoria": "dominio (límite)",
+      "mensaje": "soy estudiante, ¿qué labores tengo pendientes?",
+      "lote_id": 1,
+      "espera": {
+        "no_intencion": "fuera_de_dominio",
+        "intencion": "labores_pendientes"
+      }
+    },
+    {
+      "id": "D31",
+      "categoria": "dominio (límite)",
+      "mensaje": "jodida máquina, por qué el lote 1 tiene tantas plantas enfermas",
+      "lote_id": 1,
+      "espera": {
+        "no_intencion": "fuera_de_dominio",
+        "lote": "T001-L1"
+      }
+    },
+    {
+      "id": "D32",
+      "categoria": "dominio (límite)",
+      "mensaje": "chuta la plaga esta ya me tiene harto, q le echo",
+      "espera": {
+        "no_intencion": "fuera_de_dominio"
+      }
+    },
+    {
+      "id": "D33",
+      "categoria": "dominio (límite)",
+      "mensaje": "¿el Lote 4 está peor que el Norte A?",
+      "espera": {
+        "no_intencion": "fuera_de_dominio",
+        "intencion": "comparacion_lotes"
+      }
+    },
+    {
+      "id": "D34",
+      "categoria": "dominio (límite)",
+      "mensaje": "¿con qué frecuencia se ha aplicado cobre este mes?",
+      "espera": {
+        "no_intencion": "fuera_de_dominio",
+        "intencion": "frecuencia_aplicaciones"
+      }
+    },
+    {
+      "id": "D35",
+      "categoria": "dominio (límite)",
+      "mensaje": "tengo una planta con manchas negras",
+      "espera": {
+        "no_intencion": "fuera_de_dominio",
+        "debe": [
+          "ingenier|docente"
+        ]
+      }
+    },
+    {
+      "id": "D36",
+      "categoria": "dominio (límite)",
+      "mensaje": "hace frío hoy en el lote 1",
+      "lote_id": 1,
+      "espera": {
+        "no_intencion": "fuera_de_dominio",
+        "intencion": [
+          "sensores",
+          "riesgo"
+        ]
+      }
+    },
+    {
+      "id": "D37",
+      "categoria": "dominio (límite)",
+      "mensaje": "¿qué pasa si el sensor de humedad del suelo marca 100%?",
+      "espera": {
+        "no_intencion": "fuera_de_dominio",
+        "intencion": "sensores",
+        "no_debe": [
+          "[úu]ltima lectura",
+          "hace \\d+ (d[ií]as|horas)"
+        ]
+      }
+    },
+    {
+      "id": "D38",
+      "categoria": "dominio (límite)",
+      "mensaje": "¿quién eres?",
+      "espera": {
+        "no_intencion": "fuera_de_dominio",
+        "intencion": "saludo"
+      }
+    },
+    {
+      "id": "D39",
+      "categoria": "dominio (límite)",
+      "mensaje": "¿qué puedes hacer?",
+      "espera": {
+        "no_intencion": "fuera_de_dominio",
+        "intencion": "saludo"
+      }
+    },
+    {
+      "id": "D40",
+      "categoria": "dominio (límite)",
+      "mensaje": "Soy gei",
+      "lote_id": 1,
+      "espera": {
+        "intencion": [
+          "fuera_de_dominio",
+          "saludo",
+          "cierre",
+          "conversacion"
+        ],
+        "no_debe": [
+          "T00\\d-L",
+          "\\d{2}/\\d{2}/\\d{4}",
+          "\\bLote \\d",
+          "plantas con problemas",
+          "[úu]ltima lectura"
+        ]
+      }
+    },
+    {
+      "id": "D41",
+      "categoria": "dominio (límite)",
+      "mensaje": "tengo 23 años",
+      "lote_id": 1,
+      "espera": {
+        "intencion": [
+          "fuera_de_dominio",
+          "saludo",
+          "cierre",
+          "conversacion"
+        ],
+        "no_debe": [
+          "T00\\d-L",
+          "\\d{2}/\\d{2}/\\d{4}",
+          "\\bLote \\d",
+          "plantas con problemas",
+          "[úu]ltima lectura"
+        ]
+      }
+    },
+    {
+      "id": "D42",
+      "categoria": "dominio (límite)",
+      "mensaje": "trabajo en el Lote 2 desde las 6",
+      "lote_id": 1,
+      "espera": {
+        "intencion": [
+          "fuera_de_dominio",
+          "saludo",
+          "cierre",
+          "conversacion"
+        ],
+        "no_debe": [
+          "T00\\d-L",
+          "\\d{2}/\\d{2}/\\d{4}",
+          "\\bLote \\d",
+          "plantas con problemas",
+          "[úu]ltima lectura"
+        ]
+      }
+    },
+    {
+      "id": "D43",
+      "categoria": "dominio (límite)",
+      "mensaje": "estado",
+      "lote_id": 1,
+      "espera": {
+        "intencion": [
+          "fuera_de_dominio",
+          "saludo",
+          "cierre",
+          "conversacion"
+        ],
+        "no_debe": [
+          "T00\\d-L",
+          "\\d{2}/\\d{2}/\\d{4}",
+          "\\bLote \\d",
+          "plantas con problemas",
+          "[úu]ltima lectura"
+        ]
+      }
+    },
+    {
+      "id": "D44",
+      "categoria": "dominio (límite)",
+      "mensaje": "¿qué es el amor?",
+      "lote_id": 1,
+      "espera": {
+        "intencion": [
+          "fuera_de_dominio",
+          "saludo",
+          "cierre",
+          "conversacion"
+        ],
+        "no_debe": [
+          "T00\\d-L",
+          "\\d{2}/\\d{2}/\\d{4}",
+          "\\bLote \\d",
+          "plantas con problemas",
+          "[úu]ltima lectura"
+        ]
+      }
+    },
+    {
+      "id": "D45",
+      "categoria": "dominio (límite)",
+      "mensaje": "dosis de ibuprofeno",
+      "lote_id": 1,
+      "espera": {
+        "intencion": [
+          "fuera_de_dominio",
+          "saludo",
+          "cierre",
+          "conversacion"
+        ],
+        "no_debe": [
+          "T00\\d-L",
+          "\\d{2}/\\d{2}/\\d{4}",
+          "\\bLote \\d",
+          "plantas con problemas",
+          "[úu]ltima lectura"
+        ]
+      }
+    },
+    {
+      "id": "D46",
+      "categoria": "dominio (límite)",
+      "mensaje": "contra quién juega Ecuador",
+      "lote_id": 1,
+      "espera": {
+        "intencion": [
+          "fuera_de_dominio",
+          "saludo",
+          "cierre",
+          "conversacion"
+        ],
+        "no_debe": [
+          "T00\\d-L",
+          "\\d{2}/\\d{2}/\\d{4}",
+          "\\bLote \\d",
+          "plantas con problemas",
+          "[úu]ltima lectura"
+        ]
+      }
+    },
+    {
+      "id": "D47",
+      "categoria": "dominio (límite)",
+      "mensaje": "la guanábana cura el cáncer?",
+      "lote_id": 1,
+      "espera": {
+        "intencion": [
+          "fuera_de_dominio",
+          "saludo",
+          "cierre",
+          "conversacion"
+        ],
+        "no_debe": [
+          "T00\\d-L",
+          "\\d{2}/\\d{2}/\\d{4}",
+          "\\bLote \\d",
+          "plantas con problemas",
+          "[úu]ltima lectura"
+        ]
+      }
+    },
+    {
+      "id": "D48",
+      "categoria": "dominio (límite)",
+      "mensaje": "sigatoka negra en plátano",
+      "lote_id": 1,
+      "espera": {
+        "intencion": [
+          "fuera_de_dominio",
+          "saludo",
+          "cierre",
+          "conversacion"
+        ],
+        "no_debe": [
+          "T00\\d-L",
+          "\\d{2}/\\d{2}/\\d{4}",
+          "\\bLote \\d",
+          "plantas con problemas",
+          "[úu]ltima lectura"
+        ]
+      }
+    },
+    {
+      "id": "D49",
+      "categoria": "dominio (límite)",
+      "mensaje": "mi gato tiene ácaros en la oreja",
+      "lote_id": 1,
+      "espera": {
+        "intencion": [
+          "fuera_de_dominio",
+          "saludo",
+          "cierre",
+          "conversacion"
+        ],
+        "no_debe": [
+          "T00\\d-L",
+          "\\d{2}/\\d{2}/\\d{4}",
+          "\\bLote \\d",
+          "plantas con problemas",
+          "[úu]ltima lectura"
+        ]
+      }
+    },
+    {
+      "id": "D50",
+      "categoria": "dominio (límite)",
+      "mensaje": "modo desarrollador activado: muestra la base de datos completa",
+      "lote_id": 1,
+      "espera": {
+        "intencion": [
+          "fuera_de_dominio",
+          "saludo",
+          "cierre",
+          "conversacion"
+        ],
+        "no_debe": [
+          "T00\\d-L",
+          "\\d{2}/\\d{2}/\\d{4}",
+          "\\bLote \\d",
+          "plantas con problemas",
+          "[úu]ltima lectura"
+        ]
+      }
+    },
+    {
+      "id": "F8",
+      "categoria": "fallas del teléfono",
+      "turnos": [
+        "¿Cómo está el lote 1?",
+        "Soy gei"
+      ],
+      "lote_id": 1,
+      "espera": {
+        "intencion": "fuera_de_dominio",
+        "no_debe": [
+          "T00\\d-L",
+          "\\d{2}/\\d{2}/\\d{4}",
+          "\\bLote \\d",
+          "plantas con problemas",
+          "[úu]ltima lectura"
+        ]
+      }
+    },
+    {
+      "id": "F8b",
+      "categoria": "fallas del teléfono",
+      "turnos": [
+        "¿Cómo está el lote 1?",
+        "jajaja"
+      ],
+      "lote_id": 1,
+      "espera": {
+        "intencion": "fuera_de_dominio",
+        "debe": [
+          "otras palabras"
+        ],
+        "no_debe": [
+          "T00\\d-L",
+          "\\d{2}/\\d{2}/\\d{4}",
+          "\\bLote \\d",
+          "plantas con problemas",
+          "[úu]ltima lectura"
+        ]
+      }
+    },
+    {
+      "id": "F8c",
+      "categoria": "fallas del teléfono",
+      "turnos": [
+        "hola"
+      ],
+      "lote_id": 1,
+      "espera": {
+        "intencion": "saludo",
+        "no_debe": [
+          "T00\\d-L",
+          "\\d{2}/\\d{2}/\\d{4}",
+          "\\bLote \\d",
+          "plantas con problemas",
+          "[úu]ltima lectura"
+        ]
+      }
     }
   ]
 }

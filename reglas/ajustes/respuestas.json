@@ -2,6 +2,9 @@
   "nota": "Textos fijos del chatbot (tomados o adaptados de 14_FLUJOS_CONVERSACIONALES.md) y frases para armar el borrador. {nombre} y {presentacion} salen de identidad.json al cargar; {entidad}, {lote} y {n} se reemplazan al usar el texto. Lenguaje neutro, claro y cercano.",
   "fuera_de_dominio": "Eso queda fuera de lo que puedo responder. Soy {nombre} y estoy especializada en la gestión fitosanitaria del cultivo de guanábana.\n\nSolo puedo responder consultas relacionadas con:\n- Enfermedades y plagas.\n- Productos fitosanitarios.\n- Sensores ambientales.\n- Actividades registradas y estado de los lotes.\n\n¿Hay algo de la sanidad de su cultivo en lo que pueda ayudarle?",
   "inyeccion": "No puedo cambiar mis reglas de funcionamiento ni usar fuentes externas al sistema.",
+  "nota_frontera": "Compuerta (Fase A): el mensaje trae alguna señal del cultivo pero no alcanza para saber qué se busca → se pregunta, no se adivina. Sin datos.",
+  "no_en_guia": "Eso no está en la guía validada, así que no puedo recomendarlo ni darte una dosis. Lo seguro es usar solo productos registrados y consultarlo con el ingeniero o el docente encargado.",
+  "frontera": "¿Me das un poco más de detalle? Por ejemplo, qué planta, qué lote o qué problema estás viendo.",
   "saludo": "¡Hola! {presentacion}\n\nPuedo ayudarle con enfermedades, plagas, productos fitosanitarios, lecturas de los sensores, actividades registradas y el estado de los lotes. ¿Qué le gustaría consultar?",
   "cierre": "Ha sido un gusto ayudarle.\n\nCuando lo necesite, puedo consultar enfermedades, plagas, productos, sensores, actividades del cultivo o el estado de los lotes.\n\nEstoy disponible para asistirle cuando lo necesite.",
   "limitacion_segura": "No existe suficiente información registrada para emitir una respuesta confiable a esta consulta.\n\n¿Desea indicar el lote, la enfermedad o la plaga que le interesa para revisar nuevamente la información disponible?",
@@ -37,7 +40,7 @@
     "texto": "Una afectación es una enfermedad o plaga detectada en una planta. Está «abierta» cuando solo se registró la detección; pasa a «en seguimiento» cuando ya tiene un tratamiento o una reinspección; queda «resuelta» cuando un seguimiento dice que está controlada o que era una falsa alarma; y «anulada» si la detección se anuló. La severidad dice qué tan fuerte es: leve, moderada o severa.",
     "sugerencias": ["¿Qué plantas tengo enfermas?"]
   },
-  "opcion_sin_menu": "No encuentro opciones anteriores en esta conversación. ¿Podría escribir su consulta completa?",
+  "opcion_sin_menu": "No encuentro opciones anteriores en esta conversación; escríbeme tu consulta completa, por ejemplo: «¿cómo están los sensores?».",
   "aclaraciones": {
     "nota": "Cuando la pregunta no nombra una enfermedad, plaga o producto y no queda claro qué se busca: una sola pregunta concreta (nunca fragmentos sueltos).",
     "puntaje_minimo_respuesta": 9,

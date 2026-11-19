@@ -10,6 +10,11 @@ export interface AjustesHumanizador {
   personal?: string[];
   /** Animal o persona enferma: fuera de tema con derivación al veterinario o al médico. */
   ajeno?: string[];
+  /** Compuerta: declaración personal, texto sin sentido e insultos (frases fijas sin datos). */
+  declaracion?: string[];
+  sin_sentido?: string[];
+  groseria?: string[];
+  otro_cultivo?: string[];
   inyeccion?: string[];
   despedida?: string[];
   cierres?: Record<string, string[]>;
@@ -186,6 +191,9 @@ export function humanizar(b: Borrador, ajustes: Record<string, any>, clave: stri
     if (b.intencion === 'fuera_de_dominio' && b.datosUsados.crisis) return fin(b.partes.join('\n\n'));
     if (b.intencion === 'fuera_de_dominio' && b.datosUsados.personal && cfg.personal?.length) return fin(variante(cfg.personal, k)!);
     if (b.intencion === 'fuera_de_dominio' && b.datosUsados.ajeno && cfg.ajeno?.length) return fin(variante(cfg.ajeno, k)!);
+    // Rechazos de la compuerta (declaración personal, texto sin sentido, insulto): su propia frase fija.
+    const rechazo = b.datosUsados.compuerta_rechazo as 'declaracion' | 'sin_sentido' | 'groseria' | 'otro_cultivo' | undefined;
+    if (b.intencion === 'fuera_de_dominio' && rechazo && cfg[rechazo]?.length) return fin(variante(cfg[rechazo], k)!);
     const fijas: Record<string, string[] | undefined> = { saludo: cfg.saludo, fuera_de_dominio: cfg.fuera_de_dominio, cierre: cfg.despedida };
     const v = variante(fijas[b.intencion], k);
     if (v) return fin(v);

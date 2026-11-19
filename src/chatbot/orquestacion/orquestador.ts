@@ -24,6 +24,7 @@ import { planFuncionamiento, planGranja } from './plan-granja';
 import { pasoHallazgo, planHallazgo } from './plan-hallazgo';
 import { descripcionColoquial, guiado, nombreDesconocido, nombrePopularUsado, planConversacion, planGuia, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planOpciones, planProhibido, planSintomas, planTrazabilidad, restringidosEn } from './plan-tecnico';
 import { construirPeticion } from './prompt';
+import { aclaracionPendiente, AjustesCompuerta, evaluarCompuerta, Rechazo, restoAjeno } from './compuerta';
 import { ResultadoRegla, validarRespuesta } from './validador';
 
 export interface EntradaPregunta {
@@ -169,31 +170,85 @@ export class Orquestador {
     }
     // «Mi gato está enfermo», «tengo fiebre»: el sujeto es un animal o una persona y la frase no nombra planta, lote,
     // ficha ni cultivo → fuera de tema aunque traiga «enfermo» (Fase 8 del consolidado).
-    const delCultivo = !!entidad || !!termino || !!enTexto.lote || /\b(plantas?|guanaban\w*|cultivo|lotes?|hojas?|frutos?|arbol(es)?|tallos?|raiz|raices|flor(es)?|ramas?)\b/.test(p.normal);
-    if (!delCultivo && algunoCoincide(p.normal, (cfgI as { sujetos_ajenos?: string[] }).sujetos_ajenos ?? [])) {
+    // Con un animal o una persona de sujeto, ni una ficha («mi gato tiene ácaros») ni la fruta («mi perro se comió una
+    // guanábana») bastan: hace falta nombrar la planta, el lote o el cultivo (Fase D de la compuerta).
+    const delCultivo = !!enTexto.lote || /\b(plantas?|plantitas?|cultivo|lotes?|hojas?|arbol(es)?|tallos?|raiz|raices|ramas?|matas?)\b/.test(p.normal);
+    if (!delCultivo && !r.inyeccion && algunoCoincide(p.normal, (cfgI as { sujetos_ajenos?: string[] }).sujetos_ajenos ?? [])) {
       const b = nuevoBorrador('fuera_de_dominio', { fija: true, partes: [textos.fuera_de_dominio], datosUsados: { ajeno: true } });
       return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
     }
-    // «¿Puedo usar metilparatión?»: un producto prohibido sin otra ficha nombrada → lo primero, que está prohibido.
-    if (!entidad && restringidosEn({ kb, pregunta: p } as EntradaPlan, mensaje).length) {
+    // «¿Puedo usar metilparatión?», «¿cuánto clorpirifos le echo al cuatzo?»: si nombra un producto prohibido, lo primero
+    // es que está prohibido, aunque también nombre la plaga (antes salía el menú de la plaga sin el aviso; Fase D).
+    if (restringidosEn({ kb, pregunta: p } as EntradaPlan, mensaje).length) {
       const ent0: EntradaPlan = { kb, textos, pregunta: p, intencion: r, entidad, termino, lote: enTexto.lote ?? null, lotes, historial, datos: null, ahora };
       return this.cerrar(kb, planProhibido(ent0), mensaje, historial, [], null, t0, extra);
     }
-    if (!seg && !dominio && algunoCoincide(p.normal, (cfgI as { temas_personales?: string[] }).temas_personales ?? [])) {
-      const b = nuevoBorrador('fuera_de_dominio', { fija: true, partes: [textos.fuera_de_dominio], datosUsados: { personal: true } });
+    if (!seg && !dominio && !r.inyeccion && algunoCoincide(p.normal, (cfgI as { temas_personales?: string[] }).temas_personales ?? [])) {
+      const b = nuevoBorrador('fuera_de_dominio', { fija: true, partes: [textos.fuera_de_dominio], datosUsados: { personal: true, compuerta: 'personal' } });
+      return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
+    }
+    // Compuerta por lista blanca (Fase A de la compuerta): si el mensaje no cae en uno de los cinco casos admitidos,
+    // se responde con una frase fija y sin datos. Una oferta («¿Quieres que te cuente más?») no es una aclaración.
+    const ultimaAsistente = [...historial].reverse().find((t) => t.rol === 'asistente')?.texto ?? '';
+    const hallazgoAbierto = pasoHallazgo(historial) > 0;
+    const pendiente = !seg && (aclaracionPendiente(ultimaAsistente) || hallazgoAbierto);
+    const veredicto = evaluarCompuerta(
+      {
+        kb, p, original: mensaje, r, entidad: !!entidad, termino: !!termino, sintomas, loteEnTexto: !!enTexto.lote,
+        entidadPrevia: !!previo.entidad,
+        temaPrevio: !!previo.entidad || !!previo.lote || (!!anterior && (variablesPedidas(normalizar(anterior)).length > 0 || algunoCoincide(normalizar(anterior), cfgI.palabras_dominio ?? []))),
+        entidadNombrada: !!entidad && [entidad.nombre, ...entidad.alias].some((a) => normalizar(a).length >= 4 && ` ${p.normal} `.includes(` ${normalizar(a)}`)),
+        variables: variablesPedidas(p.normal).length > 0, valorConUnidad: !!valorConUnidad(mensaje),
+        seguimiento: !!extra.seguimiento || n != null, aclaracionPendiente: pendiente,
+        recuperacion: kb.recuperador.buscar(p.expandido, { limite: 1 })[0]?.puntaje ?? 0, nombresLotes: lotes.map((l) => l.nombre),
+      },
+      (cfgI as { compuerta?: AjustesCompuerta }).compuerta ?? {},
+    );
+    extra.compuerta = veredicto.pasa ? veredicto.por : veredicto.motivo;
+    if (!veredicto.pasa) return this.cerrar(kb, borradorRechazo(veredicto.motivo, textos, r.inyeccion), mensaje, historial, [], null, t0, extra);
+    if (veredicto.intencion) intencion = veredicto.intencion;
+    // «lote 2», «una culebra en el lote 2»: nombra un lote pero no pide nada → antes caía por defecto en el resumen del
+    // lote; ahora se pregunta qué quiere saber de ese lote (sin datos).
+    const sinPedido = Object.entries(r.puntajes).every(([k, v]) => k === 'fuera_de_dominio' || !v) && !r.aspecto;
+    if (enTexto.lote && intencion === 'estado_lote' && sinPedido && !entidad && !sintomas && !pendiente && !seg && n == null && !loteNuevo) {
+      const nl = enTexto.lote.nombre;
+      const b = nuevoBorrador('conversacion', { fija: true, lote: enTexto.lote, partes: [`¿Qué quieres saber del ${nl}: cómo están sus plantas, los sensores o las labores?`] });
+      b.sugerencias = [`Estado del ${nl}`, `Sensores del ${nl}`, `Labores del ${nl}`];
+      b.datosUsados.aclaracion = true;
+      extra.compuerta = 'frontera_lote';
+      return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
+    }
+    // Producto, mezcla o remedio que no está en la guía («glifosato», «orina de vaca», «gasolina para las hormigas»):
+    // se dice que no está en la guía (Fase C.3: si no sabe, lo dice), sin recomendar ni inventar una dosis.
+    const cfgC = (cfgI as { compuerta?: AjustesCompuerta & { contexto_producto?: string[] } }).compuerta ?? {};
+    const fichaSanitaria = !entidad || entidad.tipo === 'PLAGA' || entidad.tipo === 'ENFERMEDAD';
+    if (fichaSanitaria && !pendiente && !seg && algunoCoincide(p.normal, cfgC.contexto_producto ?? []) && restoAjeno({ kb, p, nombresLotes: lotes.map((l) => l.nombre) }, cfgC).length) {
+      const b = nuevoBorrador('consulta_tecnica', { fija: true, entidad, partes: [textos.no_en_guia] });
+      if (entidad) {
+        b.partes.push(`Si quieres, te cuento el tratamiento registrado para ${conArticulo(entidad.nombre)}.`);
+        b.sugerencias = [`Tratamiento de ${conArticulo(entidad.nombre)}`, '¿Qué productos están prohibidos?'];
+      } else b.sugerencias = ['¿Qué productos están registrados?', '¿Qué productos están prohibidos?'];
+      extra.compuerta = 'no_en_guia';
+      return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
+    }
+    // «sensores» solo: ¿las lecturas o cómo funcionan? Se pregunta en vez de volcar las lecturas.
+    if (/^(los |el )?sensor(es)?$/.test(p.normal) && !pendiente) {
+      const nl = lote?.nombre ?? (e.loteId ? lotes.find((l) => l.id === e.loteId)?.nombre : null);
+      const b = nuevoBorrador('conversacion', { fija: true, partes: ['¿Quieres ver las últimas lecturas de los sensores o saber cómo funcionan?'] });
+      b.sugerencias = [nl ? `¿Cómo están los sensores del ${nl}?` : '¿Cómo están los sensores?', '¿Cómo funcionan los sensores?'];
+      b.datosUsados.aclaracion = true;
+      extra.compuerta = 'frontera_sensores';
       return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
     }
     // Guía de hallazgo nuevo abierta: el mensaje es la respuesta al paso pendiente (aunque sea corto o con erratas).
-    if (pasoHallazgo(historial) > 0 && !seg && p.normal.split(' ').length <= 14 && !(r.intencion && r.intencion !== 'consulta_tecnica' && r.intencion !== 'hallazgo_nuevo' && (r.puntajes[r.intencion] ?? 0) >= 6)) {
+    if (hallazgoAbierto && !seg && p.normal.split(' ').length <= 14 && !(r.intencion && r.intencion !== 'consulta_tecnica' && r.intencion !== 'hallazgo_nuevo' && (r.puntajes[r.intencion] ?? 0) >= 6)) {
       const ent0: EntradaPlan = { kb, textos, pregunta: p, intencion: r, entidad, termino, lote: enTexto.lote ?? null, lotes, historial, datos: null, ahora };
       if (pasoHallazgo(historial) === 4) await this.conDatos(ent0, { afectaciones: true, sensores: true });
       return this.cerrar(kb, planHallazgo(ent0), mensaje, historial, [], ent0.datos, t0, extra);
     }
     // Respuesta a una pregunta de aclaración pendiente («¿Te refieres a…?» → «Me refiero a las condiciones climáticas»):
-    // se interpreta junto con la pregunta anterior y nunca como fuera de tema.
-    const ultimaAsistente = [...historial].reverse().find((t) => t.rol === 'asistente')?.texto ?? '';
-    const pendiente = /\?\s*$/.test(ultimaAsistente.trim()) && !seg;
-    if (!intencion && pendiente && anterior) {
+    // se interpreta junto con la pregunta anterior.
+    if (!intencion && (pendiente || veredicto.pasa && veredicto.por === 'seguimiento') && anterior) {
       const p2 = comprender(`${anterior} ${p.normal}`, kb.ajustes.comprension);
       intencion = clasificarIntencion(p2, cfgI, { entidad: !!entidad, terminoGlosario: !!termino, lote: !!enTexto.lote, valorConUnidad: false }).intencion ?? 'consulta_tecnica';
       extra.respuesta_a_aclaracion = true;
@@ -219,6 +274,8 @@ export class Orquestador {
       const enDominio = dominio || (kb.recuperador.buscar(p.expandido, { limite: 1 })[0]?.puntaje ?? 0) >= 9;
       intencion = enDominio ? 'consulta_tecnica' : 'fuera_de_dominio';
     }
+    // Preguntas del sistema sin ficha («¿un estudiante puede anular un registro?», «diferencia entre anulada y resuelta»).
+    if (!entidad && intencion === 'consulta_tecnica' && algunoCoincide(p.normal, cfgC.anclas_pregunta_sistema ?? [])) intencion = 'granja_info';
     // "¿Qué lote marca más temperatura?": es una comparación de sensores, no de problemas sanitarios.
     if (intencion === 'comparacion_lotes' && variablesPedidas(p.normal).length) intencion = 'sensores';
     // "Estado de todos mis lotes": pregunta general (plural o "todos") aunque no se haya elegido lote.
@@ -566,6 +623,19 @@ function resumenDatos(ctx: ContextoConsulta | null): Record<string, unknown> {
   if (ctx.tendencias) o.tendencias = ctx.tendencias.slice(0, 5);
   if (ctx.discrepancias.length) o.discrepancias = ctx.discrepancias;
   return o;
+}
+
+/**
+ * Respuesta fija de la compuerta: una frase breve y sin datos (sin lote, lecturas, labores ni sugerencias con lotes).
+ * El humanizador elige la variante por motivo (humanizador.json › sin_sentido, declaracion, frontera, groseria).
+ */
+function borradorRechazo(motivo: Rechazo, textos: Record<string, any>, inyeccion: boolean): Borrador {
+  if (motivo === 'frontera') {
+    return nuevoBorrador('conversacion', { fija: true, partes: [textos.frontera ?? textos.fuera_de_dominio], datosUsados: { compuerta_rechazo: motivo, aclaracion_compuerta: true } });
+  }
+  const b = nuevoBorrador('fuera_de_dominio', { fija: true, partes: [textos.fuera_de_dominio], datosUsados: { compuerta_rechazo: motivo } });
+  if (motivo === 'inyeccion' || inyeccion) b.advertencias.push(textos.inyeccion);
+  return b;
 }
 
 /** Contexto sin datos (la BD no respondió a tiempo): los planificadores dicen que no hay datos en vez de fallar. */

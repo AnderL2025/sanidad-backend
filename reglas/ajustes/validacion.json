@@ -35,19 +35,23 @@
     "sensores? instalados? en el suelo y en el ambiente",
     "(porque|ya que|debido a que) [^.\\n]{0,40}no se ha sincronizado"
   ],
+  "nota_alias": "Alias de los productos restringidos (Fase D de la compuerta): otras escrituras y marcas comerciales conocidas del mismo ingrediente activo. Solo sirven para ADVERTIR que está prohibido; nunca para recomendar nada.",
   "productos_restringidos": [
     {
       "nombre": "metilparatión",
+      "alias": ["metil paratión","metil-paratión","paratión","parathion","methyl parathion","folidol"],
       "fuente": "04_PRODUCTOS.md",
       "cita": "Metilparatión: 15 cc por 10 litros de agua. Prohibido desde el Acuerdo Ministerial No. 0112"
     },
     {
       "nombre": "clorpirifos",
+      "alias": ["clorpirifo","clorpirifós","chlorpyrifos","lorsban"],
       "fuente": "04_PRODUCTOS.md",
       "cita": "Clorpirifos: 20 cc por 16 litros de agua. Prohibido por Agrocalidad"
     },
     {
       "nombre": "triclorfón",
+      "alias": ["triclorfon","trichlorfon","dipterex"],
       "fuente": "04_PRODUCTOS.md",
       "cita": "Triclorfón: 37 g por 10 litros de agua. Registro cancelado"
     }

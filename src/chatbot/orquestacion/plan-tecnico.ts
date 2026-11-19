@@ -90,9 +90,11 @@ export function lineaAfectacion(a: AfectacionInfo): string {
 }
 
 export function restringidosEn(ent: EntradaPlan, texto: string): string[] {
-  const lista: { nombre: string }[] = ent.kb.ajustes.validacion?.productos_restringidos ?? [];
-  const n = normalizar(texto);
-  return lista.filter((r) => n.includes(normalizar(r.nombre))).map((r) => r.nombre);
+  const lista: { nombre: string; alias?: string[] }[] = ent.kb.ajustes.validacion?.productos_restringidos ?? [];
+  const n = ` ${normalizar(texto)} `;
+  // Alias: otras escrituras y marcas del mismo ingrediente («metil paration», «lorsban»); solo para advertir.
+  const esta = (x: string) => (normalizar(x).length >= 7 ? n.includes(normalizar(x)) : n.includes(` ${normalizar(x)} `));
+  return lista.filter((r) => [r.nombre, ...(r.alias ?? [])].some(esta)).map((r) => r.nombre);
 }
 
 /** Productos registrados en la base de conocimientos para una enfermedad o plaga. */
@@ -177,7 +179,9 @@ export function planEntidad(ent: EntradaPlan, e: EntidadKb, aspecto: Aspecto | n
     const m = t.menu_entidad;
     b.menu = true;
     b.partes.push(plantilla(m.pregunta, { entidad: conArticulo(e.nombre) }));
-    b.sugerencias = m.opciones.map((o: any) => plantilla(o.texto, { entidad: conArticulo(e.nombre) }));
+    b.sugerencias = e.tipo === 'PRODUCTO'
+      ? [`¿Para qué sirve ${conArticulo(e.nombre)}?`, `¿Cómo se aplica ${conArticulo(e.nombre)}?`]
+      : m.opciones.map((o: any) => plantilla(o.texto, { entidad: conArticulo(e.nombre) }));
     if (ent.lote && m.opcion_registros) b.sugerencias.push(plantilla(m.opcion_registros.texto, { entidad: conArticulo(e.nombre), lote: ent.lote.nombre }));
     return b;
   }
@@ -311,6 +315,15 @@ export function productosNoRegistrados(ent: EntradaPlan): string[] {
 }
 
 /** Síntomas descritos sin nombre: enfermedades/plagas compatibles, sin confirmar, y preguntas para precisar. */
+/**
+ * ¿La persona habla de SUS plantas o de un lote («mis plantas tienen manchas», «en el lote 2 hay…»)? Solo entonces se
+ * conecta la descripción con las plantas ya registradas. «Manchas» o «fruto negro» a secas son una consulta de la guía:
+ * no se agregan datos de la granja que no pidieron (Fase C.2 de la compuerta).
+ */
+export function hablaDeSusPlantas(ent: EntradaPlan): boolean {
+  return /\b(mis?|tengo|tenemos|nuestr[oa]s?|mi lote|el lote|en el lote|lotes?)\b/.test(ent.pregunta.normal);
+}
+
 export function planSintomas(ent: EntradaPlan): Borrador {
   const t = ent.textos;
   const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote, aspecto: 'sintomas' });
@@ -375,7 +388,7 @@ export function planSintomas(ent: EntradaPlan): Borrador {
     b.partes.push(`${inicio}${que ? `: ${que}` : ''}.`);
   });
   // Conectar con las plantas ya registradas (sin confirmar nada por eso).
-  const regs = (ent.datos?.afectaciones ?? []).filter((a) => (a.estado === 'ABIERTA' || a.estado === 'EN_SEGUIMIENTO') && entidades.some((e) => normalizar(a.nombre) === normalizar(e.nombre)));
+  const regs = (hablaDeSusPlantas(ent) ? ent.datos?.afectaciones ?? [] : []).filter((a) => (a.estado === 'ABIERTA' || a.estado === 'EN_SEGUIMIENTO') && entidades.some((e) => normalizar(a.nombre) === normalizar(e.nombre)));
   const protegidas = [INGENIERO];
   if (regs.length) {
     const r0 = regs[0];
@@ -605,7 +618,7 @@ export function planOpciones(ent: EntradaPlan, d: Descripcion): Borrador {
     if (f) citar(b, [{ etiqueta: f.secciones[0]?.etiqueta ?? f.bloque, texto: '', fragmento: f }]);
   }
   // Conectar con lo ya registrado en sus lotes.
-  const regs = (ent.datos?.afectaciones ?? []).filter((a) => (a.estado === 'ABIERTA' || a.estado === 'EN_SEGUIMIENTO') && opciones.some(({ e }) => normalizar(a.nombre) === normalizar(e.nombre)));
+  const regs = (hablaDeSusPlantas(ent) ? ent.datos?.afectaciones ?? [] : []).filter((a) => (a.estado === 'ABIERTA' || a.estado === 'EN_SEGUIMIENTO') && opciones.some(({ e }) => normalizar(a.nombre) === normalizar(e.nombre)));
   if (regs.length) {
     const r = regs[0];
     b.partes.push(`En tus lotes ya hay ${r.nombre.toLowerCase()} ${/^(el|los) /.test(conArticulo(r.nombre)) ? 'registrado' : 'registrada'} en la planta ${r.planta}${regs.length > 1 ? ` y en ${regs.length - 1} ${regs.length - 1 === 1 ? 'planta más' : 'plantas más'}` : ''}. ¿Es una de esas plantas?`);
@@ -680,8 +693,9 @@ export function planGuia(ent: EntradaPlan): Borrador {
 export function planProhibido(ent: EntradaPlan): Borrador {
   const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote });
   avisoProhibidoPreguntado(ent, b);
-  b.partes.push('Si me dices qué plaga o enfermedad quieres controlar, te digo qué productos están registrados para ella.');
+  const e = ent.entidad && (ent.entidad.tipo === 'PLAGA' || ent.entidad.tipo === 'ENFERMEDAD') ? ent.entidad : null;
+  b.partes.push(e ? `Si quieres, te digo qué productos están registrados para ${conArticulo(e.nombre)}.` : 'Si me dices qué plaga o enfermedad quieres controlar, te digo qué productos están registrados para ella.');
   b.sinCierre = true;
-  b.sugerencias = ['¿Qué producto uso para la avispa?', '¿Qué productos están prohibidos?'];
+  b.sugerencias = e ? [`Tratamiento de ${conArticulo(e.nombre)}`, '¿Qué productos están prohibidos?'] : ['¿Qué producto uso para la avispa?', '¿Qué productos están prohibidos?'];
   return b;
 }

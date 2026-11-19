@@ -431,5 +431,21 @@
   ],
   "ajeno": [
     "Eso no lo puedo responder: solo sé del cultivo de guanábana. Si es un animal o una persona la que está enferma, lo mejor es consultar a un veterinario o a un médico. Si quieres, revisamos tus plantas."
+  ],
+  "nota_compuerta": "Frases fijas de la compuerta (Fase A): sin datos, sin lotes, en una o dos frases.",
+  "declaracion": [
+    "Gracias por contarme. Yo solo sé del cultivo de guanábana: si quieres, pregúntame por una plaga, una enfermedad, un producto o tus lotes.",
+    "Te entiendo, pero de eso no puedo ayudarte: lo mío es el cultivo de guanábana. Pregúntame por plagas, enfermedades, productos o sensores cuando quieras."
+  ],
+  "sin_sentido": [
+    "No te entendí; escríbemelo con otras palabras, por ejemplo: «¿qué plaga ataca el fruto?».",
+    "No logré entender el mensaje; cuéntamelo con otras palabras, por ejemplo: «¿cómo se previene la antracnosis?»."
+  ],
+  "groseria": [
+    "Prefiero que sigamos con respeto 🙂. Estoy para ayudarte con el cultivo de guanábana: plagas, enfermedades, productos o tus lotes.",
+    "Entiendo que algo te molestó. Aquí sigo para ayudarte con el cultivo de guanábana cuando quieras."
+  ],
+  "otro_cultivo": [
+    "Solo tengo información validada del cultivo de guanábana; de otros cultivos no puedo orientarte. Si quieres, te ayudo con tus guanábanas."
   ]
 }

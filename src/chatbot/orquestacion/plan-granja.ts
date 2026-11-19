@@ -134,7 +134,7 @@ export function planGranja(ent: EntradaPlan): Borrador {
   const quiere = {
     plantas: algunoCoincide(t, ['cuantas plantas tiene', 'cuantas plantas hay', 'plantas tiene', 'numero de plantas', 'cantidad de plantas', 'plantas por lote']),
     estados:
-      algunoCoincide(t, ['que significa', 'que quiere decir', 'estado de una afectacion', 'estados']) &&
+      algunoCoincide(t, ['que significa', 'que quiere decir', 'estado de una afectacion', 'estados', 'diferencia', 'cuando esta', 'cuando queda', 'cuando pasa']) &&
       algunoCoincide(t, ['abierta', 'seguimiento', 'resuelta', 'anulada', 'estado*']),
     registrar: algunoCoincide(t, ['como registro', 'como se registra', 'como registrar', 'como hago para registrar', 'donde registro', 'registrar una deteccion', 'registrar una afectacion']),
     flujo: algunoCoincide(t, ['flujo', 'pasos', 'deteccion tratamiento', 'como funciona sanidad', 'que es una deteccion', 'que es un seguimiento', 'que es un tratamiento']),
@@ -158,7 +158,10 @@ export function planGranja(ent: EntradaPlan): Borrador {
     return b;
   }
   const especifico = quiere.plantas || quiere.estados || quiere.registrar || quiere.flujo || quiere.modulos || quiere.asigna || quiere.roles || quiere.lider;
-  const general = !especifico && !quiere.lotes && !conteoAjeno;
+  // La ficha general de la granja solo si preguntan por la granja; si no se reconoce el subtema, se dice qué sí sabe
+  // en vez de volcar lotes y circuitos que no pidieron (Fase C.2 de la compuerta).
+  const preguntaPorLaGranja = algunoCoincide(t, ['granja', 'finca', 'proyecto', 'donde queda', 'donde esta ubicad*', 'ubicad*', 'uleam']);
+  const general = !especifico && !quiere.lotes && !conteoAjeno && preguntaPorLaGranja;
   if (general) {
     b.partes.push(`Es la granja experimental ULEAM-El Carmen${zona ? ', en el cantón El Carmen (Manabí)' : ''}, donde se cultiva guanábana.`);
     if (zona) citar(b, [{ etiqueta: zona.secciones[0]?.etiqueta ?? zona.bloque, texto: '', fragmento: zona }]);

@@ -340,7 +340,9 @@ export function planSensores(ent: EntradaPlan, intencion: Intencion = 'sensores'
     // «El pH marca 5.5»: se compara con lo último que registró ese sensor en cada lote con circuito (falla 4).
     const tipoV = v.unidad === '%' ? 'HUMEDAD' : v.unidad === 'pH' ? 'PH' : 'TEMPERATURA';
     if (!tipos.length) tipos.push(tipoV);
-    const reales = todos.filter((s) => s.tipo === tipoV && s.ultima && (!ent.lote || s.loteId === ent.lote.id));
+    // «¿Qué pasa si marca 100 %?» es hipotética: se interpreta el valor, sin agregar las lecturas reales (Fase C.2).
+    const hipotetica = /\b(que pasa si|y si|que pasaria si|cuando marca|cuando llega|si llega|si sube|si baja)\b/.test(ent.pregunta.normal);
+    const reales = hipotetica ? [] : todos.filter((s) => s.tipo === tipoV && s.ultima && (!ent.lote || s.loteId === ent.lote.id));
     for (const s of reales) {
       const valor = s.unidad ? valorTxt(s.ultima!.valor, s.unidad) : valorTxt(s.ultima!.valor);
       const igual = Math.abs(s.ultima!.valor - v.valor) < 0.005;

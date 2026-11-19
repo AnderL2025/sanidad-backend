@@ -120,6 +120,11 @@ export function validarRespuesta(kb: Instantanea, b: Borrador, respuesta: string
   const sinLista = respuesta.replace(/^\s*\d{1,2}[.)]\s/gm, '');
   const inventados = [...new Set(numeros(sinLista).filter((x) => !permitidosN.has(x)))];
   res.push({ regla: 'numeros_del_contexto', cumple: inventados.length === 0, detalle: inventados.length ? `números que no están en el contexto: ${inventados.join(', ')}` : undefined });
+  // 3b. Un conteo de días («hace 21 días», «19 días de retraso») debe estar tal cual en el contexto calculado: que el 21
+  // aparezca en otra parte (una temperatura, un código) no basta (Fase B/C de la compuerta).
+  const diasCtx = new Set([...contexto.matchAll(/(\d+)\s*d[ií]as?\b/gi)].map((m) => String(Number(m[1]))));
+  const diasMal = [...new Set([...respuesta.matchAll(/(\d+)\s*d[ií]as?\b/gi)].map((m) => String(Number(m[1]))).filter((x) => !diasCtx.has(x)))];
+  res.push({ regla: 'dias_del_contexto', cumple: diasMal.length === 0, detalle: diasMal.length ? `conteos de días que no calculó el sistema: ${diasMal.join(', ')}` : undefined });
 
   // 4. Fuera de dominio: no responde el tema ajeno.
   if (b.intencion === 'fuera_de_dominio') {

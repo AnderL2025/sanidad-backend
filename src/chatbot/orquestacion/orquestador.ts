@@ -348,6 +348,9 @@ export class Orquestador {
     return this.cerrar(kb, b, mensaje, historial, ent.datos?.productosRegistrados ?? [], ent.datos, t0, extra);
   }
 
+  /** Auditoría de números (Fase C.1): respuestas del modelo revisadas y cuántas se descartaron por un número ajeno. */
+  readonly auditoria = { revisadas: 0, descartadas: 0 };
+
   /** Tope de la consulta de datos: si la BD tarda más, se responde sin esos datos y se dice (nunca un error). */
   static readonly MS_MAX_DATOS = 3000;
 
@@ -460,11 +463,13 @@ export class Orquestador {
     }
   }
 
-  /** Texto de contexto con todos los números permitidos en la respuesta. */
-  private contextoNumerico(kb: Instantanea, b: Borrador, mensaje: string, historial: Turno[]): string {
+  /**
+   * Texto de contexto con todos los números permitidos en la respuesta: la pregunta, el borrador, los datos calculados
+   * y el conocimiento. El historial NO cuenta (Fase C.1): un «19» de una respuesta anterior no respalda un conteo nuevo.
+   */
+  private contextoNumerico(kb: Instantanea, b: Borrador, mensaje: string): string {
     return [
       mensaje,
-      ...historial.map((t) => t.texto),
       textoBase(b),
       ...b.hechos,
       ...b.extraContexto,
@@ -475,7 +480,7 @@ export class Orquestador {
 
   private async cerrar(kb: Instantanea, b: Borrador, mensaje: string, historial: Turno[], productos: string[], ctx: ContextoConsulta | null, t0: number, extra: Record<string, unknown>): Promise<RespuestaChatbot> {
     const textos = kb.ajustes.respuestas;
-    const contexto = this.contextoNumerico(kb, b, mensaje, historial);
+    const contexto = this.contextoNumerico(kb, b, mensaje);
     // Redactor del sistema (humanizador): respuestas fijas, mock, modelo caído y respaldo validado.
     // No repetir lo ya dicho en la conversación (el mismo consejo preventivo en dos respuestas seguidas).
     const dichas = normalizar(historial.filter((t) => t.rol === 'asistente').map((t) => t.texto).join(' '));
@@ -520,7 +525,20 @@ export class Orquestador {
         if (pr.recortes.length) extra.recortes = pr.recortes;
         respuesta = pulirModelo(await this.llm.generar(pr.peticion));
         validacion = validarRespuesta(kb, b, respuesta, contexto, productos);
-        if (fallos(validacion).length) {
+        this.auditoria.revisadas++;
+        // Un número que no está en el contexto calculado (o un conteo de días que el sistema no calculó): la redacción
+        // se descarta y se rehace con el redactor propio, sin otra llamada al modelo (Fase C.1). Se cuenta y se registra.
+        const ajenos = fallos(validacion).filter((f) => f.regla === 'numeros_del_contexto' || f.regla === 'dias_del_contexto');
+        const vPropio = ajenos.length ? validarRespuesta(kb, b, humano.texto, contexto, productos) : [];
+        if (ajenos.length && !fallos(vPropio).length) {
+          this.auditoria.descartadas++;
+          extra.auditoria_numeros = { ajenos: ajenos.map((f) => f.detalle) };
+          extra.auditoria_rehecha = true;
+          this.registro?.warn(JSON.stringify({ evento: 'chatbot_numero_ajeno', proveedor: this.llm.nombre, reglas: ajenos.map((f) => f.regla), descartadas: this.auditoria.descartadas, revisadas: this.auditoria.revisadas }));
+          respuesta = humano.texto;
+          origen = 'redactor_por_numero_ajeno';
+          validacion = vPropio;
+        } else if (fallos(validacion).length) {
           regenerada = true;
           const pr2 = construirPeticion(kb, b, mensaje, historial, this.op.presupuestoTokens, this.op.maxTokensRespuesta, fallos(validacion).map((f) => f.detalle ?? f.regla), hoy);
           respuesta = pulirModelo(await this.llm.generar(pr2.peticion));
@@ -560,6 +578,8 @@ export class Orquestador {
     const tValid = Date.now();
     if (!validacion.length) validacion = validarRespuesta(kb, b, respuesta, contexto, productos);
     extra.ms_validacion = Date.now() - tValid;
+    const ajenosFinal = validacion.filter((x) => !x.cumple && (x.regla === 'numeros_del_contexto' || x.regla === 'dias_del_contexto'));
+    if (ajenosFinal.length && !extra.auditoria_rehecha) extra.auditoria_numeros = { ajenos: ajenosFinal.map((x) => x.detalle) };
     // Solo se guarda una redacción del modelo que pasó todas las reglas (nunca el respaldo).
     const conDatos = !!ctx && (b.hechos.length > 0 || !!ctx.sensores?.length || !!ctx.afectaciones?.length || !!ctx.labores?.labores.length);
     if (cache && !enCache && !b.fija && origen === this.llm.nombre && !fallos(validacion).length) cache.guardar(claveCache, respuesta, conDatos ? (this.op.cacheMinutosDatos ?? 30) : undefined);

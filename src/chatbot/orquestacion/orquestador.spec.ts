@@ -302,8 +302,10 @@ class ModeloFalso implements ProveedorLlm {
 }
 
 describe('modelo real simulado: regeneración y errores', () => {
+  // Un número inventado («La humedad es 99 %») ya no se regenera con el modelo: se rehace con el redactor propio
+  // (Fase C.1, precision.spec.ts). La regeneración queda para las demás reglas.
   it('si la respuesta falla una regla, regenera una vez con la corrección', async () => {
-    const m = new ModeloFalso(['La humedad es 99 %.', '<<borrador>>']);
+    const m = new ModeloFalso(['El lote tiene antracnosis.', '<<borrador>>']);
     const r = await preguntar('¿Cómo están las condiciones ambientales del lote 1?', {}, orq(m));
     expect(m.llamadas).toHaveLength(2);
     expect(m.llamadas[1].mensajes.slice(-1)[0].texto).toMatch(/NO CUMPLIÓ/);

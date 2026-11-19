@@ -1,7 +1,7 @@
 import { Instantanea } from '../conocimiento/base-conocimiento';
 import { buscarEntidades, EntidadKb } from '../conocimiento/lexico';
 import { ConstructorContexto, ContextoConsulta, Necesidades } from '../datos/contexto';
-import { diaLocal, sumarDias } from '../datos/fechas';
+import { diaLocal, fechaCorta, sumarDias } from '../datos/fechas';
 import { FuenteDatos, FuenteLabores } from '../datos/fuente-datos';
 import { LoteInfo } from '../datos/tipos';
 import { ErrorLlm, ProveedorLlm } from '../llm/proveedor';
@@ -55,6 +55,8 @@ export interface OpcionesOrquestador {
   historialMaxTurnos: number;
   /** Caché de respuestas del modelo (opcional): las preguntas repetidas no gastan cupo. */
   cache?: CacheRespuestas;
+  /** Vida en caché de una respuesta con datos de la BD (lecturas, labores, conteos de días). Por defecto 30 min. */
+  cacheMinutosDatos?: number;
 }
 
 export interface Registro {
@@ -499,10 +501,11 @@ export class Orquestador {
     const pulirModelo = (t: string) => pulir(limpiarSalidaModelo(t), kb.ajustes.humanizador ?? {}, kb.ajustes.identidad?.trato);
 
     // Caché: misma pregunta (normalizada), misma intención y mismo resumen de datos → misma respuesta, sin gastar cupo.
-    // La clave es un hash (sin texto de la pregunta ni datos personales).
+    // La clave es un hash (sin texto de la pregunta ni datos personales). Lleva la fecha de hoy (Ecuador): una respuesta
+    // con «hace N días» nunca se sirve otro día. Las que usan datos de la BD viven poco (cacheMinutosDatos).
     const cache = this.op.cache?.activa ? this.op.cache : undefined;
     const claveCache = cache
-      ? CacheRespuestas.clave([normalizar(mensaje), b.intencion, b.aspecto, b.entidad?.nombre ?? null, b.lote?.id ?? null, textoBase(b), historial.slice(-2).map((t) => normalizar(t.texto)), kb.version])
+      ? CacheRespuestas.clave([diaLocal(this.reloj()), normalizar(mensaje), b.intencion, b.aspecto, b.entidad?.nombre ?? null, b.lote?.id ?? null, textoBase(b), historial.slice(-2).map((t) => normalizar(t.texto)), kb.version])
       : '';
     const enCache = cache && !b.fija && this.llm.nombre !== 'mock' ? cache.obtener(claveCache) : null;
     if (enCache) {
@@ -511,14 +514,15 @@ export class Orquestador {
       extra.cache = true;
     } else if (!b.fija && this.llm.nombre !== 'mock' && !extra.sin_modelo) {
       try {
-        const pr = construirPeticion(kb, b, mensaje, historial, this.op.presupuestoTokens, this.op.maxTokensRespuesta);
+        const hoy = fechaCorta(this.reloj());
+        const pr = construirPeticion(kb, b, mensaje, historial, this.op.presupuestoTokens, this.op.maxTokensRespuesta, undefined, hoy);
         extra.tokens_estimados = pr.tokensEstimados;
         if (pr.recortes.length) extra.recortes = pr.recortes;
         respuesta = pulirModelo(await this.llm.generar(pr.peticion));
         validacion = validarRespuesta(kb, b, respuesta, contexto, productos);
         if (fallos(validacion).length) {
           regenerada = true;
-          const pr2 = construirPeticion(kb, b, mensaje, historial, this.op.presupuestoTokens, this.op.maxTokensRespuesta, fallos(validacion).map((f) => f.detalle ?? f.regla));
+          const pr2 = construirPeticion(kb, b, mensaje, historial, this.op.presupuestoTokens, this.op.maxTokensRespuesta, fallos(validacion).map((f) => f.detalle ?? f.regla), hoy);
           respuesta = pulirModelo(await this.llm.generar(pr2.peticion));
           validacion = validarRespuesta(kb, b, respuesta, contexto, productos);
           if (fallos(validacion).length) {
@@ -557,7 +561,8 @@ export class Orquestador {
     if (!validacion.length) validacion = validarRespuesta(kb, b, respuesta, contexto, productos);
     extra.ms_validacion = Date.now() - tValid;
     // Solo se guarda una redacción del modelo que pasó todas las reglas (nunca el respaldo).
-    if (cache && !enCache && !b.fija && origen === this.llm.nombre && !fallos(validacion).length) cache.guardar(claveCache, respuesta);
+    const conDatos = !!ctx && (b.hechos.length > 0 || !!ctx.sensores?.length || !!ctx.afectaciones?.length || !!ctx.labores?.labores.length);
+    if (cache && !enCache && !b.fija && origen === this.llm.nombre && !fallos(validacion).length) cache.guardar(claveCache, respuesta, conDatos ? (this.op.cacheMinutosDatos ?? 30) : undefined);
 
     // Lenguaje para quien recién aprende: sin jerga y, la primera vez, el término técnico explicado (texto de la base).
     const lng: AjustesLenguaje = kb.ajustes.lenguaje ?? {};

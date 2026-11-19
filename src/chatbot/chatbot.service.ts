@@ -31,6 +31,7 @@ export class ChatbotService {
         maxTokensRespuesta: cfg.maxTokensRespuesta,
         historialMaxTurnos: cfg.historialMaxTurnos,
         cache: cfg.cacheMaximo > 0 ? new CacheRespuestas(cfg.cacheMaximo, cfg.cacheMinutos) : undefined,
+        cacheMinutosDatos: cfg.cacheMinutosDatos,
       },
       () => new Date(),
       { log: (m) => this.log.log(m), warn: (m) => this.log.warn(m) },

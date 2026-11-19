@@ -66,7 +66,11 @@ export function ocultarDatosPersonales(t: string): string {
 }
 
 /** Arma el mensaje de sistema leyendo reglas/ (nada de reglas escritas en el código) y el material de la pregunta. */
-export function construirPeticion(kb: Instantanea, b: Borrador, mensaje: string, historial: Turno[], presupuesto: number, maxTokens: number, correccion?: string[]): ResultadoPrompt {
+/**
+ * `hoy`: fecha del momento de responder en hora de Ecuador («18/11/2026»). Va en el material para que el modelo nunca
+ * deduzca «hoy» de la fecha del último registro (Fase B de la compuerta: «19 días de retraso» contados desde el 16/11).
+ */
+export function construirPeticion(kb: Instantanea, b: Borrador, mensaje: string, historial: Turno[], presupuesto: number, maxTokens: number, correccion?: string[], hoy?: string): ResultadoPrompt {
   const cfg = kb.ajustes.prompt ?? {};
   const recortes: string[] = [];
   const siempre: string[] = (cfg.siempre ?? []).filter((f: string) => kb.reglas.has(f));
@@ -92,6 +96,7 @@ export function construirPeticion(kb: Instantanea, b: Borrador, mensaje: string,
   const materialDe = () =>
     JSON.stringify(
       {
+        ...(hoy ? { hoy, nota_fechas: 'Los días transcurridos ya están calculados en los puntos; no los recalcules.' } : {}),
         intencion: b.intencion,
         aspecto: b.aspecto,
         // Lo que hay que comunicar, como datos sueltos (no un texto terminado para copiar).

@@ -36,6 +36,8 @@ export interface ConfigChatbot {
   /** Caché de respuestas del modelo (0 = sin caché). */
   cacheMaximo: number;
   cacheMinutos: number;
+  /** Vida en caché de las respuestas con datos de la BD (por defecto 30 min). */
+  cacheMinutosDatos: number;
 }
 
 export const CONFIG_CHATBOT = Symbol('CONFIG_CHATBOT');
@@ -125,6 +127,7 @@ export function configDesde(get: (k: string) => string | undefined): ConfigChatb
     cerebrasApiKey: get('CEREBRAS_API_KEY') ?? '',
     cacheMaximo: num('CHATBOT_CACHE_MAXIMO', 300),
     cacheMinutos: num('CHATBOT_CACHE_MINUTOS', 720),
+    cacheMinutosDatos: num('CHATBOT_CACHE_MINUTOS_DATOS', 30),
   };
 }
 

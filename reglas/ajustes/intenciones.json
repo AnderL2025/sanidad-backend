@@ -439,7 +439,11 @@
         "frio": 2,
         "mojad*": 2,
         "que dice el sensor": 6,
-        "que marca": 4
+        "que marca": 4,
+        "riega*": 12,
+        "regar": 12,
+        "riego": 12,
+        "riegue*": 12
       }
     },
     "consulta_tecnica": {

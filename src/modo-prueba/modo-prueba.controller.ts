@@ -1,4 +1,4 @@
-import { Controller, Get, Param, ParseIntPipe, UseGuards } from '@nestjs/common';
+import { Controller, Get, NotFoundException, Param, ParseIntPipe, UseGuards } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { SesionGuard } from '../auth/guards/sesion.guard';
@@ -18,8 +18,14 @@ import { PERMISOS_CONSULTA } from '../auth/permisos';
 export class ModoPruebaController {
   constructor(@InjectDataSource() private readonly ds: DataSource) {}
 
+  /** Con MODO_PRUEBA_LOTES=false (servidor con ERP real) estas rutas no existen. */
+  private disponible() {
+    if (process.env.MODO_PRUEBA_LOTES === 'false') throw new NotFoundException('Ruta no encontrada');
+  }
+
   @Get('lotes')
   lotes() {
+    this.disponible();
     return this.ds.query(
       `SELECT l.id, l.codigo_lote, l.nombre_lote, l.ubicacion, l.area_hectareas, l.estado,
               (SELECT COUNT(*)::int FROM plantas p WHERE p.lote_id = l.id) AS total_plantas
@@ -29,6 +35,7 @@ export class ModoPruebaController {
 
   @Get('lotes/:id/plantas')
   plantas(@Param('id', ParseIntPipe) id: number) {
+    this.disponible();
     return this.ds.query(
       `SELECT id, lote_id, codigo_planta, to_char(fecha_siembra, 'YYYY-MM-DD') AS fecha_siembra, estado_planta, fila, columna
          FROM plantas WHERE lote_id = $1 ORDER BY codigo_planta`,

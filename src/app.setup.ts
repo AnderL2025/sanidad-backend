@@ -1,9 +1,16 @@
-import { ClassSerializerInterceptor, INestApplication } from '@nestjs/common';
+import { ClassSerializerInterceptor, INestApplication, LogLevel } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import helmet from 'helmet';
 import { gzipJson } from './common/gzip.middleware';
 import { tuberiaValidacion } from './common/validacion';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+
+/** LOG_LEVEL: error | warn | log (por defecto) | debug. Los registros salen por la salida estándar. */
+export function nivelesDeRegistro(nivel: string | undefined): LogLevel[] {
+  const orden: LogLevel[] = ['error', 'warn', 'log', 'debug', 'verbose'];
+  const i = orden.indexOf((nivel ?? '').trim().toLowerCase() as LogLevel);
+  return orden.slice(0, (i < 0 ? 2 : i) + 1);
+}
 
 /** Orígenes permitidos por CORS a partir de CORS_ORIGENES ("https://a,https://b"). Vacío = cualquier origen. */
 export function origenesCors(valor: string | undefined): string[] {

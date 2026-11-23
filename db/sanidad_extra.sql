@@ -1,0 +1,11 @@
+-- Lo propio de Sanidad sobre el contrato con el ERP (db/contrato_sanidad.sql). Idempotente: se puede correr las veces
+-- que sea. El backend también lo hace al arrancar (afectaciones.module.ts), pero en un servidor nuevo conviene
+-- aplicarlo con el resto del esquema, no depender del arranque.
+--
+-- Orden en una base nueva: 1) esquema del ERP (usuarios, lotes, plantas, tareas, insumos, auditoria…),
+-- 2) db/contrato_sanidad.sql, 3) este archivo, 4) arrancar el backend (carga las fichas del catálogo que falten).
+BEGIN;
+-- uuid que genera la app para cada registro: si el teléfono reenvía el mismo envío, no se duplica.
+ALTER TABLE public.fito_afectaciones ADD COLUMN IF NOT EXISTS id_cliente uuid;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_fito_afect_id_cliente ON public.fito_afectaciones (id_cliente) WHERE id_cliente IS NOT NULL;
+COMMIT;

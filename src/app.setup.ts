@@ -1,7 +1,8 @@
-import { ClassSerializerInterceptor, INestApplication, ValidationPipe } from '@nestjs/common';
+import { ClassSerializerInterceptor, INestApplication } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import helmet from 'helmet';
 import { gzipJson } from './common/gzip.middleware';
+import { tuberiaValidacion } from './common/validacion';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
 /** Orígenes permitidos por CORS a partir de CORS_ORIGENES ("https://a,https://b"). Vacío = cualquier origen. */
@@ -25,7 +26,8 @@ export function configurarApp(app: INestApplication, corsOrigenes = process.env.
       ? undefined
       : { origin: origenes.length ? origenes : false, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], allowedHeaders: ['Authorization', 'Content-Type'] },
   );
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  // Solo campos declarados, conversión de tipos y mensajes en español, uno por campo (src/common/validacion.ts).
+  app.useGlobalPipes(tuberiaValidacion());
   app.useGlobalFilters(new HttpExceptionFilter());
   app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
   app.setGlobalPrefix('api/v1');

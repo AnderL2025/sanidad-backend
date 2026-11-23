@@ -6,6 +6,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { PermisosGuard } from '../auth/guards/permisos.guard';
 import { Permisos } from '../auth/guards/permisos.decorator';
 import { PERMISO_REGISTRO, PERMISOS_CONSULTA } from '../auth/permisos';
+import { enteroDeConsulta, valoresDeConsulta } from '../common/validacion';
 import { LimiteEscritura, LimiteEscrituraGuard } from '../auth/guards/limite-escritura.guard';
 import { CatalogoService } from '../catalogo/catalogo.service';
 import { TipoFito } from '../catalogo/entities/fito.entities';
@@ -26,8 +27,7 @@ export class AfectacionesController {
   @Get('catalogo')
   @Permisos(...CONSULTAR)
   catalogoActivo(@Query('tipo') tipo?: string) {
-    const t = tipo?.toUpperCase();
-    if (t && !['ENFERMEDAD', 'PLAGA', 'TRATAMIENTO'].includes(t)) return [];
+    const t = valoresDeConsulta(tipo, 'tipo', ['ENFERMEDAD', 'PLAGA', 'TRATAMIENTO'] as const)?.[0];
     return t ? this.catalogo.listar(t as TipoFito) : Promise.all(['ENFERMEDAD', 'PLAGA', 'TRATAMIENTO'].map((x) => this.catalogo.listar(x as TipoFito))).then((a) => a.flat());
   }
 
@@ -40,27 +40,26 @@ export class AfectacionesController {
     @Query('tipo') tipo?: string,
     @Query('limite') limite?: string,
   ) {
-    const t = tipo?.toUpperCase();
     return this.s.listar({
-      planta_id: planta ? parseInt(planta, 10) || undefined : undefined,
-      lote_id: lote ? parseInt(lote, 10) || undefined : undefined,
-      estado: estado ? estado.toUpperCase().split(',').map((x) => x.trim()) : undefined,
-      tipo: t === 'ENFERMEDAD' || t === 'PLAGA' ? t : undefined,
-      limite: limite ? parseInt(limite, 10) || undefined : undefined,
+      planta_id: enteroDeConsulta(planta, 'planta_id'),
+      lote_id: enteroDeConsulta(lote, 'lote_id'),
+      estado: valoresDeConsulta(estado, 'estado', ['ABIERTA', 'EN_SEGUIMIENTO', 'RESUELTA', 'ANULADA'] as const),
+      tipo: valoresDeConsulta(tipo, 'tipo', ['ENFERMEDAD', 'PLAGA'] as const)?.[0],
+      limite: enteroDeConsulta(limite, 'limite'),
     });
   }
 
   @Get('resumen')
   @Permisos(...CONSULTAR)
   resumen(@Query('lote_id') lote?: string) {
-    return this.s.resumen(lote ? parseInt(lote, 10) || undefined : undefined);
+    return this.s.resumen(enteroDeConsulta(lote, 'lote_id'));
   }
 
   // Declarada ANTES de :id para que "abiertas" no se confunda con un id.
   @Get('afectaciones-abiertas')
   @Permisos(...CONSULTAR)
   abiertas(@Query('planta_id') planta?: string, @Query('lote_id') lote?: string) {
-    return this.s.abiertas(planta ? parseInt(planta, 10) || undefined : undefined, lote ? parseInt(lote, 10) || undefined : undefined);
+    return this.s.abiertas(enteroDeConsulta(planta, 'planta_id'), enteroDeConsulta(lote, 'lote_id'));
   }
 
   @Get('afectaciones/:id')

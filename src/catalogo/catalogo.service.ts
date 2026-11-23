@@ -2,21 +2,22 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { FitoCatalogo, TipoFito } from './entities/fito.entities';
-import { FichaDto } from './dto/catalogo.dto';
+import { FichaDto, NOMBRE_MIN } from './dto/catalogo.dto';
+import { limpiarTexto } from '../common/validacion';
 import { ENFERMEDADES } from './seed/enfermedades.seed';
 import { PLAGAS } from './seed/plagas.seed';
 import { IndiceFichas, faltantes, slug, tratamientosFaltantes } from './seed/sembrar';
 
-/** Recorta textos y convierte "" en null (campo vacío = sin dato). */
+/** Recorta textos (también invisibles y caracteres de control) y convierte "" en null (campo vacío = sin dato). */
 function limpiar(dto: Record<string, any>): Record<string, any> {
   const o: Record<string, any> = {};
   for (const [k, v] of Object.entries(dto)) {
     if (v === undefined) continue;
     if (typeof v === 'string') {
-      const t = v.trim();
+      const t = limpiarTexto(v) as string;
       o[k] = t === '' ? null : t;
     } else if (Array.isArray(v) && v.every((x) => typeof x === 'string')) {
-      o[k] = [...new Set(v.map((x: string) => x.trim()).filter((x: string) => x !== ''))];
+      o[k] = [...new Set(v.map((x: string) => limpiarTexto(x) as string).filter((x: string) => x !== ''))];
     } else {
       o[k] = v;
     }
@@ -117,7 +118,7 @@ export class CatalogoService implements OnModuleInit {
         .where('f.id IN (:...ids)', { ids })
         .andWhere("f.tipo IN ('ENFERMEDAD','PLAGA')")
         .getCount();
-      if (n !== ids.length) throw new BadRequestException('relacionados incluye enfermedades/plagas que no existen');
+      if (n !== ids.length) throw new BadRequestException('Los relacionados incluyen enfermedades o plagas que no existen');
       d.relacionados = ids;
     }
     if (d.insumoId != null) {
@@ -128,8 +129,10 @@ export class CatalogoService implements OnModuleInit {
 
   async crear(tipo: TipoFito, dto: FichaDto, usuarioId: number) {
     const d = limpiar(dto);
-    if (!d.nombreComun) throw new BadRequestException('nombreComun es obligatorio');
-    const codigo: string = d.codigo ? slug(d.codigo) : slug(d.nombreComun);
+    if (!d.nombreComun) throw new BadRequestException('El nombre común es obligatorio');
+    if (d.nombreComun.length < NOMBRE_MIN) throw new BadRequestException(`El nombre común debe tener al menos ${NOMBRE_MIN} caracteres`);
+    // El código cabe en varchar(100): un nombre de 200 caracteres daba un error de la BD.
+    const codigo: string = (d.codigo ? slug(d.codigo) : slug(d.nombreComun)).slice(0, 100);
     if (!codigo) throw new BadRequestException('El nombre debe contener letras o números');
     const existente = await this.repo.findOne({ where: { tipo, codigo } });
     if (existente && existente.estado === 'ACTIVO') {
@@ -161,7 +164,8 @@ export class CatalogoService implements OnModuleInit {
     }
     delete d.codigo;
     delete d.id;
-    if ('nombreComun' in d && !d.nombreComun) throw new BadRequestException('nombreComun no puede quedar vacío');
+    if ('nombreComun' in d && !d.nombreComun) throw new BadRequestException('El nombre común no puede quedar vacío');
+    if (d.nombreComun && d.nombreComun.length < NOMBRE_MIN) throw new BadRequestException(`El nombre común debe tener al menos ${NOMBRE_MIN} caracteres`);
     await this.validarReferencias(tipo, d);
     Object.assign(f, d);
     return this.repo.manager.transaction(async (m) => {

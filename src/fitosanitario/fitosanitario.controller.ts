@@ -1,4 +1,5 @@
-import { Controller, DefaultValuePipe, Get, Param, ParseIntPipe, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe, Query, UseGuards } from '@nestjs/common';
+import { enteroDeConsulta } from '../common/validacion';
 import { SesionGuard } from '../auth/guards/sesion.guard';
 import { PermisosGuard } from '../auth/guards/permisos.guard';
 import { Permisos } from '../auth/guards/permisos.decorator';
@@ -12,7 +13,8 @@ export class FitosanitarioController {
   constructor(private readonly s: FitosanitarioService) {}
 
   @Get('lotes/:id/contexto')
-  contexto(@Param('id', ParseIntPipe) id: number, @Query('limite', new DefaultValuePipe(10), ParseIntPipe) limite: number) {
-    return this.s.obtenerContexto(id, limite);
+  contexto(@Param('id', ParseIntPipe) id: number, @Query('limite') limite?: string) {
+    // Antes «limite=abc» se convertía en silencio en 10 (DefaultValuePipe trata NaN como ausente).
+    return this.s.obtenerContexto(id, Math.min(enteroDeConsulta(limite, 'limite') ?? 10, 500));
   }
 }

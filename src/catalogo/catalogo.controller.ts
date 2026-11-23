@@ -1,9 +1,10 @@
-import { Body, Controller, NotFoundException, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, NotFoundException, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { SesionGuard } from '../auth/guards/sesion.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/guards/roles.decorator';
 import { LimiteEscritura, LimiteEscrituraGuard } from '../auth/guards/limite-escritura.guard';
 import { CatalogoService } from './catalogo.service';
+import { enteroDeConsulta } from '../common/validacion';
 import { FichaDto } from './dto/catalogo.dto';
 import { TipoFito } from './entities/fito.entities';
 
@@ -29,7 +30,8 @@ export class CatalogoController {
     @Query('q') q?: string,
     @Query('limite') limite?: string,
   ) {
-    return this.s.listar(this.tipo(ruta), i === 'true', q, limite ? parseInt(limite, 10) || undefined : undefined);
+    if (q !== undefined && q.length > 200) throw new BadRequestException('La búsqueda admite hasta 200 caracteres');
+    return this.s.listar(this.tipo(ruta), i === 'true', q, enteroDeConsulta(limite, 'limite'));
   }
 
   @Get(':ruta/:id')

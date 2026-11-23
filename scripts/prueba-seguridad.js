@@ -163,9 +163,9 @@ const ahora = () => new Date().toISOString();
   const comodin = await api('GET', `/catalogo/enfermedades?q=${encodeURIComponent('%')}`, 'u12');
   verifica('«%» se busca literal (no comodín)', comodin.s === 200 && comodin.d.length === 0, `${comodin.d?.length}`);
   const est = await api('GET', `/fitosanitario/afectaciones?estado=${encodeURIComponent("ABIERTA') OR 1=1 --")}`, 'u12');
-  verifica('filtro de estado inyectado → 200 y lista vacía', est.s === 200 && Array.isArray(est.d) && est.d.length === 0, `${est.s} ${est.d?.length}`);
+  verifica('filtro de estado inyectado → 400 (valor no permitido), sin ejecutar nada', est.s === 400, `${est.s}`);
   const lim = await api('GET', `/fitosanitario/afectaciones?limite=${encodeURIComponent('1; DELETE FROM fito_afectaciones')}`, 'u12');
-  verifica('limite inyectado se convierte en número (200)', lim.s === 200 && Array.isArray(lim.d));
+  verifica('limite inyectado → 400 (debe ser entero)', lim.s === 400);
   const intacta = +(await q('select count(*) c from fito_afectaciones'))[0].c;
   verifica('la tabla sigue con sus filas', intacta > 0);
 

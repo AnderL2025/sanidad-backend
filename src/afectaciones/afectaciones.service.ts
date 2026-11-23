@@ -4,6 +4,7 @@ import {
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { ErpClient } from '../erp/erp.client';
+import { DIAS_ATRAS_MAX } from '../common/validacion';
 import { UsuarioSesion } from '../auth/guards/sesion.guard';
 import { FitoAfectacion } from './fito-afectacion.entity';
 import { CambiarEstadoDto, CrearDeteccionDto, CrearSeguimientoDto, CrearTratamientoDto } from './dto/afectaciones.dto';
@@ -232,8 +233,12 @@ export class AfectacionesService {
 
   private fecha(iso: string): Date {
     const d = new Date(iso);
-    if (isNaN(d.getTime())) throw new BadRequestException('fecha inválida');
+    if (isNaN(d.getTime())) throw new BadRequestException('La fecha no es válida');
     if (d.getTime() > Date.now() + 24 * 3600 * 1000) throw new BadRequestException('La fecha no puede estar en el futuro');
+    // INC-07: antes no había límite hacia el pasado (se aceptó el año 1900). El calendario de la app llega a un año atrás.
+    if (d.getTime() < Date.now() - DIAS_ATRAS_MAX * 86400e3) {
+      throw new BadRequestException(`La fecha no puede ser de hace más de ${DIAS_ATRAS_MAX} días`);
+    }
     return d;
   }
 

@@ -1,7 +1,7 @@
 import {
   Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards,
 } from '@nestjs/common';
-import { SesionGuard } from '../auth/guards/sesion.guard';
+import { PeticionConSesion, SesionGuard } from '../auth/guards/sesion.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { PermisosGuard } from '../auth/guards/permisos.guard';
 import { Permisos } from '../auth/guards/permisos.decorator';
@@ -72,7 +72,7 @@ export class AfectacionesController {
   @UseGuards(LimiteEscrituraGuard)
   @Post('afectaciones')
   @Permisos(...REGISTRAR)
-  detectar(@Body() dto: CrearDeteccionDto, @Req() r: any) {
+  detectar(@Body() dto: CrearDeteccionDto, @Req() r: PeticionConSesion) {
     return this.s.registrarDeteccion(r.user, r.authHeader, dto);
   }
 
@@ -80,7 +80,7 @@ export class AfectacionesController {
   @UseGuards(LimiteEscrituraGuard)
   @Post('afectaciones/:id/tratamientos')
   @Permisos(...REGISTRAR)
-  tratar(@Param('id', ParseIntPipe) id: number, @Body() dto: CrearTratamientoDto, @Req() r: any) {
+  tratar(@Param('id', ParseIntPipe) id: number, @Body() dto: CrearTratamientoDto, @Req() r: PeticionConSesion) {
     return this.s.registrarTratamiento(r.user, r.authHeader, id, dto);
   }
 
@@ -88,7 +88,7 @@ export class AfectacionesController {
   @UseGuards(LimiteEscrituraGuard)
   @Post('afectaciones/:id/seguimientos')
   @Permisos(...REGISTRAR)
-  seguir(@Param('id', ParseIntPipe) id: number, @Body() dto: CrearSeguimientoDto, @Req() r: any) {
+  seguir(@Param('id', ParseIntPipe) id: number, @Body() dto: CrearSeguimientoDto, @Req() r: PeticionConSesion) {
     return this.s.registrarSeguimiento(r.user, r.authHeader, id, dto);
   }
 
@@ -96,7 +96,7 @@ export class AfectacionesController {
   @UseGuards(LimiteEscrituraGuard)
   @Patch('eventos/:id/estado')
   @Permisos(...CONSULTAR)
-  estado(@Param('id', ParseIntPipe) id: number, @Body() dto: CambiarEstadoDto, @Req() r: any) {
+  estado(@Param('id', ParseIntPipe) id: number, @Body() dto: CambiarEstadoDto, @Req() r: PeticionConSesion) {
     return this.s.cambiarEstado(r.user, id, dto);
   }
 }

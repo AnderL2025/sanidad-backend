@@ -8,8 +8,9 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
  */
 @Injectable()
 export class LimiteEscrituraGuard extends ThrottlerGuard {
-  protected async getTracker(req: Record<string, any>): Promise<string> {
-    return req.user?.id != null ? `u${req.user.id}` : `ip${req.ip}`;
+  protected getTracker(req: Record<string, any>): Promise<string> {
+    const r = req as { user?: { id?: number }; ip?: string };
+    return Promise.resolve(r.user?.id != null ? `u${r.user.id}` : `ip${r.ip}`);
   }
 }
 
@@ -20,4 +21,7 @@ export function limiteEscriturasPorMinuto(): number {
 }
 
 /** Decorador para los endpoints que escriben (se usa junto con @UseGuards(..., LimiteEscrituraGuard)). */
-export const LimiteEscritura = () => Throttle({ default: { limit: () => limiteEscriturasPorMinuto(), ttl: 60_000 } });
+export const LimiteEscritura = () =>
+  Throttle({
+    default: { limit: () => limiteEscriturasPorMinuto(), ttl: 60_000 },
+  });

@@ -17,6 +17,12 @@ export interface UsuarioSesion {
   debe_cambiar_clave: boolean;
 }
 
+/** Lo que SesionGuard deja en la petición: el usuario de /auth/me y el Authorization original (para llamar al ERP). */
+export interface PeticionConSesion {
+  user: UsuarioSesion;
+  authHeader: string;
+}
+
 /**
  * Valida la sesión con el backend-login (GET {AUTH_URL}/auth/me) reenviando el
  * mismo Authorization: Bearer que manda la app. Sanidad no conoce secretos ni firma tokens.

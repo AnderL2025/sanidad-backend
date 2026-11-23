@@ -35,6 +35,8 @@ import { ModoPruebaModule } from './modo-prueba/modo-prueba.module'; // TEMPORAL
           max: Number(configService.get<string>('DB_POOL_MAX') ?? 10),
           idleTimeoutMillis: 30_000,
           connectionTimeoutMillis: 5_000,
+          // Ninguna consulta puede quedarse colgada con una conexión del pool (la más pesada de hoy tarda < 5 ms).
+          statement_timeout: Number(configService.get<string>('DB_STATEMENT_TIMEOUT_MS') ?? 15_000),
         },
       }),
     }),

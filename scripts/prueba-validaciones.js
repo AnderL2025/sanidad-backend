@@ -98,7 +98,7 @@ async function campo(titulo, casos, enviar) {
     ['falta', '__falta__', 'ok'], ['vacía → se guarda sin observación', '', 'ok', async () => ((await guardado()).observacion === null ? true : 'se guardó texto vacío')],
     ['solo espacios → sin observación', '    ', 'ok', async () => ((await guardado()).observacion === null ? true : 'se guardó')],
     ['solo saltos de línea', '\n\n\r\n', 'ok', async () => ((await guardado()).observacion === null ? true : 'se guardó')],
-    ['solo invisibles (zero-width)', '​​﻿', 'ok', async () => ((await guardado()).observacion === null ? true : 'se guardó')],
+    ['solo invisibles (zero-width)', '\u200B\u200B\uFEFF', 'ok', async () => ((await guardado()).observacion === null ? true : 'se guardó')],
     ['espacios alrededor se recortan', '  hojas manchadas  ', 'ok', async () => ((await guardado()).observacion === 'hojas manchadas' ? true : 'no se recortó')],
     ['1 carácter', 'x', 'ok'], ['1000 (máximo)', largo(1000), 'ok'], ['1001', largo(1001), 400], ['100 000', largo(100000), 400],
     ['emojis, tildes, ñ', 'Hojas con manchas 🍂 en el árbol pequeño, año húmedo', 'ok', async () => ((await guardado()).observacion.includes('🍂 en el árbol') ? true : 'cambió el texto')],
@@ -130,7 +130,7 @@ async function campo(titulo, casos, enviar) {
     ['enorme 1e300', 1e300, 400],
   ], postTrat('dosis'));
   await campo('Tratamiento › dosis_unidad', [
-    ['falta', '__falta__', 400], ['vacía', '', 400], ['solo espacios (INC-08)', '   ', 400], ['solo invisibles', '​', 400],
+    ['falta', '__falta__', 400], ['vacía', '', 400], ['solo espacios (INC-08)', '   ', 400], ['solo invisibles', '\u200B', 400],
     ['1 carácter', 'L', 'ok'], ['espacios alrededor se recortan', '  ml  ', 'ok', async () => ((await guardado()).dosis_unidad === 'ml' ? true : 'no se recortó')],
     ['20 (máximo)', largo(20), 'ok'], ['21', largo(21), 400], ['20 con emojis', '🧪'.repeat(20), 'ok'], ['número', 5, 400],
   ], postTrat('dosis_unidad'));
@@ -179,7 +179,7 @@ async function campo(titulo, casos, enviar) {
   const ficha = (extra) => ({ nombreComun: `Ficha de prueba ${Date.now()}-${nf++}`, ...extra });
   const postFicha = (k) => (v) => api('POST', '/catalogo/tratamientos', DOC, conCampo(ficha(), k, v));
   await campo('Catálogo › nombreComun', [
-    ['falta', '__falta__', 400], ['vacío', '', 400], ['solo espacios', '    ', 400], ['solo invisibles', '​​', 400], ['2 caracteres (app pide 3)', 'ab', 400],
+    ['falta', '__falta__', 400], ['vacío', '', 400], ['solo espacios', '    ', 400], ['solo invisibles', '\u200B\u200B', 400], ['2 caracteres (app pide 3)', 'ab', 400],
     ['3 caracteres', `x${nf++}z`, 'ok'], ['200 (máximo)', `${Date.now()}`.padEnd(200, 'n'), 'ok'], ['201', largo(201), 400], ['número', 12, 400], ['emojis y ñ', `Cañería 🐛 ${nf++}`, 'ok'],
   ], postFicha('nombreComun'));
   await campo('Catálogo › listas (síntomas, relacionados)', [

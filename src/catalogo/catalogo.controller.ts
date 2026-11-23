@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, NotFoundException, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
-import { SesionGuard } from '../auth/guards/sesion.guard';
+import { PeticionConSesion, SesionGuard } from '../auth/guards/sesion.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/guards/roles.decorator';
 import { LimiteEscritura, LimiteEscrituraGuard } from '../auth/guards/limite-escritura.guard';
@@ -51,7 +51,7 @@ export class CatalogoController {
   @UseGuards(LimiteEscrituraGuard)
   @Post(':ruta')
   @Roles(...EDITORES)
-  crear(@Param('ruta') ruta: string, @Body() dto: FichaDto, @Req() r: any) {
+  crear(@Param('ruta') ruta: string, @Body() dto: FichaDto, @Req() r: PeticionConSesion) {
     return this.s.crear(this.tipo(ruta), dto, r.user.id);
   }
 
@@ -59,7 +59,7 @@ export class CatalogoController {
   @UseGuards(LimiteEscrituraGuard)
   @Patch(':ruta/:id')
   @Roles(...EDITORES)
-  editar(@Param('ruta') ruta: string, @Param('id', ParseIntPipe) id: number, @Body() dto: FichaDto, @Req() r: any) {
+  editar(@Param('ruta') ruta: string, @Param('id', ParseIntPipe) id: number, @Body() dto: FichaDto, @Req() r: PeticionConSesion) {
     return this.s.editar(this.tipo(ruta), id, dto, r.user.id);
   }
 
@@ -67,7 +67,7 @@ export class CatalogoController {
   @UseGuards(LimiteEscrituraGuard)
   @Delete(':ruta/:id')
   @Roles(...EDITORES)
-  eliminar(@Param('ruta') ruta: string, @Param('id', ParseIntPipe) id: number, @Req() r: any) {
+  eliminar(@Param('ruta') ruta: string, @Param('id', ParseIntPipe) id: number, @Req() r: PeticionConSesion) {
     return this.s.eliminar(this.tipo(ruta), id, r.user.id);
   }
 }

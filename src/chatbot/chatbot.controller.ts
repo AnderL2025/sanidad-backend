@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Post, Query, Req, UnprocessableEntityException, UseGuards } from '@nestjs/common';
 import { Roles } from '../auth/guards/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { SesionGuard } from '../auth/guards/sesion.guard';
+import { PeticionConSesion, SesionGuard } from '../auth/guards/sesion.guard';
 import { PermisosGuard } from '../auth/guards/permisos.guard';
 import { Permisos } from '../auth/guards/permisos.decorator';
 import { PERMISOS_CONSULTA } from '../auth/permisos';
@@ -24,7 +24,7 @@ export class ChatbotController {
   @Post('preguntas')
   @HttpCode(200)
   @UseGuards(LimiteChatbotGuard)
-  preguntar(@Body() dto: PreguntaDto, @Req() req: any) {
+  preguntar(@Body() dto: PreguntaDto, @Req() req: PeticionConSesion) {
     return this.chatbot.responder(dto, req.authHeader);
   }
 
@@ -33,7 +33,7 @@ export class ChatbotController {
    * de rango o desactualizados, lotes sin inspección. Solo lectura, sin modelo, caché de 60 s por lote.
    */
   @Get('sugerencias')
-  sugerencias(@Query('lote_id') loteId: string | undefined, @Req() req: any) {
+  sugerencias(@Query('lote_id') loteId: string | undefined, @Req() req: PeticionConSesion) {
     const id = loteId && /^\d+$/.test(loteId) ? Number(loteId) : null;
     return this.chatbot.sugerencias(id, req.authHeader);
   }
@@ -43,7 +43,7 @@ export class ChatbotController {
    * configurado o desactualizados y lotes sin inspección (plazos de las alertas de la base). Solo lectura, sin modelo.
    */
   @Get('avisos')
-  async avisos(@Query('lote_id') loteId: string | undefined, @Req() req: any) {
+  async avisos(@Query('lote_id') loteId: string | undefined, @Req() req: PeticionConSesion) {
     const id = loteId && /^\d+$/.test(loteId) ? Number(loteId) : null;
     try {
       const a = await this.chatbot.avisos(id, req.authHeader);

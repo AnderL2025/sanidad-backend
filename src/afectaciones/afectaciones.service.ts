@@ -161,7 +161,9 @@ export class AfectacionesService {
 
   /** Las que aún se pueden tratar o reinspeccionar (ABIERTA o EN_SEGUIMIENTO). */
   abiertas(plantaId?: number, loteId?: number) {
-    return this.listar({ planta_id: plantaId, lote_id: loteId, estado: ['ABIERTA', 'EN_SEGUIMIENTO'] });
+    // Tope 500 (no 200): la pantalla Pendientes de la app pide todas las activas de la granja sin «limite» y con el tope
+    // anterior, pasadas las 200, las más viejas desaparecían de la lista sin aviso.
+    return this.listar({ planta_id: plantaId, lote_id: loteId, estado: ['ABIERTA', 'EN_SEGUIMIENTO'], limite: 500 });
   }
 
   /** Conteos para las listas de la app (los lotes y plantas en sí los entrega el ERP). Excluye las anuladas. */

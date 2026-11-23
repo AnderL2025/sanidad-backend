@@ -8,6 +8,9 @@ export const envValidationSchema = Joi.object({
   DB_USERNAME: Joi.string().required(),
   DB_PASSWORD: Joi.string().required(),
   DB_NAME: Joi.string().required(),
+  // Conexiones del pool y tiempo máximo de una consulta (ms).
+  DB_POOL_MAX: Joi.number().integer().min(1).max(100).default(10),
+  DB_STATEMENT_TIMEOUT_MS: Joi.number().integer().min(1000).max(600000).default(15000),
   // backend-login (valida la sesión con GET {AUTH_URL}/auth/me)
   AUTH_URL: Joi.string().uri().required(),
   // ERP agronómico, incluye el prefijo: http://<IP>:3006/agronomia
@@ -17,7 +20,8 @@ export const envValidationSchema = Joi.object({
   LLM_API_KEY: Joi.string().allow('').optional(),
   LLM_MODEL: Joi.string().allow('').optional(),
   LLM_BASE_URL: Joi.string().uri().allow('').optional(),
-  LLM_TIMEOUT_MS: Joi.number().integer().min(1000).max(180000).default(60000),
+  // 12 s, igual que chatbot.config.ts y docs/CHATBOT_CONTRATO_API.md (antes 60 s aquí ganaba y la app ya se había rendido a los 20 s).
+  LLM_TIMEOUT_MS: Joi.number().integer().min(1000).max(180000).default(12000),
   LLM_REINTENTOS: Joi.number().integer().min(0).max(5).default(2),
   // Sin valor por defecto aquí: depende del proveedor (src/chatbot/chatbot.config.ts › PERFILES).
   LLM_MAX_TOKENS_RESPUESTA: Joi.number().integer().min(300).max(16000).allow('').optional(),

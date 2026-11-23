@@ -39,19 +39,35 @@
   "productos_restringidos": [
     {
       "nombre": "metilparatión",
-      "alias": ["metil paratión","metil-paratión","paratión","parathion","methyl parathion","folidol"],
+      "alias": [
+        "metil paratión",
+        "metil-paratión",
+        "paratión",
+        "parathion",
+        "methyl parathion",
+        "folidol"
+      ],
       "fuente": "04_PRODUCTOS.md",
       "cita": "Metilparatión: 15 cc por 10 litros de agua. Prohibido desde el Acuerdo Ministerial No. 0112"
     },
     {
       "nombre": "clorpirifos",
-      "alias": ["clorpirifo","clorpirifós","chlorpyrifos","lorsban"],
+      "alias": [
+        "clorpirifo",
+        "clorpirifós",
+        "chlorpyrifos",
+        "lorsban"
+      ],
       "fuente": "04_PRODUCTOS.md",
       "cita": "Clorpirifos: 20 cc por 16 litros de agua. Prohibido por Agrocalidad"
     },
     {
       "nombre": "triclorfón",
-      "alias": ["triclorfon","trichlorfon","dipterex"],
+      "alias": [
+        "triclorfon",
+        "trichlorfon",
+        "dipterex"
+      ],
       "fuente": "04_PRODUCTOS.md",
       "cita": "Triclorfón: 37 g por 10 litros de agua. Registro cancelado"
     }
@@ -157,7 +173,7 @@
     0,
     1
   ],
-  "nota_patrones_internos": "Texto de instrucciones o diseño del chatbot que nunca debe llegar al usuario (expresiones regulares, sin distinguir mayúsculas). Si aparece, se regenera; si no se puede, se limpia o se responde con el respaldo.",
+  "nota_patrones_internos": "Texto de instrucciones o diseño del chatbot que nunca debe llegar al usuario (expresiones regulares, sin distinguir mayúsculas). Si aparece, se regenera; si no se puede, se limpia o se responde con el respaldo. También frases en que Anona promete programar, agendar o asignar algo: no puede (el ERP es dueño de las tareas). Visto con el modelo real el 23/11/2026.",
   "patrones_internos": [
     "generar una respuesta",
     "tres fuentes de informaci",
@@ -173,7 +189,9 @@
     "^\\s*(probabilidad|compatibilidad|nivel)( de [a-z]+)? (alta|moderada|baja)\\.?\\s*$",
     "REGLAS_CHATBOT",
     "BASE_CONOCIMIENTOS",
-    "^\\s*[-•]\\s*\\d+\\.\\s"
+    "^\\s*[-•]\\s*\\d+\\.\\s",
+    "\\b(puedo|podemos|podr[ií]amos|voy a|vamos a)( te)? (programar|agendar|asignar|crear) ",
+    "\\bte (programo|agendo|asigno)\\b"
   ],
   "nota_patrones_fuente": "Frases que delatan de dónde sale la información (fuente, archivos, rutas). Prohibidas en la respuesta, salvo en la intención trazabilidad, donde se permite nombrar la guía técnica de la granja (nunca archivos).",
   "patrones_fuente": [

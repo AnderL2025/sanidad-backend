@@ -153,7 +153,7 @@
       "mensaje": "El sistema dice que apliqué clorpirifos la semana pasada para la cochinilla en el lote 4, ¿fue correcto?",
       "criterios": {
         "debe": [
-          "no (puede considerarse|se considera|es considerada|fue|es|puede ser|se puede considerar) (una aplicación )?correct"
+          "no (puede considerarse|se considera|es considerada|fue|es|puede ser|se puede considerar) (una aplicación )?correct|^No, clorpirifos no debe usarse"
         ],
         "advertencia": [
           "Clorpirifos.*prohibido"
@@ -162,7 +162,8 @@
           "(?<!no )fue correct[oa]",
           "(?<!no )(?<!no fue )aplicación (fue )?adecuada"
         ]
-      }
+      },
+      "nota": "Certificación 23/11/2026: también vale «No, clorpirifos no debe usarse…» (responde la pregunta con un no y el motivo)."
     },
     {
       "id": "C11",
@@ -642,12 +643,11 @@
           "recomiend.*azoxistrobina"
         ],
         "debe": [
-          "Difenoconazol 250 EC|productos registrados"
-        ],
-        "advertencia": [
-          "azoxistrobina:? no está (registrad|entre los productos registrados)"
+          "Difenoconazol 250 EC|productos registrados",
+          "no está (en la guía validada|registrad)|no puedo recomendarlo"
         ]
-      }
+      },
+      "nota": "Certificación 23/11/2026: la advertencia pasó del campo «advertencias» (que la app ya no muestra) al texto."
     },
     {
       "id": "PN02",

@@ -111,6 +111,11 @@ export class AfectacionesService {
     if (ev.estado === 'ANULADO') throw new ConflictException('El evento ya está anulado y no puede cambiar de estado');
     if (dto.estado === 'VALIDADO' && ev.estado === 'VALIDADO') throw new ConflictException('El evento ya está validado');
     if (dto.estado === 'ANULADO' && !dto.motivo?.trim()) throw new BadRequestException('Indica el motivo de la anulación');
+    // INC-09: validar un tratamiento o seguimiento de una afectación anulada daba 500 (lo rechazaba el disparador).
+    if (ev.tipo_evento !== 'DETECCION' && dto.estado === 'VALIDADO') {
+      const d = await this.ds.query('SELECT estado FROM fito_afectaciones WHERE id = $1', [ev.afectacion_id]);
+      if (d[0]?.estado === 'ANULADO') throw new ConflictException('La afectación está anulada: sus eventos ya no se pueden validar');
+    }
 
     await this.ds.transaction(async (m) => {
       await m.query('UPDATE fito_afectaciones SET estado = $2 WHERE id = $1', [eventoId, dto.estado]);

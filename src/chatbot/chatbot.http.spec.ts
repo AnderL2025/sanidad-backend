@@ -18,6 +18,7 @@ import { FUENTE_DATOS, FUENTE_LABORES } from './datos/fuente-datos';
 import { FuenteDatosMemoria } from './datos/fuente-datos.memoria';
 import { LimiteChatbotGuard } from './limite.guard';
 import { PROVEEDOR_LLM } from './llm/proveedor';
+import { PermisosGuard } from '../auth/guards/permisos.guard';
 import { ProveedorMock } from './llm/proveedores';
 
 const RAIZ = join(__dirname, '..', '..');
@@ -35,13 +36,15 @@ const sesionFalsa = {
     const h: string | undefined = req.headers.authorization;
     if (!h?.startsWith('Bearer ')) throw new UnauthorizedException('Falta el token de sesión');
     const quien = h.slice(7);
-    req.user = { id: quien === 'docente' ? 2 : Number(quien.split('-')[1] ?? 9), rol: quien === 'docente' ? 'DOCENTE' : 'ESTUDIANTE', permisos: [], nombres: '', apellidos: '', debe_cambiar_clave: false };
+    // "Bearer sinpermiso": usuario de otro módulo sin permisos de Sanidad.
+    const permisos = quien === 'sinpermiso' ? [] : ['FITO_CONSULTAR'];
+    req.user = { id: quien === 'docente' ? 2 : Number(quien.split('-')[1] ?? 9), rol: quien === 'docente' ? 'DOCENTE' : 'ESTUDIANTE', permisos, nombres: '', apellidos: '', debe_cambiar_clave: false };
     req.authHeader = h;
     return true;
   },
 };
 
-async function crearApp(cors?: string): Promise<INestApplication> {
+async function crearApp(cors?: string, entorno?: string): Promise<INestApplication> {
   const m = new FuenteDatosMemoria(datosDePrueba());
   const mod = await Test.createTestingModule({
     controllers: [ChatbotController],
@@ -53,6 +56,7 @@ async function crearApp(cors?: string): Promise<INestApplication> {
       BaseConocimientoService,
       LimiteChatbotGuard,
       RolesGuard,
+      PermisosGuard,
       ChatbotService,
     ],
   })
@@ -60,7 +64,7 @@ async function crearApp(cors?: string): Promise<INestApplication> {
     .useValue(sesionFalsa)
     .compile();
   const app = mod.createNestApplication({ logger: false });
-  configurarApp(app, cors);
+  configurarApp(app, cors, entorno);
   await app.init();
   return app;
 }
@@ -158,6 +162,13 @@ describe('POST /api/v1/chatbot/preguntas', () => {
     expect(r.headers['x-powered-by']).toBeUndefined();
   });
 
+  it('sin permisos de Sanidad: 403 en preguntas, sugerencias y avisos', async () => {
+    for (const [m, ruta] of [['post', '/api/v1/chatbot/preguntas'], ['get', '/api/v1/chatbot/sugerencias'], ['get', '/api/v1/chatbot/avisos']] as const) {
+      const r = await (request(app.getHttpServer()) as any)[m](ruta).set('Authorization', 'Bearer sinpermiso').send(m === 'post' ? { mensaje: 'Hola' } : undefined);
+      expect(r.status).toBe(403);
+    }
+  });
+
   it('sin CORS_ORIGENES: cualquier origen (como antes)', async () => {
     const r = await request(app.getHttpServer()).options('/api/v1/chatbot/preguntas').set('Origin', 'http://cualquiera.test').set('Access-Control-Request-Method', 'POST');
     expect(r.status).toBe(204);
@@ -187,6 +198,14 @@ describe('CORS configurado', () => {
   it('no devuelve permiso CORS a otro origen', async () => {
     const r = await request(app.getHttpServer()).post('/api/v1/chatbot/preguntas').set('Origin', 'http://otro.test').set('Authorization', 'Bearer estudiante-8').send({ mensaje: 'Hola' });
     expect(r.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('en producción sin CORS_ORIGENES no se da permiso a ningún origen de navegador', async () => {
+    const prod = await crearApp('', 'production');
+    const r = await request(prod.getHttpServer()).post('/api/v1/chatbot/preguntas').set('Origin', 'http://cualquiera.test').set('Authorization', 'Bearer estudiante-10').send({ mensaje: 'Hola' });
+    expect(r.status).toBe(200); // la app móvil no manda Origin y sigue funcionando; el navegador no recibe permiso
+    expect(r.headers['access-control-allow-origin']).toBeUndefined();
+    await prod.close();
   });
 
   it('las peticiones sin Origin (app móvil) siguen funcionando', async () => {

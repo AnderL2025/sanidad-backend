@@ -22,3 +22,5 @@ node dist/main.js > /tmp/sanidad-prueba.log 2>&1 & API=$! # en línea propia: as
 trap 'kill $MOCK $ERP $API 2>/dev/null || true; psql -h localhost -U postgres -qc "DROP DATABASE IF EXISTS $DB_NAME WITH (FORCE)" || true' EXIT
 for i in $(seq 1 40); do curl -sf localhost:3007/api/v1/health >/dev/null 2>&1 && break; sleep 1; done
 node scripts/prueba-contrato.js
+# Seguridad (matriz de autorización, sesión, inyección, fugas y límite de escrituras): después del contrato.
+node scripts/prueba-seguridad.js

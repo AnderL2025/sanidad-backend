@@ -5,15 +5,17 @@ import { SesionGuard } from '../auth/guards/sesion.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { PermisosGuard } from '../auth/guards/permisos.guard';
 import { Permisos } from '../auth/guards/permisos.decorator';
+import { PERMISO_REGISTRO, PERMISOS_CONSULTA } from '../auth/permisos';
+import { LimiteEscritura, LimiteEscrituraGuard } from '../auth/guards/limite-escritura.guard';
 import { CatalogoService } from '../catalogo/catalogo.service';
 import { TipoFito } from '../catalogo/entities/fito.entities';
 import { AfectacionesService } from './afectaciones.service';
 import { CambiarEstadoDto, CrearDeteccionDto, CrearSeguimientoDto, CrearTratamientoDto } from './dto/afectaciones.dto';
 
-// Hoy el ESTUDIANTE tiene FITO_CONSULTAR pero no FITO_REGISTRAR en la BD, y es quien registra en campo:
-// se acepta cualquiera de los dos hasta que se defina con el dueño del ERP.
-const REGISTRAR = ['FITO_REGISTRAR', 'FITO_CONSULTAR'];
-const CONSULTAR = ['FITO_CONSULTAR', 'FITO_REGISTRAR', 'FITO_CONOCIMIENTO'];
+// Registrar exige FITO_REGISTRAR (INC-10 del informe de pruebas). Los estudiantes de la carrera lo reciben por
+// carrera_permisos (vista v_permisos_efectivos del login); quien solo tiene FITO_CONSULTAR (p. ej. Alimentos) solo consulta.
+const REGISTRAR = [PERMISO_REGISTRO];
+const CONSULTAR = PERMISOS_CONSULTA;
 
 /** Bitácora fitosanitaria (contrato con el ERP). La identidad sale siempre de la sesión, nunca del body. */
 @Controller('fitosanitario')
@@ -67,24 +69,32 @@ export class AfectacionesController {
     return this.s.detalle(id);
   }
 
+  @LimiteEscritura()
+  @UseGuards(LimiteEscrituraGuard)
   @Post('afectaciones')
   @Permisos(...REGISTRAR)
   detectar(@Body() dto: CrearDeteccionDto, @Req() r: any) {
     return this.s.registrarDeteccion(r.user, r.authHeader, dto);
   }
 
+  @LimiteEscritura()
+  @UseGuards(LimiteEscrituraGuard)
   @Post('afectaciones/:id/tratamientos')
   @Permisos(...REGISTRAR)
   tratar(@Param('id', ParseIntPipe) id: number, @Body() dto: CrearTratamientoDto, @Req() r: any) {
     return this.s.registrarTratamiento(r.user, r.authHeader, id, dto);
   }
 
+  @LimiteEscritura()
+  @UseGuards(LimiteEscrituraGuard)
   @Post('afectaciones/:id/seguimientos')
   @Permisos(...REGISTRAR)
   seguir(@Param('id', ParseIntPipe) id: number, @Body() dto: CrearSeguimientoDto, @Req() r: any) {
     return this.s.registrarSeguimiento(r.user, r.authHeader, id, dto);
   }
 
+  @LimiteEscritura()
+  @UseGuards(LimiteEscrituraGuard)
   @Patch('eventos/:id/estado')
   @Permisos(...CONSULTAR)
   estado(@Param('id', ParseIntPipe) id: number, @Body() dto: CambiarEstadoDto, @Req() r: any) {

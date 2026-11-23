@@ -2,6 +2,7 @@ import { Body, Controller, NotFoundException, Delete, Get, Param, ParseIntPipe, 
 import { SesionGuard } from '../auth/guards/sesion.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/guards/roles.decorator';
+import { LimiteEscritura, LimiteEscrituraGuard } from '../auth/guards/limite-escritura.guard';
 import { CatalogoService } from './catalogo.service';
 import { FichaDto } from './dto/catalogo.dto';
 import { TipoFito } from './entities/fito.entities';
@@ -44,18 +45,24 @@ export class CatalogoController {
     return this.s.tratamientosDe(id);
   }
 
+  @LimiteEscritura()
+  @UseGuards(LimiteEscrituraGuard)
   @Post(':ruta')
   @Roles(...EDITORES)
   crear(@Param('ruta') ruta: string, @Body() dto: FichaDto, @Req() r: any) {
     return this.s.crear(this.tipo(ruta), dto, r.user.id);
   }
 
+  @LimiteEscritura()
+  @UseGuards(LimiteEscrituraGuard)
   @Patch(':ruta/:id')
   @Roles(...EDITORES)
   editar(@Param('ruta') ruta: string, @Param('id', ParseIntPipe) id: number, @Body() dto: FichaDto, @Req() r: any) {
     return this.s.editar(this.tipo(ruta), id, dto, r.user.id);
   }
 
+  @LimiteEscritura()
+  @UseGuards(LimiteEscrituraGuard)
   @Delete(':ruta/:id')
   @Roles(...EDITORES)
   eliminar(@Param('ruta') ruta: string, @Param('id', ParseIntPipe) id: number, @Req() r: any) {

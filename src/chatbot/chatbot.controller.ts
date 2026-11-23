@@ -2,6 +2,9 @@ import { Body, Controller, Get, HttpCode, Post, Query, Req, UnprocessableEntityE
 import { Roles } from '../auth/guards/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { SesionGuard } from '../auth/guards/sesion.guard';
+import { PermisosGuard } from '../auth/guards/permisos.guard';
+import { Permisos } from '../auth/guards/permisos.decorator';
+import { PERMISOS_CONSULTA } from '../auth/permisos';
 import { ChatbotService } from './chatbot.service';
 import { BaseConocimientoService } from './conocimiento/base-conocimiento.service';
 import { PreguntaDto } from './dto/pregunta.dto';
@@ -9,7 +12,8 @@ import { LimiteChatbotGuard } from './limite.guard';
 
 /** Contrato: docs/CHATBOT_CONTRATO_API.md */
 @Controller('chatbot')
-@UseGuards(SesionGuard)
+@UseGuards(SesionGuard, PermisosGuard)
+@Permisos(...PERMISOS_CONSULTA) // Anona muestra datos de la granja: los mismos permisos que consultar la bitácora
 export class ChatbotController {
   constructor(
     private readonly chatbot: ChatbotService,

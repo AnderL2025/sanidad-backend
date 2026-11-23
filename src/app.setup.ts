@@ -13,14 +13,17 @@ export function origenesCors(valor: string | undefined): string[] {
  * Configuración HTTP común (la usan main.ts y las pruebas, para probar exactamente lo mismo).
  * Igual que antes de Sprint 4, salvo CORS: si CORS_ORIGENES tiene valores, solo esos orígenes pueden llamar desde un navegador.
  */
-export function configurarApp(app: INestApplication, corsOrigenes = process.env.CORS_ORIGENES) {
+export function configurarApp(app: INestApplication, corsOrigenes = process.env.CORS_ORIGENES, entorno = process.env.NODE_ENV) {
   app.use(helmet());
   app.use(gzipJson);
   const origenes = origenesCors(corsOrigenes);
+  // La app móvil no usa CORS (solo los navegadores lo aplican). En producción, sin CORS_ORIGENES no se acepta ningún
+  // origen de navegador; en desarrollo, vacío = cualquiera (como hasta ahora).
+  const abiertoEnDesarrollo = !origenes.length && entorno !== 'production';
   app.enableCors(
-    origenes.length
-      ? { origin: origenes, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], allowedHeaders: ['Authorization', 'Content-Type'] }
-      : undefined,
+    abiertoEnDesarrollo
+      ? undefined
+      : { origin: origenes.length ? origenes : false, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], allowedHeaders: ['Authorization', 'Content-Type'] },
   );
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.useGlobalFilters(new HttpExceptionFilter());

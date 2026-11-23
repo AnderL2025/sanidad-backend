@@ -2,6 +2,9 @@ import { Controller, Get, Param, ParseIntPipe, UseGuards } from '@nestjs/common'
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { SesionGuard } from '../auth/guards/sesion.guard';
+import { PermisosGuard } from '../auth/guards/permisos.guard';
+import { Permisos } from '../auth/guards/permisos.decorator';
+import { PERMISOS_CONSULTA } from '../auth/permisos';
 
 /**
  * TEMPORAL — solo para probar la app mientras el ERP (puerto 3006) no está disponible.
@@ -10,7 +13,8 @@ import { SesionGuard } from '../auth/guards/sesion.guard';
  * LOTES_DE_SANIDAD=false (api_config.dart).
  */
 @Controller('modo-prueba')
-@UseGuards(SesionGuard)
+@UseGuards(SesionGuard, PermisosGuard)
+@Permisos(...PERMISOS_CONSULTA)
 export class ModoPruebaController {
   constructor(@InjectDataSource() private readonly ds: DataSource) {}
 

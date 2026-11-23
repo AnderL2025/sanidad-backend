@@ -1,6 +1,7 @@
 /**
  * Simula SOLO para pruebas locales backend-login (puerto 3101): GET /auth/me.
- * Lee los usuarios reales de la BD indicada. El "token" de prueba es  u<id_usuario>  (ej. u12).
+ * Lee los usuarios reales de la BD indicada; los permisos salen de v_permisos_efectivos (rol, carrera y delegados),
+ * igual que el login real (backend-login › permisos.service.ts). El "token" de prueba es  u<id_usuario>  (ej. u12).
  * El ERP lo simula scripts/erp-simulado.js.
  * Uso:  DB_NAME=guanabana_prueba DB_PASSWORD=... node scripts/mock-servicios.js
  */
@@ -17,8 +18,7 @@ const usuarioDe = async (auth) => {
   if (!m) return null;
   const r = await db.query(
     `SELECT u.id, u.nombres, u.apellidos, r.nombre_rol AS rol, u.debe_cambiar_clave,
-            ARRAY(SELECT DISTINCT p.codigo FROM permisos p WHERE p.id IN
-              (SELECT permiso_id FROM rol_permisos WHERE rol_id = u.rol_id UNION SELECT permiso_id FROM usuario_permisos WHERE usuario_id = u.id)) AS permisos
+            ARRAY(SELECT DISTINCT v.codigo FROM v_permisos_efectivos v WHERE v.usuario_id = u.id) AS permisos
        FROM usuarios u JOIN roles r ON r.id = u.rol_id WHERE u.id = $1 AND u.activo`, [m[1]]);
   return r.rows[0] || null;
 };
@@ -27,6 +27,8 @@ const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'appli
 http.createServer(async (req, res) => {
   try {
     if (req.headers.authorization === 'Bearer boom') return json(res, 500, { message: 'caído' });
+    // Usuario de otro módulo, autenticado pero sin ningún permiso de Sanidad (matriz de autorización).
+    if (req.headers.authorization === 'Bearer nada') return json(res, 200, { id: 5, nombres: 'Sin', apellidos: 'Permisos', rol: 'ESTUDIANTE', permisos: ['POSTCOSECHA_CONSULTAR'], debe_cambiar_clave: false });
     if (req.url === '/auth/me') {
       const u = await usuarioDe(req.headers.authorization);
       return u ? json(res, 200, u) : json(res, 401, { message: 'Token inválido' });

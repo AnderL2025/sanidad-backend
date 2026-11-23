@@ -189,20 +189,4 @@ export class CatalogoService implements OnModuleInit {
     });
     return { mensaje: `${NOMBRE[tipo]} eliminado/a`, id };
   }
-
-  // ---- usados por el registro de afectaciones (enfermedades y plagas comparten la lógica) ----
-  buscarActivoPorCodigo(tipo: TipoFito, codigo: string) {
-    return this.repo.findOne({ where: { tipo, codigo, estado: 'ACTIVO' } });
-  }
-  listarCodigosActivos(tipo: TipoFito) {
-    return this.repo.find({ where: { tipo, estado: 'ACTIVO' }, select: { codigo: true, nombreComun: true } });
-  }
-  /** Datos de todas las fichas del tipo (activas o no) por código, para armar el historial. */
-  async fichasPorTipo(tipo: TipoFito): Promise<Map<string, { nombreComun: string; nombreCientifico: string | null; nivelImportancia: string | null }>> {
-    const all = await this.repo.find({
-      where: { tipo },
-      select: { codigo: true, nombreComun: true, nombreCientifico: true, nivelImportancia: true },
-    });
-    return new Map(all.map((e) => [e.codigo, { nombreComun: e.nombreComun, nombreCientifico: e.nombreCientifico ?? null, nivelImportancia: e.nivelImportancia ?? null }]));
-  }
 }

@@ -28,3 +28,5 @@ node scripts/prueba-contrato.js
 node scripts/prueba-seguridad.js
 # Validaciones de todos los campos (Fase 3 de la certificación).
 node scripts/prueba-validaciones.js
+# Lógica de negocio: transiciones, repeticiones, coherencia con la vista y concurrencia (Fase 4).
+node scripts/prueba-logica.js

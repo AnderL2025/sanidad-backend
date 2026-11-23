@@ -201,11 +201,17 @@ const ahora = () => new Date().toISOString();
   log('\n## 6. Límite de peticiones en los endpoints que escriben');
   const LIM = +(process.env.LIMITE_ESCRITURAS_POR_MINUTO || 120);
   let primero429 = null;
-  for (let i = 1; i <= LIM + 3; i++) {
+  const inicio = Date.now();
+  // Hasta LIM + 50: si las LIM peticiones tardan más de un minuto (PC lenta), la ventana se reinicia y el 429 llega después.
+  for (let i = 1; i <= LIM + 50 && !primero429; i++) {
     const r = await api('POST', '/fitosanitario/afectaciones', 'u2', { planta_id: 'x' }); // inválida: no escribe nada
-    if (r.s === 429 && !primero429) { primero429 = i; verifica('el 429 trae mensaje en español', /Demasiadas peticiones/.test(r.d?.message), r.texto); }
+    if (r.s === 429) { primero429 = i; verifica('el 429 trae mensaje en español', /Demasiadas peticiones/.test(r.d?.message), r.texto); }
   }
-  verifica(`el usuario 2 recibe 429 al pasar de ${LIM} escrituras por minuto`, primero429 === LIM + 1, `primer 429 en la petición ${primero429}`);
+  const ms = Date.now() - inicio;
+  const exacto = primero429 === LIM + 1;
+  const ventanaReiniciada = primero429 > LIM + 1 && ms > 55_000;
+  verifica(`el usuario 2 recibe 429 al pasar de ${LIM} escrituras por minuto`, exacto || ventanaReiniciada, `primer 429 en la petición ${primero429}, ${ms} ms`);
+  log(`    (primer 429 en la petición ${primero429}, ${Math.round(ms / 1000)} s${ventanaReiniciada ? '; la ventana de 60 s se reinició a mitad de la prueba' : ''})`);
   const otro = await api('POST', '/fitosanitario/afectaciones', 'u3', { planta_id: 'x' });
   verifica('otro usuario (misma IP) no queda bloqueado', otro.s === 400, `${otro.s}`);
   const lectura2 = await api('GET', '/fitosanitario/afectaciones-abiertas', 'u2');

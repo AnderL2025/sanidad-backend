@@ -69,6 +69,7 @@ export class AfectacionesService {
     await this.comprobarTarea(dto.tarea_id, auth, det.lote_id);
 
     await this.guardar(dto.id_cliente, async (m) => {
+      await this.bloquearActiva(m, afectacionId);
       const e = await this.insertar(m, {
         tipoEvento: 'TRATAMIENTO', afectacionId, plantaId: det.planta_id, loteId: det.lote_id,
         catalogoId: dto.catalogo_id ?? null, fecha, tareaId: dto.tarea_id, insumoId: dto.insumo_id,
@@ -90,6 +91,7 @@ export class AfectacionesService {
     await this.comprobarTarea(dto.tarea_id, auth, det.lote_id);
 
     await this.guardar(dto.id_cliente, async (m) => {
+      await this.bloquearActiva(m, afectacionId);
       const e = await this.insertar(m, {
         tipoEvento: 'SEGUIMIENTO', afectacionId, plantaId: det.planta_id, loteId: det.lote_id,
         severidad: dto.severidad ?? null, resultado: dto.resultado, fecha, tareaId: dto.tarea_id,
@@ -119,7 +121,18 @@ export class AfectacionesService {
     }
 
     await this.ds.transaction(async (m) => {
-      await m.query('UPDATE fito_afectaciones SET estado = $2 WHERE id = $1', [eventoId, dto.estado]);
+      // Concurrencia: se bloquea la detección (todas las operaciones de una afectación pasan por esa fila) y el UPDATE es
+      // condicional: si otro docente lo anuló o validó un instante antes, este cambio no se aplica dos veces.
+      const det = await m.query('SELECT estado FROM fito_afectaciones WHERE id = $1 FOR UPDATE', [ev.afectacion_id ?? ev.id]);
+      if (ev.tipo_evento !== 'DETECCION' && dto.estado === 'VALIDADO' && det[0]?.estado === 'ANULADO') {
+        throw new ConflictException('La afectación está anulada: sus eventos ya no se pueden validar');
+      }
+      const r = await m.query(
+        `UPDATE fito_afectaciones SET estado = $2 WHERE id = $1 AND estado <> 'ANULADO' AND estado <> $2 RETURNING id`,
+        [eventoId, dto.estado],
+      );
+      const filas = Array.isArray(r[0]) ? r[0] : r;
+      if (!filas.length) throw new ConflictException('El evento cambió mientras tanto (ya estaba anulado o validado); vuelve a cargarlo');
       const accion = dto.estado === 'ANULADO' ? 'Anulación' : 'Validación';
       const extra = ev.tipo_evento === 'DETECCION' && dto.estado === 'ANULADO' ? ' (anula la afectación completa)' : '';
       await this.auditar(m, u.id, 'UPDATE', eventoId, `${accion} del evento ${ev.tipo_evento}${extra}${dto.motivo ? `: ${dto.motivo.trim()}` : ''}`);
@@ -260,6 +273,18 @@ export class AfectacionesService {
     if (r[0].estado_afectacion === 'ANULADA') throw new ConflictException('La afectación está anulada');
     if (r[0].estado_afectacion === 'RESUELTA') throw new ConflictException('La afectación ya fue resuelta (controlada o descartada)');
     return r[0] as { planta_id: number; lote_id: number; fecha: Date };
+  }
+
+  /**
+   * Dentro de la transacción: bloquea la fila de la DETECCION (FOR UPDATE) y vuelve a mirar el estado. Así dos envíos
+   * simultáneos sobre la misma afectación (p. ej. un SEGUIMIENTO CONTROLADA y un TRATAMIENTO) no pueden pasar los dos la
+   * comprobación previa: el segundo espera al primero y, si este la resolvió o la anuló, recibe 409.
+   */
+  private async bloquearActiva(m: EntityManager, afectacionId: number) {
+    await m.query('SELECT id FROM fito_afectaciones WHERE id = $1 FOR UPDATE', [afectacionId]);
+    const r = await m.query('SELECT estado_afectacion FROM v_fito_afectaciones_estado WHERE afectacion_id = $1', [afectacionId]);
+    if (r[0]?.estado_afectacion === 'ANULADA') throw new ConflictException('La afectación está anulada');
+    if (r[0]?.estado_afectacion === 'RESUELTA') throw new ConflictException('La afectación ya fue resuelta (controlada o descartada)');
   }
 
   /** La tarea debe existir para este usuario en el ERP, no estar cancelada y ser del mismo lote y de SANIDAD. */

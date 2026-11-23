@@ -12,7 +12,7 @@ import { INGENIERO, lineaAfectacion, sintomasBreves } from './plan-tecnico';
  * Hallazgo nuevo o no registrado (Fase 2 del consolidado): guía de 4 preguntas (parte, qué ves, cuántas plantas y en
  * qué lote, desde cuándo), después las 1 o 2 opciones más cercanas de la base con «puede que sea algo que no tengo
  * registrado», pasos seguros (solo los de la base + documentación), el ingeniero y un reporte listo para copiar.
- * El chatbot nunca crea registros: la app ofrece «Registrar detección», que abre el formulario y la persona confirma.
+ * El chatbot nunca crea registros: la app ofrece «Registrar afectación», que abre el formulario y la persona confirma.
  */
 
 export const MARCA = (n: number) => `(paso ${n} de 4)`;

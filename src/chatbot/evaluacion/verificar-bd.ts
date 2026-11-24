@@ -249,7 +249,9 @@ export function casos(usuario: number): Caso[] {
         const porPlanta = new Map<string, number>();
         for (const x of f) porPlanta.set(x.codigo_planta, (porPlanta.get(x.codigo_planta) ?? 0) + 1);
         const dobles = [...porPlanta].filter(([, k]) => k > 1).map(([c]) => c);
-        const cab = dobles.length ? `Tienes ${f.length} registros activos en ${plantas} plantas de ${lotes} lotes` : `Tienes ${plantas} plantas con problemas en ${lotes} lotes`;
+        // Con la base v13 (24/11) solo hay un lote afectado: «en 1 lote», en singular.
+        const nLotes = `${lotes} ${lotes === 1 ? 'lote' : 'lotes'}`;
+        const cab = dobles.length ? `Tienes ${f.length} registros activos en ${plantas} plantas de ${nLotes}` : `Tienes ${plantas} plantas con problemas en ${nLotes}`;
         const otros = [...porPlanta.keys()].filter((c) => !dobles.includes(c));
         return { debe: [cab, ...dobles, ...f.filter((x) => x.severidad === 'SEVERA').map((x) => x.nombre_comun.toLowerCase())], no_debe: otros.map((c) => new RegExp(esc(c))) };
       },

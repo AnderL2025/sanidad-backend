@@ -35,6 +35,9 @@ class EventoBase {
 
   /** uuid generado por la app: si se reintenta el mismo envío no se duplica. */
   @IsOptional() @IsUUID('all', { message: 'El identificador del envío (id_cliente) debe ser un UUID' }) id_cliente?: string;
+
+  /** uuid del evento (v13). Lo genera la app al registrar; si llega junto a id_cliente deben ser iguales. */
+  @IsOptional() @IsUUID('all', { message: 'El uuid del evento debe ser un UUID' }) uuid?: string;
 }
 
 export class CrearDeteccionDto extends EventoBase {

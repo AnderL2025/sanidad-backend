@@ -38,6 +38,7 @@ const NOMBRES: Record<string, string> = {
   fecha: 'la fecha',
   observacion: 'la observación',
   id_cliente: 'el identificador del envío',
+  uuid: 'el uuid del evento',
   tarea_id: 'la labor',
   planta_id: 'la planta',
   catalogo_id: 'la ficha del catálogo',

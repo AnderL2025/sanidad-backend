@@ -27,4 +27,6 @@ export class FitoAfectacion {
   @Column({ name: 'creado_en', type: 'timestamptz', default: () => 'now()' }) creadoEn: Date;
   /** Columna propia de Sanidad (no es del contrato): evita duplicados al reintentar/sincronizar sin conexión. */
   @Column({ name: 'id_cliente', type: 'uuid', nullable: true }) idCliente: string | null;
+  /** uuid del evento (v13, recomendado por el contrato de fotos): lo genera la app; si no llega, lo pone la base. */
+  @Column({ type: 'uuid', default: () => 'gen_random_uuid()' }) uuid: string;
 }

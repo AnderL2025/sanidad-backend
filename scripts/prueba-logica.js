@@ -186,6 +186,38 @@ const hace = (h) => new Date(Date.now() - h * 3600e3).toISOString();
   const diez = await Promise.all(Array.from({ length: 10 }, (_, i) => tratar(c5.d.id, {}, i % 2 ? EST : EST2)));
   verifica('10 tratamientos distintos a la vez → 10 filas, ninguno perdido', diez.every((d) => d.s === 201) && (await vista(c5.d.id)).tratamientos === 10, `${diez.map((d) => d.s).join(',')}`);
 
+  // ───────── 6. uuid del evento (v13, para las fotos sin conexión) ─────────
+  log('\n## 6. uuid del evento (v13)');
+  const sinNulos = await q('select count(*) filas, count(uuid) con_uuid, count(distinct uuid) distintos from fito_afectaciones');
+  verifica('Todas las filas tienen uuid, sin repetir', sinNulos[0].filas === sinNulos[0].con_uuid && sinNulos[0].filas === sinNulos[0].distintos, JSON.stringify(sinNulos[0]));
+  const uDet = uuid();
+  const u1 = await detectar({ uuid: uDet, id_cliente: uDet });
+  verifica('Detección con uuid → lo devuelve en evento (id = id de la afectación)', u1.s === 201 && u1.d.evento?.uuid === uDet && u1.d.evento?.id === u1.d.id && u1.d.evento?.tipo_evento === 'DETECCION', JSON.stringify(u1.d?.evento ?? u1.d).slice(0, 160));
+  verifica('… y lo guarda en la base', (await q('select uuid from fito_afectaciones where id=$1', [u1.d.id]))[0]?.uuid === uDet);
+  const u2 = await detectar({ uuid: uDet, id_cliente: undefined });
+  verifica('Repetir con el mismo uuid (sin id_cliente) no duplica: mismo evento, duplicado = true', u2.s === 201 && u2.d.evento?.id === u1.d.id && u2.d.duplicado === true && +(await q('select count(*) c from fito_afectaciones where uuid=$1', [uDet]))[0].c === 1, `${u2.s} ${JSON.stringify(u2.d?.evento)}`);
+  const u3 = await detectar({ uuid: uuid() });
+  verifica('uuid distinto del id_cliente → 400 en español', u3.s === 400 && /deben ser iguales/.test(String(u3.d?.message)), `${u3.s} ${JSON.stringify(u3.d?.message)}`);
+  const u4 = await detectar({ uuid: 'no-es-uuid', id_cliente: undefined });
+  verifica('uuid mal escrito → 400', u4.s === 400 && /uuid del evento/.test(String(u4.d?.message)), `${u4.s} ${JSON.stringify(u4.d?.message)}`);
+  const idViejo = uuid();
+  const u5 = await detectar({ id_cliente: idViejo });
+  verifica('App anterior (solo id_cliente): el uuid del evento es el mismo id_cliente', u5.s === 201 && u5.d.evento?.uuid === idViejo, JSON.stringify(u5.d?.evento));
+  const u6 = await api('POST', '/fitosanitario/afectaciones', EST, { planta_id: planta(), catalogo_id: ant, severidad: 'LEVE', fecha: hace(2) });
+  verifica('Sin uuid ni id_cliente: la base pone uno y se devuelve', u6.s === 201 && /^[0-9a-f-]{36}$/.test(u6.d.evento?.uuid ?? ''), JSON.stringify(u6.d?.evento));
+  const uTr = uuid();
+  const u7 = await tratar(u1.d.id, { uuid: uTr, id_cliente: uTr });
+  const evTr = (await q('select id from fito_afectaciones where uuid=$1', [uTr]))[0];
+  verifica('Tratamiento: evento con su propio id (distinto de la afectación) y su uuid', u7.s === 201 && u7.d.evento?.tipo_evento === 'TRATAMIENTO' && u7.d.evento?.id === evTr?.id && u7.d.evento.id !== u1.d.id && u7.d.id === u1.d.id, JSON.stringify(u7.d?.evento));
+  const u8 = await tratar(u1.d.id, { uuid: uTr, id_cliente: uTr });
+  verifica('… repetirlo devuelve el mismo evento y no agrega tratamientos', u8.d?.evento?.id === evTr?.id && u8.d?.duplicado === true && (await vista(u1.d.id)).tratamientos === 1, JSON.stringify(u8.d?.evento));
+  const uSg = uuid();
+  const u9 = await seguir(u1.d.id, 'MEJORO', { uuid: uSg, id_cliente: uSg });
+  verifica('Seguimiento: evento SEGUIMIENTO con su uuid; los eventos de la afectación traen uuid', u9.s === 201 && u9.d.evento?.tipo_evento === 'SEGUIMIENTO' && u9.d.evento?.uuid === uSg && u9.d.eventos?.every((e) => typeof e.uuid === 'string'), JSON.stringify(u9.d?.evento));
+  const uC = uuid();
+  const cinco = await Promise.all(Array.from({ length: 5 }, () => detectar({ uuid: uC, id_cliente: undefined, planta_id: plC })));
+  verifica('5 envíos simultáneos con el mismo uuid → 1 fila y el mismo evento en las 5 respuestas', +(await q('select count(*) c from fito_afectaciones where uuid=$1', [uC]))[0].c === 1 && new Set(cinco.map((d) => d.d?.evento?.id)).size === 1, cinco.map((d) => d.s).join(','));
+
   log(`\nResultado: ${ok} correctas, ${fallos} fallidas`);
   if (salida) fs.writeFileSync(salida, lineas.join('\n') + '\n');
   await db.end();

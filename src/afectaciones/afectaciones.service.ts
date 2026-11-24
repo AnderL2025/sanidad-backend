@@ -11,6 +11,9 @@ import { CambiarEstadoDto, CrearDeteccionDto, CrearSeguimientoDto, CrearTratamie
 
 const ROLES_VALIDADORES = ['DOCENTE', 'ADMINISTRADOR'];
 
+/** Identificación del envío: id_cliente y uuid llevan el mismo valor (o ninguno, y el uuid lo pone la base). */
+type Claves = { idCliente: string | null; uuid?: string };
+
 export interface FiltroAfectaciones {
   planta_id?: number;
   lote_id?: number;
@@ -29,8 +32,9 @@ export class AfectacionesService {
   // ───────────────────────── escritura ─────────────────────────
 
   async registrarDeteccion(u: UsuarioSesion, auth: string, dto: CrearDeteccionDto) {
-    const dup = await this.buscarDuplicado(dto.id_cliente);
-    if (dup) return { ...(await this.detalle(dup.afectacionId ?? dup.id)), duplicado: true };
+    const claves = this.claves(dto);
+    const dup = await this.buscarDuplicado(claves);
+    if (dup) return this.respuesta(dup, true);
 
     const fecha = this.fecha(dto.fecha);
     const ficha = await this.ds.query('SELECT id, tipo, estado, nombre_comun FROM fito_catalogo WHERE id = $1', [dto.catalogo_id]);
@@ -41,21 +45,22 @@ export class AfectacionesService {
     const planta = await this.planta(dto.planta_id);
     if (dto.tarea_id) await this.comprobarTarea(dto.tarea_id, auth, planta.lote_id);
 
-    const id = await this.guardar(dto.id_cliente, async (m) => {
+    const ev = await this.guardar(claves, async (m) => {
       const e = await this.insertar(m, {
         tipoEvento: 'DETECCION', afectacionId: null, plantaId: planta.id, loteId: planta.lote_id,
         catalogoId: dto.catalogo_id, severidad: dto.severidad, fecha, tareaId: dto.tarea_id ?? null,
-        observacion: dto.observacion ?? null, registradoPor: u.id, idCliente: dto.id_cliente ?? null,
+        observacion: dto.observacion ?? null, registradoPor: u.id, ...claves,
       });
       await this.auditar(m, u.id, 'INSERT', e.id, `Detección de ${ficha[0].nombre_comun} (${dto.severidad}) en planta ${planta.codigo_planta}`);
-      return e.id;
+      return e;
     });
-    return this.detalle(id);
+    return this.respuesta(ev);
   }
 
   async registrarTratamiento(u: UsuarioSesion, auth: string, afectacionId: number, dto: CrearTratamientoDto) {
-    const dup = await this.buscarDuplicado(dto.id_cliente);
-    if (dup) return { ...(await this.detalle(dup.afectacionId!)), duplicado: true };
+    const claves = this.claves(dto);
+    const dup = await this.buscarDuplicado(claves);
+    if (dup) return this.respuesta(dup, true);
 
     const det = await this.deteccionActiva(afectacionId);
     const fecha = this.fechaDeEvento(dto.fecha, det);
@@ -68,39 +73,40 @@ export class AfectacionesService {
     }
     await this.comprobarTarea(dto.tarea_id, auth, det.lote_id);
 
-    await this.guardar(dto.id_cliente, async (m) => {
+    const ev = await this.guardar(claves, async (m) => {
       await this.bloquearActiva(m, afectacionId);
       const e = await this.insertar(m, {
         tipoEvento: 'TRATAMIENTO', afectacionId, plantaId: det.planta_id, loteId: det.lote_id,
         catalogoId: dto.catalogo_id ?? null, fecha, tareaId: dto.tarea_id, insumoId: dto.insumo_id,
         dosis: String(dto.dosis), dosisUnidad: dto.dosis_unidad.trim(), observacion: dto.observacion ?? null,
-        registradoPor: u.id, idCliente: dto.id_cliente ?? null,
+        registradoPor: u.id, ...claves,
       });
       await this.auditar(m, u.id, 'INSERT', e.id, `Tratamiento con ${ins[0].nombre} (${dto.dosis} ${dto.dosis_unidad}) sobre la afectación ${afectacionId}`);
-      return afectacionId;
+      return e;
     });
-    return this.detalle(afectacionId);
+    return this.respuesta(ev);
   }
 
   async registrarSeguimiento(u: UsuarioSesion, auth: string, afectacionId: number, dto: CrearSeguimientoDto) {
-    const dup = await this.buscarDuplicado(dto.id_cliente);
-    if (dup) return { ...(await this.detalle(dup.afectacionId!)), duplicado: true };
+    const claves = this.claves(dto);
+    const dup = await this.buscarDuplicado(claves);
+    if (dup) return this.respuesta(dup, true);
 
     const det = await this.deteccionActiva(afectacionId);
     const fecha = this.fechaDeEvento(dto.fecha, det);
     await this.comprobarTarea(dto.tarea_id, auth, det.lote_id);
 
-    await this.guardar(dto.id_cliente, async (m) => {
+    const ev = await this.guardar(claves, async (m) => {
       await this.bloquearActiva(m, afectacionId);
       const e = await this.insertar(m, {
         tipoEvento: 'SEGUIMIENTO', afectacionId, plantaId: det.planta_id, loteId: det.lote_id,
         severidad: dto.severidad ?? null, resultado: dto.resultado, fecha, tareaId: dto.tarea_id,
-        observacion: dto.observacion ?? null, registradoPor: u.id, idCliente: dto.id_cliente ?? null,
+        observacion: dto.observacion ?? null, registradoPor: u.id, ...claves,
       });
       await this.auditar(m, u.id, 'INSERT', e.id, `Seguimiento (${dto.resultado}) de la afectación ${afectacionId}`);
-      return afectacionId;
+      return e;
     });
-    return this.detalle(afectacionId);
+    return this.respuesta(ev);
   }
 
   /** Validar o anular un evento. Solo docente/administrador. Anular la DETECCION anula la afectación. */
@@ -211,7 +217,8 @@ export class AfectacionesService {
     if (!filas.length) return filas;
     const ev = await this.ds.query(
       `SELECT e.id, e.afectacion_id, e.tipo_evento, e.fecha, e.severidad, e.resultado, e.tarea_id, e.insumo_id,
-              i.nombre AS insumo, e.dosis::float AS dosis, e.dosis_unidad, e.observacion, e.estado, e.registrado_por, e.creado_en
+              i.nombre AS insumo, e.dosis::float AS dosis, e.dosis_unidad, e.observacion, e.estado, e.registrado_por, e.creado_en,
+              e.uuid
          FROM fito_afectaciones e LEFT JOIN insumos i ON i.id = e.insumo_id
         WHERE e.afectacion_id = ANY($1) ORDER BY e.fecha, e.id`,
       [filas.map((f) => f.id)],
@@ -219,23 +226,47 @@ export class AfectacionesService {
     return filas.map((f) => ({ ...f, eventos: ev.filter((e: any) => e.afectacion_id === f.id).map(({ afectacion_id, ...r }: any) => r) }));
   }
 
-  private async buscarDuplicado(idCliente?: string) {
-    if (!idCliente) return null;
-    return this.ds.getRepository(FitoAfectacion).findOne({ where: { idCliente } });
+  /**
+   * uuid del evento (v13) e id_cliente (anterior) identifican el mismo envío: la app nueva manda los dos iguales y una
+   * versión anterior solo id_cliente. Se guardan iguales; si llegan distintos es un error de la app.
+   */
+  private claves(dto: { id_cliente?: string; uuid?: string }): Claves {
+    const a = dto.id_cliente?.toLowerCase();
+    const b = dto.uuid?.toLowerCase();
+    if (a && b && a !== b) throw new BadRequestException('El uuid del evento y el identificador del envío (id_cliente) deben ser iguales');
+    const valor = b ?? a;
+    return valor ? { idCliente: valor, uuid: valor } : { idCliente: null };
+  }
+
+  private async buscarDuplicado(c: Claves) {
+    if (!c.idCliente) return null;
+    const repo = this.ds.getRepository(FitoAfectacion);
+    return (await repo.findOne({ where: { uuid: c.idCliente } })) ?? (await repo.findOne({ where: { idCliente: c.idCliente } }));
   }
 
   /**
-   * Guarda en una transacción y devuelve el id de la afectación. Si dos envíos simultáneos traen el
-   * mismo id_cliente el índice único rechaza al segundo: es el mismo registro, no un error.
+   * Guarda en una transacción y devuelve el evento creado. Si dos envíos simultáneos traen el mismo uuid/id_cliente,
+   * el índice único rechaza al segundo: es el mismo registro, no un error.
    */
-  private async guardar(idCliente: string | undefined, fn: (m: EntityManager) => Promise<number>): Promise<number> {
+  private async guardar(c: Claves, fn: (m: EntityManager) => Promise<FitoAfectacion>): Promise<FitoAfectacion> {
     try {
       return await this.ds.transaction(fn);
     } catch (e: any) {
-      const dup = e?.code === '23505' ? await this.buscarDuplicado(idCliente) : null;
+      const dup = e?.code === '23505' ? await this.buscarDuplicado(c) : null;
       if (!dup) throw e;
-      return dup.afectacionId ?? dup.id;
+      return dup;
     }
+  }
+
+  /**
+   * La afectación completa (como antes) y, además, el evento guardado: la app necesita su `id` para subir las fotos al
+   * ERP (`afectacion_evento_id`) y su `uuid` para la cola sin conexión. En la DETECCION el id del evento es el de la
+   * afectación.
+   */
+  private async respuesta(e: FitoAfectacion, duplicado = false) {
+    const af = await this.detalle(e.afectacionId ?? e.id);
+    const evento = { id: e.id, uuid: e.uuid, tipo_evento: e.tipoEvento };
+    return duplicado ? { ...af, evento, duplicado: true } : { ...af, evento };
   }
 
   /** Un tratamiento o seguimiento no puede ser de un día anterior a la detección (hora de Ecuador, UTC-5). */

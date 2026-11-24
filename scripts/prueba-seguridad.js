@@ -182,6 +182,14 @@ const ahora = () => new Date().toISOString();
   fugas.push(inc09);
   const inc10 = await api('POST', '/fitosanitario/afectaciones', 'u14', det());
   verifica('INC-10: solo FITO_CONSULTAR no registra (403)', inc10.s === 403, `${inc10.s}`);
+  // Permiso delegado (v13, 24/11): el mismo estudiante de Alimentos, con FITO_REGISTRAR delegado a él solo
+  // (usuario_permisos, solo en esta copia desechable), sí registra. El backend no mira rol ni carrera.
+  await q("insert into usuario_permisos (usuario_id, permiso_id) select 14, id from permisos where codigo = 'FITO_REGISTRAR' on conflict do nothing");
+  const deleg = await api('POST', '/fitosanitario/afectaciones', 'u14', det());
+  await q("delete from usuario_permisos where usuario_id = 14 and permiso_id = (select id from permisos where codigo = 'FITO_REGISTRAR')");
+  verifica('delegación: estudiante de Alimentos con FITO_REGISTRAR delegado registra (201)', deleg.s === 201, `${deleg.s} ${deleg.texto?.slice(0, 120)}`);
+  const sinDeleg = await api('POST', '/fitosanitario/afectaciones', 'u14', det());
+  verifica('delegación retirada: vuelve a 403', sinDeleg.s === 403, `${sinDeleg.s}`);
   fugas.push(await api('POST', '/fitosanitario/afectaciones', 'u12', '{"planta_id": 1,'));
   fugas.push(await api('POST', '/fitosanitario/afectaciones', 'u12', det({ planta_id: 2147483648 })));
   fugas.push(await api('GET', '/no-existe/../../etc/passwd', 'u12'));

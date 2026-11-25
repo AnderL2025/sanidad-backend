@@ -30,3 +30,5 @@ node scripts/prueba-seguridad.js
 node scripts/prueba-validaciones.js
 # Lógica de negocio: transiciones, repeticiones, coherencia con la vista y concurrencia (Fase 4).
 node scripts/prueba-logica.js
+# Fotos de evidencia (v13): backend + ERP simulado (rutas /evidencias del contrato de García).
+node scripts/prueba-evidencias.js

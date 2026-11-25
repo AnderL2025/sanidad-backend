@@ -21,9 +21,13 @@
  * desaparece y al reiniciar el simulador vuelve a armarse con los datos de ese momento.
  * SIM_REINSPECCION=<tarea>:<planta> muestra esa tarea de inspección como pendiente y sobre esa planta,
  * porque el ERP real es quien planifica las reinspecciones y aquí no se pueden crear tareas.
+ *
+ * Fotos de evidencia (v13): POST/GET /evidencias, GET /evidencias/:id/archivo, DELETE y PATCH …/ocultar, más
+ * GET /tipos-tarea y fotos_minimas en cada tarea. Ver scripts/erp-simulado-evidencias.js (SIM_UPLOADS, SIM_SIN_V13…).
  */
 const http = require('http');
 const { Pool } = require('pg');
+const { crearEvidencias } = require('./erp-simulado-evidencias');
 
 const AUTH_URL = (process.env.AUTH_URL || 'http://localhost:3001').replace(/\/+$/, '');
 const PUERTO = +(process.env.PUERTO || 3006);
@@ -46,6 +50,8 @@ if (reTarea) estados.set(reTarea, 'PENDIENTE');
 
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
 const error = (res, code, message) => json(res, code, { success: false, statusCode: code, message, timestamp: new Date().toISOString() });
+const evidencias = crearEvidencias({ q, json: (...a) => json(...a), error: (...a) => error(...a), estadoTarea: (id) => estados.get(id) });
+const fotosMinimas = new Map(); // nombre del tipo de tarea → fotos_minimas
 const cuerpo = (req) => new Promise((ok) => { let d = ''; req.on('data', (c) => (d += c)); req.on('end', () => { try { ok(JSON.parse(d || '{}')); } catch { ok({}); } }); });
 
 async function sesion(req) {
@@ -55,7 +61,8 @@ async function sesion(req) {
 
 const SELECT_TAREA = `
   SELECT t.id, t.estado::text AS estado, t.lote_id, t.planta_id, t.usuario_id, t.fecha_inicio::text, t.fecha_fin::text, t.observacion,
-         t.planificacion_id, tt.nombre_tarea AS tipo, tt.app_registro::text AS app_registro, l.nombre_lote AS lote, l.codigo_lote
+         t.planificacion_id, tt.nombre_tarea AS tipo, tt.app_registro::text AS app_registro, l.nombre_lote AS lote, l.codigo_lote,
+         tt.fotos_minimas
     FROM tareas t JOIN tipos_tarea tt ON tt.id = t.tipo_tarea_id JOIN lotes l ON l.id = t.lote_id`;
 
 const hoyEcuador = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
@@ -66,6 +73,7 @@ function laborVirtual(v) {
     id: v.id, estado: estados.get(v.id) ?? 'PENDIENTE', lote_id: v.lote, lote: v.nombreLote, codigo_lote: v.codigoLote,
     usuario_id: USUARIO, tipo: v.clase === 'TRATAMIENTO' ? 'Tratamiento Fitosanitario' : 'Inspeccion Fitosanitaria', app_registro: 'SANIDAD',
     fecha_inicio: hoyEcuador(), fecha_fin: hoyEcuador(), observacion: v.texto, plantas: v.plantas, insumos: v.insumo ? [v.insumo] : [],
+    fotos_minimas: fotosMinimas.get(v.clase === 'TRATAMIENTO' ? 'Tratamiento Fitosanitario' : 'Inspeccion Fitosanitaria') ?? 0,
   };
 }
 
@@ -188,6 +196,10 @@ async function rutas(req, res, u) {
       `SELECT id, lote_id, codigo_planta, to_char(fecha_siembra, 'YYYY-MM-DD') AS fecha_siembra, estado_planta, fila, columna
          FROM plantas WHERE lote_id = $1 ORDER BY codigo_planta`, [pl[1]]));
   }
+  if (await evidencias.manejar(req, res, u, ruta, url, cuerpo)) return;
+  if (req.method === 'GET' && ruta === '/tipos-tarea') {
+    return json(res, 200, await q('SELECT id, nombre_tarea, app_registro::text AS app_registro, consume_insumos, fotos_minimas FROM tipos_tarea ORDER BY id'));
+  }
   if (req.method === 'GET' && ruta === '/insumos') {
     const filas = await q('SELECT id, nombre, categoria, unidad, stock_actual::float, stock_minimo::float, estado FROM insumos ORDER BY id');
     const gastado = (id) => [...gastos].filter(([k]) => k.endsWith(`:${id}`)).reduce((a, [, c]) => a + c, 0);
@@ -233,6 +245,8 @@ http.createServer(async (req, res) => {
   } catch (e) { console.error(e); error(res, 500, 'Error del simulador'); }
 }).listen(PUERTO, async () => {
   console.log(`ERP SIMULADO en :${PUERTO} (no escribe en la base)`);
+  for (const t of await q('SELECT nombre_tarea, fotos_minimas FROM tipos_tarea')) fotosMinimas.set(t.nombre_tarea, t.fotos_minimas);
+  await evidencias.iniciar();
   if (conPruebas) {
     await prepararLabores();
     console.log(`SIM_PRUEBAS: ${virtuales.size} labores de prueba para el usuario ${USUARIO}`);

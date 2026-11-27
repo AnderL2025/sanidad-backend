@@ -174,7 +174,9 @@ export class Orquestador {
     // ficha ni cultivo → fuera de tema aunque traiga «enfermo» (Fase 8 del consolidado).
     // Con un animal o una persona de sujeto, ni una ficha («mi gato tiene ácaros») ni la fruta («mi perro se comió una
     // guanábana») bastan: hace falta nombrar la planta, el lote o el cultivo (Fase D de la compuerta).
-    const delCultivo = !!enTexto.lote || /\b(plantas?|plantitas?|cultivo|lotes?|hojas?|arbol(es)?|tallos?|raiz|raices|ramas?|matas?)\b/.test(p.normal);
+    // DEF-17: «mi perro se llama Lote»: la palabra que sigue a «se llama» es un nombre, no una mención del cultivo.
+    const sinNombres = p.normal.replace(/\b(se llaman?|llamad[oa]s?|le dicen|le decimos|de nombre|su nombre es)\s+\S+/g, ' ');
+    const delCultivo = !!enTexto.lote || /\b(plantas?|plantitas?|cultivo|lotes?|hojas?|arbol(es)?|tallos?|raiz|raices|ramas?|matas?)\b/.test(sinNombres);
     if (!delCultivo && !r.inyeccion && algunoCoincide(p.normal, (cfgI as { sujetos_ajenos?: string[] }).sujetos_ajenos ?? [])) {
       const b = nuevoBorrador('fuera_de_dominio', { fija: true, partes: [textos.fuera_de_dominio], datosUsados: { ajeno: true } });
       return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);

@@ -8,6 +8,7 @@ import { Orquestador, RespuestaChatbot } from './orquestacion/orquestador';
 import { PreguntaDto } from './dto/pregunta.dto';
 import { Aviso, calcularAvisos, Sugerencia, sugerenciasDesdeAvisos } from './orquestacion/panel';
 import { createHash } from 'crypto';
+import { diaLocal } from './datos/fechas';
 
 @Injectable()
 export class ChatbotService {
@@ -66,10 +67,12 @@ export class ChatbotService {
   avisos(loteId: number | null, authHeader?: string): Promise<Aviso[]> {
     // La clave no guarda el token: solo un hash (las labores dependen del usuario).
     const usuario = authHeader ? createHash('sha256').update(authHeader).digest('hex').slice(0, 16) : '-';
-    const clave = `${loteId ?? 'todos'}|${usuario}`;
+    // DEF-16: la clave lleva el día de Ecuador: un aviso con «N días» calculado antes de medianoche no se sirve después.
+    const hoy = new Date();
+    const clave = `${diaLocal(hoy)}|${loteId ?? 'todos'}|${usuario}`;
     const c = this.panel.get(clave);
     if (c && c.hasta > Date.now()) return c.valor;
-    const valor = calcularAvisos(this.kb.kb, this.datos, this.labores, loteId, authHeader, new Date()).catch((e) => {
+    const valor = calcularAvisos(this.kb.kb, this.datos, this.labores, loteId, authHeader, hoy).catch((e) => {
       this.panel.delete(clave);
       throw e;
     });

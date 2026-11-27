@@ -32,3 +32,5 @@ node scripts/prueba-validaciones.js
 node scripts/prueba-logica.js
 # Fotos de evidencia (v13): backend + ERP simulado (rutas /evidencias del contrato de García).
 node scripts/prueba-evidencias.js
+# Rechazos reales de la base (disparador, CHECK, FK, únicos) → nunca 500 (INC-09). Ronda ERP real, Fase 1.
+node scripts/prueba-disparadores.js "$DB_NAME"

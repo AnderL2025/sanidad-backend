@@ -50,8 +50,21 @@ async function llamar(base, method, ruta, tok, body) {
   verifica('TRATAMIENTO en Sanidad con afectacion_id, tarea_id, insumo_id, dosis y unidad → 201', tr.s === 201 && tr.d?.evento?.id, `${tr.s} ${JSON.stringify(tr.d)?.slice(0, 200)}`);
   const gasto = await llamar(ERP, 'POST', '/tareas/56/insumos', EST, { insumo_id: insumoId, cantidad_usada: 0.1 });
   verifica('Gasto de insumo POST /agronomia/tareas/56/insumos {insumo_id, cantidad_usada} → 2xx', gasto.s >= 200 && gasto.s < 300, `${gasto.s} ${JSON.stringify(gasto.d)}`);
+  // 28/11 (ERP cadbc2f): una labor de Sanidad no se finaliza sin las fotos mínimas de su tipo (Tratamiento = 1).
+  verifica('mis-tareas trae fotos_minimas 1 y fotos_faltantes 1 en la labor 56', t56?.fotos_minimas === 1 && t56?.fotos_faltantes === 1, JSON.stringify({ m: t56?.fotos_minimas, f: t56?.fotos_faltantes }));
+  const sinFoto = await llamar(ERP, 'PATCH', '/tareas/56/estado', EST, { estado: 'FINALIZADA', fecha_finalizacion: new Date().toISOString() });
+  verifica('FINALIZADA sin la foto del tratamiento → 422 {tarea_id, tiene: 0, minimo: 1} (la app lo trata: DEF-18)', sinFoto.s === 422 && sinFoto.d?.tarea_id === 56 && sinFoto.d?.tiene === 0 && sinFoto.d?.minimo === 1, `${sinFoto.s} ${JSON.stringify(sinFoto.d)}`);
+  const sharp = require(process.env.SHARP || 'C:/Users/Ander/Documents/_comparacion/backend-agronomia/node_modules/sharp');
+  const jpg = await sharp({ create: { width: 1200, height: 900, channels: 3, background: { r: 70, g: 120, b: 40 } } }).jpeg({ quality: 80 }).toBuffer();
+  const fd = new FormData();
+  fd.append('uuid', crypto.randomUUID()); fd.append('afectacion_evento_id', String(tr.d?.evento?.id));
+  fd.append('archivo', new Blob([jpg], { type: 'image/jpeg' }), 'foto.jpg');
+  const foto = await fetch(`${ERP}/evidencias`, { method: 'POST', headers: { authorization: `Bearer ${EST}` }, body: fd });
+  verifica('Foto del TRATAMIENTO (afectacion_evento_id = id del evento) → 201', foto.status === 201, `${foto.status}`);
+  const t56b = await llamar(ERP, 'GET', '/tareas/56', EST);
+  verifica('GET /tareas/56: fotos_visibles 1 y fotos_faltantes 0', t56b.d?.fotos_visibles === 1 && t56b.d?.fotos_faltantes === 0, JSON.stringify({ v: t56b.d?.fotos_visibles, f: t56b.d?.fotos_faltantes }));
   const fin = await llamar(ERP, 'PATCH', '/tareas/56/estado', EST, { estado: 'FINALIZADA', fecha_finalizacion: new Date().toISOString() });
-  verifica('PATCH /agronomia/tareas/56/estado FINALIZADA → 200 (el ERP real no exige fotos a las labores de Sanidad)', fin.s === 200, `${fin.s} ${JSON.stringify(fin.d)}`);
+  verifica('PATCH /agronomia/tareas/56/estado FINALIZADA con la foto → 200', fin.s === 200, `${fin.s} ${JSON.stringify(fin.d)}`);
   verifica('La afectación queda «EN_SEGUIMIENTO» en la vista que lee el ERP', (await estado(afect)) === 'EN_SEGUIMIENTO', await estado(afect));
   const ins2 = await llamar(ERP, 'GET', '/insumos', EST);
   const stockDespues = Number((Array.isArray(ins2.d) ? ins2.d : ins2.d?.data ?? []).find((i) => i.id === insumoId)?.stock_actual);

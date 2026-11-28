@@ -2,7 +2,7 @@
 /**
  * Las 12 pruebas de aceptación del contrato «Fotos de evidencia» (García, 23/11 + 24/11) contra el ERP REAL
  * (backend-agronomia de Jenner, rama DEVjenner, puerto 3006) y backend-login real (3001), no el simulador.
- * Ronda «ERP real», Fase 4 (27/11/2026).
+ * Ronda «ERP real», Fase 4 (27/11/2026). Repetida el 28/11 contra backend-agronomia cadbc2f (ERP=… para otro puerto).
  *
  * Entorno: backend-login 3001, ERP real 3006 y mi backend 3007, los dos últimos sobre una COPIA de guanabana_prueba v13.
  * Las fotos de prueba se generan con el sharp del propio ERP (JPEG reales: el ERP rechaza los JPEG falsos con 415).
@@ -235,15 +235,18 @@ const tieneGps = (exif) => !!exif && (exif.includes(Buffer.from([0x88, 0x25])) |
   const af = afs.d?.afectaciones?.find((a) => a.id === ev1);
   const p12a = verifica('API: GET /agronomia/afectaciones trae la detección con su foto en «fotos»', afs.s === 200 && af && af.planta_id === planta1 && (af.fotos || []).some((f) => f.id === f1.d?.id), `${afs.s} ${af ? (af.fotos || []).length : 'sin afectación'}`);
   const pantalla = fs.readFileSync('C:/Users/Ander/Documents/_comparacion/frontend-agronomia/components/afectaciones.tsx', 'utf8');
-  const p12b = verifica('Pantalla: frontend-agronomia (components/afectaciones.tsx) dibuja las fotos de cada afectación/evento', /fotos|miniatura|FotosTarea|<img/i.test(pantalla),
-    'la lista de afectaciones del lote/planta no usa a.fotos ni e.fotos (solo Resultados de Producción muestra fotos)');
+  // Esto solo lee el código. Que la foto se VE en la pantalla se comprueba aparte abriendo frontend-agronomia en un
+  // navegador (28/11: capturas en docs/aceptacion/); este script no puede mirar la pantalla.
+  const p12b = verifica('Código: frontend-agronomia (components/afectaciones.tsx) dibuja a.fotos y e.fotos', /<FotosEvento fotos=\{a\.fotos\}/.test(pantalla) && /<FotosEvento fotos=\{e\.fotos\}/.test(pantalla),
+    'la lista de afectaciones del lote/planta no usa a.fotos ni e.fotos');
   casilla(12, 'La foto de una DETECCION aparece en el historial de la planta del ERP', p12a && p12b,
-    p12a && !p12b ? 'la API la entrega, pero la pantalla del ERP no la muestra: es de Jenner' : '');
+    p12a && !p12b ? 'la API la entrega, pero la pantalla del ERP no la muestra: es de Jenner' : 'API y código; la pantalla se mira aparte en el navegador');
 
   // ── Más reglas del contrato ──
   log('\n## Más reglas del contrato (no son casillas)');
-  const tarea56 = (await erpGet('/mis-tareas', EST)).d?.find?.((t) => t.id === 56);
-  verifica('mis-tareas: la labor de Sanidad (Tratamiento Fitosanitario) trae fotos_minimas = 1 del tipo', tarea56?.fotos_minimas === 1, `llega ${tarea56?.fotos_minimas} (el ERP solo calcula el mínimo de Producción)`);
+  // GET /tareas/56 y no mis-tareas: mis-tareas solo trae labores abiertas y la de aceptación de labores la finaliza.
+  const tarea56 = (await erpGet('/tareas/56', EST)).d;
+  verifica('GET /tareas/56: la labor de Sanidad (Tratamiento Fitosanitario) trae fotos_minimas = 1 del tipo', tarea56?.fotos_minimas === 1, `llega ${tarea56?.fotos_minimas}`);
   const tipos = (await erpGet('/tipos-tarea', EST)).d;
   verifica('GET /tipos-tarea agrega fotos_minimas a cada tipo', Array.isArray(tipos) && tipos.every((t) => 'fotos_minimas' in t), 'no trae el campo');
   const uEv = uuid();

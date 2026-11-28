@@ -57,7 +57,8 @@ export function aplicacionesDelLote(
     }
   }
   const deTareas: Aplicacion[] = tareas
-    .filter((t) => t.estado === 'FINALIZADA' && tipos.has(normalizar(t.tipo)))
+    // DEF-21: las de Producción por su nombre (configurable en frecuencias.json); las de Sanidad por su tipo: gastan insumo.
+    .filter((t) => t.estado === 'FINALIZADA' && (tipos.has(normalizar(t.tipo)) || (t.appRegistro === 'SANIDAD' && t.consumeInsumos === true)))
     .map((t) => ({
       dia: diaLocal(t.fechaFinalizacion ?? t.fechaInicio!),
       origen: 'tarea' as const,

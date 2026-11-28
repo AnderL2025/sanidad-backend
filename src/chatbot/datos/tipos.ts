@@ -57,6 +57,8 @@ export interface TareaHistorial {
   fechaFinalizacion: string | null; // ISO
   observacion: string | null;
   insumos: InsumoUsado[];
+  /** DEF-21: `tipos_tarea.consume_insumos`. Una labor SANIDAD que gasta insumo es un tratamiento, se llame como se llame. */
+  consumeInsumos?: boolean;
 }
 
 export type OrigenTareas = 'erp' | 'bd_solo_lectura' | 'bitacora';

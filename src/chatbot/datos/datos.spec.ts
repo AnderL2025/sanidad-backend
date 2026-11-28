@@ -128,6 +128,17 @@ describe('frecuencias', () => {
     expect(aps.find((a) => a.tareaId === 60)!.objetivo).toBe('Antracnosis'); // viene de la bitácora
     expect(aps.filter((a) => !a.objetivo)).toHaveLength(2); // "Fungicida en plantas enfermas"
   });
+
+  // DEF-21 (28/11/2026): la labor de tratamiento de Sanidad se reconocía solo por su nombre («Tratamiento
+  // Fitosanitario» en reglas/ajustes/frecuencias.json). Ahora cuenta toda labor SANIDAD cuyo tipo gasta insumo.
+  it('una labor de Sanidad que gasta insumo cuenta como aplicación aunque su tipo se llame distinto', () => {
+    const t = (id: number, tipo: string, consumeInsumos: boolean | undefined) => ({
+      id, loteId: 1, tipo, appRegistro: 'SANIDAD', estado: 'FINALIZADA', fechaInicio: '2026-11-0' + id,
+      fechaFinalizacion: `2026-11-0${id}T15:00:00.000Z`, observacion: null, insumos: [], consumeInsumos,
+    });
+    const aps = aplicacionesDelLote([t(1, 'Aplicación de control', true), t(2, 'Inspeccion Fitosanitaria', false), t(3, 'Tratamiento Fitosanitario', undefined)], [], ['Control Fitosanitario'], () => null);
+    expect(aps.map((a) => a.tareaId)).toEqual([1]);
+  });
 });
 
 describe('resúmenes de la bitácora', () => {

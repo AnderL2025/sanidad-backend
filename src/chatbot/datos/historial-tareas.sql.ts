@@ -15,6 +15,7 @@ export class HistorialTareasSql {
     try {
       const filas = await this.ds.query(
         `SELECT t.id, t.lote_id, tt.nombre_tarea AS tipo, tt.app_registro::text AS app_registro, t.estado::text AS estado,
+                tt.consume_insumos,
                 to_char(t.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio, t.fecha_finalizacion, t.observacion
            FROM tareas t JOIN tipos_tarea tt ON tt.id = t.tipo_tarea_id
           WHERE t.lote_id = $1
@@ -41,6 +42,7 @@ export class HistorialTareasSql {
         fechaFinalizacion: f.fecha_finalizacion ? new Date(f.fecha_finalizacion).toISOString() : null,
         observacion: f.observacion,
         insumos: insumos.filter((i: any) => i.tarea_id === f.id).map((i: any) => ({ nombre: i.nombre, cantidad: i.cantidad, unidad: i.unidad })),
+        consumeInsumos: f.consume_insumos === true, // DEF-21
       }));
       return { origen: 'bd_solo_lectura', tareas, aviso: null };
     } catch (e) {

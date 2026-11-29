@@ -5,6 +5,8 @@
  * y FINALIZADA en el ERP → la planta F03C04 de T001-L1 queda «En seguimiento» y el stock baja → SEGUIMIENTO CONTROLADA la
  * deja «Resuelta» → un SEGUIMIENTO sin resultado es rechazado.
  * Ronda «ERP real», Fase 4 (27/11/2026). ESCRIBE en la copia (por las APIs).
+ * 28/11: regla del 422 al finalizar sin fotos, e inspección sin hallazgos (foto del lote con tarea_id; el administrador
+ * planifica una inspección para estudiante9 en la copia).
  * Uso: DB_PASSWORD=… node scripts/aceptacion-labores-erp.js <base copia>
  */
 const fs = require('fs');
@@ -82,6 +84,49 @@ async function llamar(base, method, ruta, tok, body) {
   verifica('… y la deja «RESUELTA»', (await estado(afect)) === 'RESUELTA', await estado(afect));
   const enErp2 = await llamar(ERP, 'GET', `/afectaciones?lote_id=${t56?.lote_id}`, EST);
   verifica('En el ERP sale «Resuelta»', /RESUELTA/.test(enErp2.d?.afectaciones?.find((a) => a.id === afect)?.estado || ''), enErp2.d?.afectaciones?.find((a) => a.id === afect)?.estado);
+  // ── Inspección sin hallazgos (contrato de fotos actualizado el 28/11, respuesta de Jenner a J5) ──
+  // Lo mismo que reprodujo Jenner: inspección sin eventos → pide 1 foto → finalizar 422 → foto del lote con tarea_id
+  // (sin afectacion_evento_id) → 201 → finalizar 200. La labor la crea un administrador por la API del ERP (en la copia).
+  console.log('\n# Inspección sin hallazgos: foto del lote con tarea_id');
+  const ADMIN = await login('admin@demo.guanabana.test');
+  const OTRO = await login('estudiante1@demo.guanabana.test');
+  const me = await llamar(AUTH, 'GET', '/auth/me', EST);
+  const yo = me.d?.id ?? me.d?.usuario?.id;
+  const hoy = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+  const plan = await llamar(ERP, 'POST', '/planificaciones', ADMIN, { titulo: 'Aceptación: inspección sin hallazgos', tipo_tarea_id: 97, lote_id: 1, fecha: hoy, estudiantes: [yo] });
+  verifica('El administrador planifica una «Inspeccion Fitosanitaria» del lote 1 para estudiante9 → 2xx', plan.s >= 200 && plan.s < 300, `${plan.s} ${JSON.stringify(plan.d)?.slice(0, 200)}`);
+  const mis2 = await llamar(ERP, 'GET', '/mis-tareas', EST);
+  const insp = (Array.isArray(mis2.d) ? mis2.d : []).filter((t) => t.tipo_tarea_id === 97 && t.lote_id === 1 && t.estado !== 'FINALIZADA').sort((a, b) => b.id - a.id)[0];
+  verifica('1. Inspección sin eventos en mis-tareas: fotos_minimas 1 y fotos_faltantes 1', insp && insp.fotos_minimas === 1 && insp.fotos_faltantes === 1, JSON.stringify(insp && { id: insp.id, m: insp.fotos_minimas, f: insp.fotos_faltantes }));
+  const tid = insp?.id;
+  const fin1 = await llamar(ERP, 'PATCH', `/tareas/${tid}/estado`, EST, { estado: 'FINALIZADA', fecha_finalizacion: new Date().toISOString() });
+  verifica('2. Finalizar sin foto → 422 {tiene: 0, minimo: 1}', fin1.s === 422 && fin1.d?.tiene === 0 && fin1.d?.minimo === 1, `${fin1.s} ${JSON.stringify(fin1.d)}`);
+  const subirA = async (tok, campos) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(campos)) f.append(k, String(v));
+    f.append('archivo', new Blob([jpg], { type: 'image/jpeg' }), 'lote.jpg');
+    const r = await fetch(`${ERP}/evidencias`, { method: 'POST', headers: { authorization: `Bearer ${tok}` }, body: f });
+    let d = null; try { d = await r.json(); } catch {}
+    return { s: r.status, d };
+  };
+  const ambos = await subirA(EST, { uuid: crypto.randomUUID(), tarea_id: tid, afectacion_evento_id: tr.d?.evento?.id });
+  verifica('No pasa: tarea_id y afectacion_evento_id juntos → 400', ambos.s === 400, `${ambos.s} ${JSON.stringify(ambos.d?.message)}`);
+  const ajena = await subirA(OTRO, { uuid: crypto.randomUUID(), tarea_id: tid });
+  verifica('No pasa: foto del lote con el token de otro estudiante → 403', ajena.s === 403, `${ajena.s} ${JSON.stringify(ajena.d?.message)}`);
+  const lote1 = await subirA(EST, { uuid: crypto.randomUUID(), tarea_id: tid, tomada_en: new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 19) + '-05:00' });
+  verifica('3. Foto del lote con tarea_id (sin afectacion_evento_id) → 201', lote1.s === 201 && lote1.d?.tarea_id === tid && !lote1.d?.afectacion_evento_id, `${lote1.s} ${JSON.stringify(lote1.d)?.slice(0, 200)}`);
+  const t2 = await llamar(ERP, 'GET', `/tareas/${tid}`, EST);
+  verifica('   GET /tareas/:id: fotos_visibles 1 y fotos_faltantes 0', t2.d?.fotos_visibles === 1 && t2.d?.fotos_faltantes === 0, JSON.stringify({ v: t2.d?.fotos_visibles, f: t2.d?.fotos_faltantes }));
+  const mas = [];
+  for (let i = 0; i < 4; i++) mas.push((await subirA(EST, { uuid: crypto.randomUUID(), tarea_id: tid })).s);
+  const sexta = await subirA(EST, { uuid: crypto.randomUUID(), tarea_id: tid });
+  verifica('No pasa: la sexta foto de la misma tarea → 422 (máximo 5 por tarea)', mas.every((c) => c === 201) && sexta.s === 422, `${mas.join(',')} → ${sexta.s} ${JSON.stringify(sexta.d?.message)}`);
+  const fin2 = await llamar(ERP, 'PATCH', `/tareas/${tid}/estado`, EST, { estado: 'FINALIZADA', fecha_finalizacion: new Date().toISOString() });
+  const t3 = await llamar(ERP, 'GET', `/tareas/${tid}`, EST);
+  verifica('4. Finalizar con la foto del lote → 200 y la tarea queda FINALIZADA', fin2.s === 200 && t3.d?.estado === 'FINALIZADA', `${fin2.s} ${t3.d?.estado}`);
+  const enSanidad = await db.query('SELECT count(*)::int AS n FROM fito_afectaciones WHERE tarea_id = $1', [tid]);
+  verifica('La inspección terminó sin ningún evento en fito_afectaciones (todas las plantas sanas)', enSanidad.rows[0].n === 0, `${enSanidad.rows[0].n}`);
+
   let otra = null;
   try { await db.query('BEGIN'); await db.query(`INSERT INTO fito_afectaciones (tipo_evento, afectacion_id, planta_id, lote_id, resultado, registrado_por) VALUES ('SEGUIMIENTO', $1, 9, 1, 'MEJORO', 12)`, [afect]); } catch (e) { otra = e; } finally { await db.query('ROLLBACK'); }
   verifica('Un SEGUIMIENTO de otra planta lo rechaza la base (chk_fito_misma_planta)', otra?.constraint === 'chk_fito_misma_planta', otra?.message);

@@ -87,7 +87,8 @@ function enEspanol(
   ) {
     return 'El cuerpo de la petición no es un JSON válido';
   }
-  if (es(HttpStatus.PAYLOAD_TOO_LARGE))
+  // Solo el texto en inglés de Express/Nest: un mensaje propio en español (p. ej. «La imagen pesa más de 5 MB») se respeta.
+  if (es(HttpStatus.PAYLOAD_TOO_LARGE) && /too large/i.test(message))
     return 'La petición es demasiado grande';
   if (
     es(HttpStatus.NOT_FOUND) &&

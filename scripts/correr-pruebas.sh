@@ -9,6 +9,8 @@ export PGPASSWORD="$DB_PASSWORD" DB_HOST=localhost DB_PORT=5432 DB_USERNAME=post
 export PORT=3007 AUTH_URL=http://localhost:3101 ERP_URL=http://localhost:3106/agronomia
 # La batería de validaciones hace ~250 escrituras seguidas con el mismo usuario; la de seguridad comprueba este mismo límite.
 export LIMITE_ESCRITURAS_POR_MINUTO=400
+# Imágenes del catálogo en una carpeta desechable (prueba-imagen-catalogo.js comprueba que no queden huérfanos).
+export CATALOGO_UPLOADS_DIR="$(mktemp -d)/catalogo"
 if curl -s localhost:3007/api/v1/health >/dev/null 2>&1; then echo "El puerto 3007 ya está ocupado: cierra tu backend antes de correr las pruebas"; exit 1; fi
 psql -h localhost -U postgres -qc "DROP DATABASE IF EXISTS $DB_NAME WITH (FORCE)"
 # La copia rápida exige que nadie esté conectado (por ejemplo pgAdmin); si no se puede, pg_dump solo lee la base original.
@@ -34,3 +36,5 @@ node scripts/prueba-logica.js
 node scripts/prueba-evidencias.js
 # Rechazos reales de la base (disparador, CHECK, FK, únicos) → nunca 500 (INC-09). Ronda ERP real, Fase 1.
 node scripts/prueba-disparadores.js "$DB_NAME"
+# Imagen oficial de la ficha del catálogo: subir, ver, reemplazar, quitar (docente u3 / estudiante u12) y sin huérfanos.
+node scripts/prueba-imagen-catalogo.js

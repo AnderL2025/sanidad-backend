@@ -49,6 +49,8 @@ export const envValidationSchema = Joi.object({
   LOG_LEVEL: Joi.string().valid('error', 'warn', 'log', 'debug', 'verbose').default('log'),
   // TEMPORAL: lotes y plantas desde Sanidad mientras no haya ERP (src/modo-prueba). false = esas rutas responden 404.
   MODO_PRUEBA_LOTES: Joi.string().valid('true', 'false').default('true'),
+  // Carpeta de las imágenes oficiales del catálogo (por defecto ./uploads/catalogo). Hay que respaldarla.
+  CATALOGO_UPLOADS_DIR: Joi.string().allow('').optional(),
   // Escrituras por usuario por minuto (0 = sin límite).
   LIMITE_ESCRITURAS_POR_MINUTO: Joi.number().integer().min(0).max(100000).allow('').optional(),
 });

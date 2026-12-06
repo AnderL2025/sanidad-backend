@@ -11,6 +11,11 @@ export const envValidationSchema = Joi.object({
   // Conexiones del pool y tiempo máximo de una consulta (ms).
   DB_POOL_MAX: Joi.number().integer().min(1).max(100).default(10),
   DB_STATEMENT_TIMEOUT_MS: Joi.number().integer().min(1000).max(600000).default(15000),
+  // DEPLOY-01: SSL para la base en la nube. DB_SSL_CA = ruta al certificado de la autoridad (cifra y verifica).
+  // DB_SSL_VERIFICAR=false cifra sin comprobar la identidad del servidor: solo como apaño para empezar.
+  DB_SSL: Joi.boolean().default(false),
+  DB_SSL_CA: Joi.string().allow('').optional(),
+  DB_SSL_VERIFICAR: Joi.boolean().default(true),
   // backend-login (valida la sesión con GET {AUTH_URL}/auth/me)
   AUTH_URL: Joi.string().uri().required(),
   // ERP agronómico, incluye el prefijo: http://<IP>:3006/agronomia

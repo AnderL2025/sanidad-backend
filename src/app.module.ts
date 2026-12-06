@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { envValidationSchema } from './config/env.validation';
+import { opcionesBaseDeDatos } from './config/base-datos.config';
 import { FitosanitarioModule } from './fitosanitario/fitosanitario.module';
 import { ChatbotModule } from './chatbot/chatbot.module';
 import { HealthModule } from './health/health.module';
@@ -21,24 +22,8 @@ import { ModoPruebaModule } from './modo-prueba/modo-prueba.module'; // TEMPORAL
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        type: 'postgres',
-        host: configService.get<string>('DB_HOST'),
-        port: configService.get<number>('DB_PORT'),
-        username: configService.get<string>('DB_USERNAME'),
-        password: configService.get<string>('DB_PASSWORD'),
-        database: configService.get<string>('DB_NAME'),
-        autoLoadEntities: true,
-        synchronize: false,
-        // Pool dimensionado y sin fugas (Fase 6 del chatbot): conexiones ociosas se cierran; no se espera eternamente.
-        extra: {
-          max: Number(configService.get<string>('DB_POOL_MAX') ?? 10),
-          idleTimeoutMillis: 30_000,
-          connectionTimeoutMillis: 5_000,
-          // Ninguna consulta puede quedarse colgada con una conexión del pool (la más pesada de hoy tarda < 5 ms).
-          statement_timeout: Number(configService.get<string>('DB_STATEMENT_TIMEOUT_MS') ?? 15_000),
-        },
-      }),
+      // DEPLOY-01: pool, tiempos y SSL desde el entorno (src/config/base-datos.config.ts).
+      useFactory: (configService: ConfigService) => opcionesBaseDeDatos((k) => configService.get(k)),
     }),
     FitosanitarioModule,
     ChatbotModule,

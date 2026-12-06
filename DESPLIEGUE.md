@@ -49,6 +49,24 @@ Las que conviene fijar en producción:
 
 El resto está explicado línea por línea en `.env.example`.
 
+### 3.1 Base de datos en la nube (DigitalOcean)
+
+El grupo usa una base administrada de DigitalOcean. El plan admite **~22 conexiones en total** entre los siete
+backends y la base **exige SSL**. Reparto acordado: login 2 · estudiantes 2 · agronomía 3 · producción 3 ·
+**fitosanitario 2** · monitoreo ambiental 2 · el que falta 2.
+
+| Variable | En local | En la nube |
+|---|---|---|
+| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | los de tu PC | los del panel de DigitalOcean (Connection details) |
+| `DB_POOL_MAX` | `10` | **`2`** (lo acordado; más conexiones le quitan cupo a otro módulo) |
+| `DB_SSL` | `false` | **`true`** |
+| `DB_SSL_CA` | vacío | ruta al `ca-certificate.crt` que se descarga del panel (p. ej. `/opt/fitosanitario-backend/certs/ca-certificate.crt`) |
+| `DB_SSL_VERIFICAR` | `true` | `true`. Solo `false` como **apaño** si aún no tienes el certificado: cifra pero no comprueba que respondió la base de verdad |
+
+El certificado **no va en git** (va en el servidor, fuera del repo o en una carpeta ignorada). Si `DB_SSL_CA` apunta
+a un archivo que no existe, el backend no arranca y dice la ruta. Comprobar: `curl …/api/v1/health` →
+`"database":{"status":"up"}`.
+
 ## 4. Base de datos
 
 La base es del ERP. Sanidad solo agrega lo suyo, con scripts **idempotentes** (se pueden correr varias veces; se probó
@@ -125,6 +143,17 @@ flutter build apk --release --dart-define=API_HOST=<IP del servidor> --dart-defi
 # o con direcciones completas (https, proxy):
 flutter build apk --release --dart-define=SANIDAD_URL=https://.../api/v1 --dart-define=LOGIN_URL=https://... --dart-define=ERP_URL=https://.../agronomia
 ```
+
+**El APK para el servidor de la nube** (los tres backends en el mismo servidor, con los puertos de siempre 3001,
+3006 y 3007 abiertos en el firewall). Cambia `<IP pública del servidor>` por la del droplet (sin `http://` ni puerto):
+
+```bash
+flutter build apk --release --dart-define=API_HOST=<IP pública del servidor> --dart-define=LOTES_DE_SANIDAD=false
+```
+
+Si los backends quedan en servidores o puertos distintos, o detrás de un dominio con https, usa las tres direcciones
+completas (`SANIDAD_URL`, `LOGIN_URL`, `ERP_URL`) del bloque anterior en vez de `API_HOST`. Antes de repartir el APK,
+instálalo en un teléfono **con datos móviles (sin el wifi de la PC)** e inicia sesión: si entra, apunta bien.
 
 El archivo queda en `build/app/outputs/flutter-apk/app-release.apk`. `LOTES_DE_SANIDAD=false` solo cuando el ERP real
 esté funcionando (si no, la app no encuentra lotes). La app usa HTTP sin cifrar en la red de la granja

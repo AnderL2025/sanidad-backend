@@ -4,3 +4,7 @@ dist/
 *.log
 backend-login-master/
 uploads/
+# Certificado de la base en la nube (DB_SSL_CA): se deja en el servidor, no en git.
+certs/
+*.crt
+*.pem

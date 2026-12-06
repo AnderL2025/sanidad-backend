@@ -174,7 +174,7 @@ const ahora = () => new Date().toISOString();
   const fugas = [];
   // Evento de una afectación anulada (antes: 500 del disparador, INC-09).
   const a = await api('POST', '/fitosanitario/afectaciones', 'u12', det({ tarea_id: undefined }));
-  const t = await api('POST', `/fitosanitario/afectaciones/${a.d.id}/seguimientos`, 'u12', { tarea_id: 39, resultado: 'SIN_CAMBIOS', fecha: ahora() });
+  const t = await api('POST', `/fitosanitario/afectaciones/${a.d.id}/seguimientos`, 'u12', { tarea_id: 39, resultado: 'DESCARTADA', fecha: ahora() }); // DEF-23: sin tratamiento solo DESCARTADA
   const segId = t.d?.eventos?.find((e) => e.tipo_evento === 'SEGUIMIENTO')?.id;
   await api('PATCH', `/fitosanitario/eventos/${a.d.id}/estado`, 'u3', { estado: 'ANULADO', motivo: 'prueba INC-09' });
   const inc09 = await api('PATCH', `/fitosanitario/eventos/${segId}/estado`, 'u3', { estado: 'VALIDADO' });

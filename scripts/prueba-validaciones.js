@@ -61,6 +61,8 @@ async function campo(titulo, casos, enviar) {
   const trat = () => ({ tarea_id: 56, insumo_id: 4, dosis: 1.5, dosis_unidad: 'L', fecha: dias(0.01), id_cliente: uuid() });
   const postTrat = (k) => (v) => api('POST', `/fitosanitario/afectaciones/${afTrat}/tratamientos`, EST, conCampo(trat(), k, v));
   const afSeg = await nuevaAfectacion();
+  // DEF-23: un seguimiento que no sea DESCARTADA exige un tratamiento previo.
+  await api('POST', `/fitosanitario/afectaciones/${afSeg}/tratamientos`, EST, trat());
   const seg = () => ({ tarea_id: 39, resultado: 'MEJORO', fecha: dias(0.01), id_cliente: uuid() });
   const postSeg = (k) => (v) => api('POST', `/fitosanitario/afectaciones/${afSeg}/seguimientos`, EST, conCampo(seg(), k, v));
 

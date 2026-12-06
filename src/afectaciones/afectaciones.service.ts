@@ -98,6 +98,20 @@ export class AfectacionesService {
 
     const ev = await this.guardar(claves, async (m) => {
       await this.bloquearActiva(m, afectacionId);
+      // DEF-23: la vista pasa a EN_SEGUIMIENTO con cualquier evento posterior a la detección. Un seguimiento sobre algo
+      // nunca tratado la sacaba de «Por tratar» sin que nadie la tratara. Solo «Descartada» (falsa alarma) cierra sin
+      // tratamiento. Va después del bloqueo: un tratamiento anulado a la vez no se cuela. No se toca la vista compartida.
+      if (dto.resultado !== 'DESCARTADA') {
+        const t = await m.query(
+          `SELECT count(*)::int AS n FROM fito_afectaciones WHERE afectacion_id = $1 AND tipo_evento = 'TRATAMIENTO' AND estado <> 'ANULADO'`,
+          [afectacionId],
+        );
+        if (!Number(t[0]?.n)) {
+          throw new ConflictException(
+            'Esta afectación todavía no tiene un tratamiento: primero registra el tratamiento. Si fue una falsa alarma, registra la reinspección como «Descartada».',
+          );
+        }
+      }
       const e = await this.insertar(m, {
         tipoEvento: 'SEGUIMIENTO', afectacionId, plantaId: det.planta_id, loteId: det.lote_id,
         severidad: dto.severidad ?? null, resultado: dto.resultado, fecha, tareaId: dto.tarea_id,

@@ -141,6 +141,14 @@ const hace = (h) => new Date(Date.now() - h * 3600e3).toISOString();
     const r = await api('POST', `/fitosanitario/afectaciones/${d.d.id}/seguimientos`, EST, { tarea_id: 39, resultado: 'DESCARTADA', fecha: hace(3) });
     assert.equal(r.d.estado, 'RESUELTA'); assert.equal(r.d.tratamientos, 0);
   });
+  await t('DEF-23: MEJORO/SIN_CAMBIOS/EMPEORO/CONTROLADA sin tratamiento → 409 y sigue ABIERTA', async () => {
+    const d = await api('POST', '/fitosanitario/afectaciones', EST, { planta_id: P + 5, catalogo_id: perforador, severidad: 'LEVE', fecha: hace(4) });
+    for (const resultado of ['MEJORO', 'SIN_CAMBIOS', 'EMPEORO', 'CONTROLADA']) {
+      const r = await api('POST', `/fitosanitario/afectaciones/${d.d.id}/seguimientos`, EST, { tarea_id: 39, resultado, fecha: hace(3) });
+      assert.equal(r.s, 409, `${resultado}: ${r.s}`); assert.match(r.d.message, /primero registra el tratamiento/);
+    }
+    assert.equal((await api('GET', `/fitosanitario/afectaciones/${d.d.id}`, EST)).d.estado, 'ABIERTA');
+  });
 
   console.log('\nConsulta');
   await t('afectaciones-abiertas de una planta', async () => {
@@ -172,7 +180,8 @@ const hace = (h) => new Date(Date.now() - h * 3600e3).toISOString();
 
   console.log('\nValidar / anular');
   det2 = (await api('POST', '/fitosanitario/afectaciones', EST, { planta_id: P + 4, catalogo_id: antracnosis, severidad: 'SEVERA', fecha: hace(5) })).d;
-  const seg = (await api('POST', `/fitosanitario/afectaciones/${det2.id}/seguimientos`, EST, { tarea_id: 39, resultado: 'EMPEORO', fecha: hace(4) })).d;
+  // DEF-23: sin tratamiento el único seguimiento posible es DESCARTADA (antes era EMPEORO).
+  const seg = (await api('POST', `/fitosanitario/afectaciones/${det2.id}/seguimientos`, EST, { tarea_id: 39, resultado: 'DESCARTADA', fecha: hace(4) })).d;
   const segId = seg.eventos[0].id;
   await t('el estudiante no puede validar ni anular (403)', async () =>
     assert.equal((await api('PATCH', `/fitosanitario/eventos/${segId}/estado`, EST, { estado: 'VALIDADO' })).s, 403));
@@ -246,7 +255,8 @@ const hace = (h) => new Date(Date.now() - h * 3600e3).toISOString();
   await t('un evento de un día anterior a la detección se rechaza; el mismo día no', async () => {
     const d = (await api('POST', '/fitosanitario/afectaciones', EST, { planta_id: 21, catalogo_id: antracnosis, severidad: 'LEVE', fecha: ahora() })).d;
     assert.equal((await api('POST', `/fitosanitario/afectaciones/${d.id}/tratamientos`, EST, { tarea_id: 56, insumo_id: 5, dosis: 1, dosis_unidad: 'g/L', fecha: hace(72) })).s, 400);
-    assert.equal((await api('POST', `/fitosanitario/afectaciones/${d.id}/seguimientos`, EST, { tarea_id: 39, resultado: 'MEJORO', fecha: hace(0.01) })).s, 201);
+    // DEF-23: sin tratamiento solo DESCARTADA (lo que se prueba aquí es la fecha del mismo día).
+    assert.equal((await api('POST', `/fitosanitario/afectaciones/${d.id}/seguimientos`, EST, { tarea_id: 39, resultado: 'DESCARTADA', fecha: hace(0.01) })).s, 201);
   });
   await t('envíos simultáneos con el mismo id_cliente crean un solo registro', async () => {
     const id = '3f2b1c9e-7a44-4e1f-9d21-1a2b3c4d5e6f';

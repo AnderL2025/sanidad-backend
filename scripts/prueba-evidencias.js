@@ -9,7 +9,7 @@ const { Client } = require('pg');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const BASE = process.env.BASE || 'http://localhost:3007/api/v1';
+const BASE = process.env.BASE || 'http://localhost:3010/api/v1';
 const ERP = process.env.ERP || 'http://localhost:3106/agronomia';
 const salida = process.argv.includes('--salida') ? process.argv[process.argv.indexOf('--salida') + 1] : null;
 const EST = 'u12', OTRO = 'u4', ALIM = 'u14', DOC = 'u3';

@@ -6,12 +6,12 @@ cd "$(dirname "$0")/.."
 export DB_PASSWORD="${DB_PASSWORD:?define DB_PASSWORD}"
 BASE_DB="${BASE_DB:-guanabana_prueba}"; export DB_NAME="sanidad_prueba_tmp"
 export PGPASSWORD="$DB_PASSWORD" DB_HOST=localhost DB_PORT=5432 DB_USERNAME=postgres
-export PORT=3007 AUTH_URL=http://localhost:3101 ERP_URL=http://localhost:3106/agronomia
+export PORT=3010 AUTH_URL=http://localhost:3101 ERP_URL=http://localhost:3106/agronomia
 # La batería de validaciones hace ~250 escrituras seguidas con el mismo usuario; la de seguridad comprueba este mismo límite.
 export LIMITE_ESCRITURAS_POR_MINUTO=400
 # Imágenes del catálogo en una carpeta desechable (prueba-imagen-catalogo.js comprueba que no queden huérfanos).
 export CATALOGO_UPLOADS_DIR="$(mktemp -d)/catalogo"
-if curl -s localhost:3007/api/v1/health >/dev/null 2>&1; then echo "El puerto 3007 ya está ocupado: cierra tu backend antes de correr las pruebas"; exit 1; fi
+if curl -s localhost:3010/api/v1/health >/dev/null 2>&1; then echo "El puerto 3010 ya está ocupado: cierra tu backend antes de correr las pruebas"; exit 1; fi
 psql -h localhost -U postgres -qc "DROP DATABASE IF EXISTS $DB_NAME WITH (FORCE)"
 # La copia rápida exige que nadie esté conectado (por ejemplo pgAdmin); si no se puede, pg_dump solo lee la base original.
 if ! psql -h localhost -U postgres -qc "CREATE DATABASE $DB_NAME TEMPLATE $BASE_DB" 2>/dev/null; then
@@ -24,7 +24,7 @@ AUTH_URL=http://localhost:3101 PUERTO=3106 node scripts/erp-simulado.js & ERP=$!
 rm -rf dist && yarn -s build >/dev/null
 node dist/main.js > /tmp/sanidad-prueba.log 2>&1 & API=$! # en línea propia: así kill alcanza a node
 trap 'kill $MOCK $ERP $API 2>/dev/null || true; psql -h localhost -U postgres -qc "DROP DATABASE IF EXISTS $DB_NAME WITH (FORCE)" || true' EXIT
-for i in $(seq 1 40); do curl -sf localhost:3007/api/v1/health >/dev/null 2>&1 && break; sleep 1; done
+for i in $(seq 1 40); do curl -sf localhost:3010/api/v1/health >/dev/null 2>&1 && break; sleep 1; done
 node scripts/prueba-contrato.js
 # Seguridad (matriz de autorización, sesión, inyección, fugas y límite de escrituras): después del contrato.
 node scripts/prueba-seguridad.js

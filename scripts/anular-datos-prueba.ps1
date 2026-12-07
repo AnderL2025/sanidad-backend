@@ -20,7 +20,7 @@ param(
   [int]$UsuarioId = 12,
   [string]$Correo = 'docente2@demo.guanabana.test',
   [string]$Motivo = 'Datos de prueba',
-  [string]$Sanidad = 'http://localhost:3007/api/v1',
+  [string]$Sanidad = 'http://localhost:3010/api/v1',
   [string]$Login = 'http://localhost:3001'
 )
 $ErrorActionPreference = 'Stop'

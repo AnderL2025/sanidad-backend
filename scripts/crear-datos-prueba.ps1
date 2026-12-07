@@ -25,7 +25,7 @@ param(
   [string]$ClaveCifrada = '',   # archivo con la clave cifrada por Windows (opcional)
   [switch]$Confirmado,          # no preguntar SI (solo si ya se revisó la lista)
   [switch]$SoloRevisar,         # muestra lo que crearía y sale sin crear nada
-  [string]$Sanidad = 'http://localhost:3007/api/v1',
+  [string]$Sanidad = 'http://localhost:3010/api/v1',
   [string]$Login = 'http://localhost:3001',
   [string]$Erp = 'http://localhost:3006/agronomia'
 )

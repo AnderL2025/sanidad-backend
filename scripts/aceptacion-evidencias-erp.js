@@ -4,7 +4,7 @@
  * (backend-agronomia de Jenner, rama DEVjenner, puerto 3006) y backend-login real (3001), no el simulador.
  * Ronda «ERP real», Fase 4 (27/11/2026). Repetida el 28/11 contra backend-agronomia cadbc2f (ERP=… para otro puerto).
  *
- * Entorno: backend-login 3001, ERP real 3006 y mi backend 3007, los dos últimos sobre una COPIA de guanabana_prueba v13.
+ * Entorno: backend-login 3001, ERP real 3006 y mi backend 3010, los dos últimos sobre una COPIA de guanabana_prueba v13.
  * Las fotos de prueba se generan con el sharp del propio ERP (JPEG reales: el ERP rechaza los JPEG falsos con 415).
  * ESCRIBE en la copia (eventos y fotos, siempre por las APIs). No escribe nunca en evidencias_foto directamente.
  *
@@ -14,7 +14,7 @@
  */
 const fs = require('fs');
 const { Client } = require('pg');
-const BASE = process.env.BASE || 'http://localhost:3007/api/v1';
+const BASE = process.env.BASE || 'http://localhost:3010/api/v1';
 const ERP = process.env.ERP || 'http://localhost:3006/agronomia';
 const AUTH = process.env.AUTH || 'http://localhost:3001';
 const DB_NAME = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : process.env.DB_NAME;

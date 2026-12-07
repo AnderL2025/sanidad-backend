@@ -5,7 +5,7 @@
  */
 const { Client } = require('pg');
 const fs = require('fs');
-const BASE = process.env.BASE || 'http://localhost:3007/api/v1';
+const BASE = process.env.BASE || 'http://localhost:3010/api/v1';
 const salida = process.argv.includes('--salida') ? process.argv[process.argv.indexOf('--salida') + 1] : null;
 // Solo estudiante9 tiene labores de tratamiento (56) e inspección (39) en el lote 1: la «segunda persona» que trata a la vez
 // es otro teléfono del mismo estudiante. El bloqueo es por afectación, no por usuario. Los docentes sí son dos.

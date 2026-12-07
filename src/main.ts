@@ -12,7 +12,7 @@ async function bootstrap() {
   // Cierre ordenado: al detener el servidor se cierran el pool de la BD y las conexiones abiertas.
   app.enableShutdownHooks();
 
-  const port = process.env.PORT || 3007;
+  const port = process.env.PORT || 3010;
   await app.listen(port, '0.0.0.0');
   Logger.log(`API corriendo en puerto ${port}`, 'Bootstrap');
 }

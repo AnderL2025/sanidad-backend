@@ -6,7 +6,7 @@
  */
 const { Client } = require('pg');
 const fs = require('fs');
-const BASE = process.env.BASE || 'http://localhost:3007/api/v1';
+const BASE = process.env.BASE || 'http://localhost:3010/api/v1';
 const salida = process.argv.includes('--salida') ? process.argv[process.argv.indexOf('--salida') + 1] : null;
 const EST = 'Bearer u12', DOC = 'Bearer u3';
 const lineas = [];

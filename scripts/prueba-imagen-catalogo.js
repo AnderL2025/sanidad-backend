@@ -7,7 +7,7 @@
  * imagen_url y deja su rastro en `auditoria`. Aun así, córrelo contra una copia desechable de la base.
  *
  * Variables:
- *   BASE                  http://localhost:3007/api/v1
+ *   BASE                  http://localhost:3010/api/v1
  *   TOKEN_DOCENTE         por defecto u3  (token del login simulado, scripts/mock-servicios.js)
  *   TOKEN_ESTUDIANTE      por defecto u12
  *   CATALOGO_UPLOADS_DIR  la MISMA carpeta que usa el backend (para buscar huérfanos)
@@ -16,7 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const BASE = process.env.BASE || 'http://localhost:3007/api/v1';
+const BASE = process.env.BASE || 'http://localhost:3010/api/v1';
 const ORIGEN = new URL(BASE).origin;
 const DOC = process.env.TOKEN_DOCENTE || 'u3';
 const EST = process.env.TOKEN_ESTUDIANTE || 'u12';

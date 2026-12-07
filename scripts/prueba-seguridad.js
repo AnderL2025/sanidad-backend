@@ -1,7 +1,7 @@
 /**
  * Pruebas de seguridad del backend de Sanidad (certificación final, Fase 2).
  * Requiere el mismo entorno que la suite de contrato: COPIA DESECHABLE de guanabana_prueba, scripts/mock-servicios.js
- * (login simulado en 3101), scripts/erp-simulado.js (3106) y el backend en BASE (3007). ESCRIBE en la BD de prueba.
+ * (login simulado en 3101), scripts/erp-simulado.js (3106) y el backend en BASE (3010). ESCRIBE en la BD de prueba.
  *
  * Tokens del login simulado: u<id> = usuario real de la copia; "nada" = autenticado sin permisos de Sanidad;
  * "boom" = login caído. Uso:  DB_PASSWORD=... DB_NAME=<copia> node scripts/prueba-seguridad.js [--salida archivo.md]
@@ -9,7 +9,7 @@
  */
 const { Client } = require('pg');
 const fs = require('fs');
-const BASE = process.env.BASE || 'http://localhost:3007/api/v1';
+const BASE = process.env.BASE || 'http://localhost:3010/api/v1';
 const salida = process.argv.includes('--salida') ? process.argv[process.argv.indexOf('--salida') + 1] : null;
 
 const ROLES = {

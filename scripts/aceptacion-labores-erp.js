@@ -11,7 +11,7 @@
  */
 const fs = require('fs');
 const { Client } = require('pg');
-const BASE = process.env.BASE || 'http://localhost:3007/api/v1';
+const BASE = process.env.BASE || 'http://localhost:3010/api/v1';
 const ERP = process.env.ERP || 'http://localhost:3006/agronomia';
 const AUTH = process.env.AUTH || 'http://localhost:3001';
 const DB_NAME = process.argv[2] || process.env.DB_NAME;

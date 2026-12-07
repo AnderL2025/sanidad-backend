@@ -9,9 +9,12 @@ conoce el proyecto. Si algo de aquí no coincide con lo que ves, para y avisa: n
 |---|---|---|---|
 | Login (`backend-login`) | 3001 | Freddy | inicia sesión y responde `GET /auth/me`; Sanidad valida **cada** petición contra él |
 | ERP agronómico | 3006 (`/agronomia`) | García | tareas («labores»), lotes, plantas, insumos y stock |
-| **Backend de Sanidad** (este repo) | 3007 (`/api/v1`) | Anderson | bitácora fitosanitaria (`fito_afectaciones`), catálogo (`fito_catalogo`) y Anona |
+| **Backend de Sanidad** (este repo) | **3010** (`/api/v1`) | Anderson | bitácora fitosanitaria (`fito_afectaciones`), catálogo (`fito_catalogo`) y Anona |
 | PostgreSQL | 5432 | compartida | una sola base para todos (`guanabana_prueba`) |
 | App Sanidad (Flutter) | — | Anderson | habla con los tres servidores |
+
+**Puerto del backend: 3010**, tomado de la variable `PORT` del `.env` (3010 si no se define). El 3007 quedó descartado
+porque en el reparto de puertos del grupo es de `frontend-postcosecha`.
 
 Sanidad **no** crea tareas, lotes ni plantas, y **no** escribe en tablas de otros módulos (solo `fito_afectaciones`,
 `fito_catalogo` y filas nuevas en `auditoria`).
@@ -45,7 +48,7 @@ Las que conviene fijar en producción:
 | `LLM_PROVIDER` / `LLM_API_KEY` | `groq` / la clave | sin clave, Anona responde con su redactor propio (`mock`) |
 | `LOG_LEVEL` | `log` | `warn` si los registros son demasiados |
 | `LIMITE_ESCRITURAS_POR_MINUTO` | `120` | por usuario |
-| `DB_POOL_MAX`, `DB_STATEMENT_TIMEOUT_MS` | `10`, `15000` | conexiones y tiempo máximo de una consulta |
+| `DB_POOL_MAX`, `DB_STATEMENT_TIMEOUT_MS` | `2`, `15000` | conexiones (2 es lo acordado en la nube, §3.1) y tiempo máximo de una consulta |
 
 El resto está explicado línea por línea en `.env.example`.
 
@@ -97,7 +100,7 @@ yarn build                     # genera dist/main.js
 node dist/main.js              # o: yarn start:prod
 ```
 
-Debe aparecer `API corriendo en puerto 3007`. Para que siga corriendo al cerrar la sesión y arranque con el equipo:
+Debe aparecer `API corriendo en puerto 3010`. Para que siga corriendo al cerrar la sesión y arranque con el equipo:
 
 - Linux (systemd), `/etc/systemd/system/sanidad.service`:
   ```ini
@@ -121,9 +124,9 @@ de conocimientos viven en memoria (detalle en `RENDIMIENTO_CIERRE.md` §4, fuera
 ## 6. Comprobar que quedó bien
 
 ```bash
-curl http://<servidor>:3007/api/v1/health
+curl http://<servidor>:3010/api/v1/health
 # {"status":"ok","info":{"database":{"status":"up"}}, ...}   ← está vivo y habla con la base
-curl -H "Authorization: Bearer <token de un usuario>" http://<servidor>:3007/api/v1/fitosanitario/resumen
+curl -H "Authorization: Bearer <token de un usuario>" http://<servidor>:3010/api/v1/fitosanitario/resumen
 # 200 con {"lotes":[...]}                                    ← el login responde y los permisos están bien
 ```
 
@@ -145,7 +148,7 @@ flutter build apk --release --dart-define=SANIDAD_URL=https://.../api/v1 --dart-
 ```
 
 **El APK para el servidor de la nube** (los tres backends en el mismo servidor, con los puertos de siempre 3001,
-3006 y 3007 abiertos en el firewall). Cambia `<IP pública del servidor>` por la del droplet (sin `http://` ni puerto):
+3006 y 3010 abiertos en el firewall). Cambia `<IP pública del servidor>` por la del droplet (sin `http://` ni puerto):
 
 ```bash
 flutter build apk --release --dart-define=API_HOST=<IP pública del servidor> --dart-define=LOTES_DE_SANIDAD=false
@@ -186,7 +189,7 @@ registrado después del respaldo.
 |---|---|---|
 | El servidor se cierra al arrancar con `Config validation error: X` | falta la variable X o tiene un valor no válido | corregir `.env` |
 | `Sanidad no pudo arrancar: ... ECONNREFUSED 5432` | PostgreSQL apagado o datos de conexión mal | revisar la base y `DB_*` |
-| `EADDRINUSE :3007` | ya hay otro proceso en el puerto | detener el otro o cambiar `PORT` |
+| `EADDRINUSE :3010` | ya hay otro proceso en el puerto | detener el otro o cambiar `PORT` |
 | Todo responde 503 «El servicio de autenticación no responde» | el login está caído | levantar el login; Sanidad no funciona sin él |
 | Registrar da 403 a los estudiantes | no tienen `FITO_REGISTRAR` | ver §4 (permisos) |
 | Registrar da 400 «La labor … no existe o no es tuya» | la labor es de otro usuario o el ERP no la devuelve | revisar la tarea en el ERP |

@@ -1,11 +1,11 @@
 /**
  * Prueba de extremo a extremo del backend de Sanidad contra el contrato del ERP.
- * Requiere: BD (copia de guanabana_prueba), scripts/mock-servicios.js y el backend en BASE (3007).
+ * Requiere: BD (copia de guanabana_prueba), scripts/mock-servicios.js y el backend en BASE (3010).
  * Los datos que crea quedan en la BD de prueba, por eso scripts/correr-pruebas.sh usa una copia desechable.
  */
 const assert = require('assert');
 const { Client } = require('pg');
-const BASE = process.env.BASE || 'http://localhost:3007/api/v1';
+const BASE = process.env.BASE || 'http://localhost:3010/api/v1';
 const EST = 'u12'; // estudiante9 (dueño de las tareas 39 y 56)
 const EST2 = 'u4'; // otro estudiante (no es dueño de esas tareas)
 const DOC = 'u3'; // docente2

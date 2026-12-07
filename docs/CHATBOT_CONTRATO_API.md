@@ -6,7 +6,7 @@ La asistente se llama **Anona** (por *Annona muricata*, la guanábana); su nombr
 Servicio del backend de Sanidad (`fitosanitario-backend`, NestJS). Lo usan la app móvil y la pantalla web.
 La lógica del chatbot está solo aquí: los clientes envían la pregunta y muestran la respuesta.
 
-- Base: `http://<servidor>:3007/api/v1`
+- Base: `http://<servidor>:3010/api/v1`
 - Formato: JSON en UTF-8.
 - El chatbot **solo consulta**: no registra, anula ni crea tareas. Puede *sugerir* (por ejemplo revisar una frecuencia de
   fumigación) y el docente lo planifica en el ERP.
@@ -165,7 +165,7 @@ redactada por el sistema con los mismos datos, y el motivo queda solo en el log 
 ### Ejemplo con curl
 
 ```bash
-curl -X POST http://localhost:3007/api/v1/chatbot/preguntas \
+curl -X POST http://localhost:3010/api/v1/chatbot/preguntas \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"mensaje":"¿Qué es la antracnosis?"}'
 ```

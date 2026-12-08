@@ -111,6 +111,20 @@ export class AfectacionesService {
             'Esta afectación todavía no tiene un tratamiento: primero registra el tratamiento. Si fue una falsa alarma, registra la reinspección como «Descartada».',
           );
         }
+        // DEF-29 (pruebas en teléfono del 07/12): no basta con que exista un tratamiento, tiene que ser anterior o del
+        // mismo día que la reinspección. Una reinspección guardada sin conexión sobre algo sin tratar se aceptó horas
+        // después, al registrarse el tratamiento, y el historial mostró una mejora observada antes de tratar. El mismo
+        // día vale aunque la hora sea posterior (caso normal en campo); el día se cuenta en hora de Ecuador.
+        const previos = await m.query(
+          `SELECT count(*)::int AS n FROM fito_afectaciones WHERE afectacion_id = $1 AND tipo_evento = 'TRATAMIENTO' AND estado <> 'ANULADO'
+             AND (fecha AT TIME ZONE 'America/Guayaquil')::date <= ($2::timestamptz AT TIME ZONE 'America/Guayaquil')::date`,
+          [afectacionId, fecha],
+        );
+        if (!Number(previos[0]?.n)) {
+          throw new ConflictException(
+            'La reinspección es anterior al tratamiento de esta afectación: una reinspección observa el efecto de un tratamiento ya aplicado. Regístrala con una fecha posterior (o del mismo día) al tratamiento.',
+          );
+        }
       }
       const e = await this.insertar(m, {
         tipoEvento: 'SEGUIMIENTO', afectacionId, plantaId: det.planta_id, loteId: det.lote_id,

@@ -1,4 +1,4 @@
-import { normalizar } from '../conocimiento/texto';
+import { esVacia, normalizar } from '../conocimiento/texto';
 import { Turno } from './conversacion';
 
 /**
@@ -60,4 +60,63 @@ export function preguntaDelPorQue(historial: Turno[], entidad: string | null): s
   if (/rango configurado|lo ideal/.test(u)) return '¿Cuál es el rango ideal y quién cambia los rangos?';
   if (entidad) return `¿Por qué aparece ${entidad}?`;
   return ultimaPreguntaReal(historial);
+}
+
+/**
+ * Pregunta de seguimiento SIN SUJETO: «¿pero qué puede ser o qué podría hacer?», «¿y qué le echo?», «¿a qué se debe?».
+ * No nombra nada: se refiere a lo que se venía hablando. Antes, si la respuesta anterior no terminaba en una pregunta,
+ * la compuerta no veía términos del cultivo y respondía «De eso no sé mucho; lo mío es la guanábana».
+ * 'diagnostico' = qué es o qué puede ser; 'accion' = qué hacer; 'ambos' = las dos cosas.
+ */
+export type SinSujeto = 'diagnostico' | 'accion' | 'ambos';
+
+const DIAGNOSTICO =
+  /\b(que|q) (puede|podria|pudiera|sera|seria|es|era|tiene|tendra|le pasa|le esta pasando|le paso)( ser| eso| esto)?\b|\ba que se debe\b|\bde que (es|sera|seria)\b|\bpor que (le )?pasa\b|\bque (cosa|enfermedad|plaga|bicho) (es|sera|seria|puede ser|podria ser)\b/;
+const ACCION =
+  /\b(que|q) (puedo|podria|debo|deberia|tengo que|hay que|se puede|se podria|se debe|podemos|debemos) hacer\b|\b(que|q) (hago|hacemos|le (echo|hecho|pongo|aplico|doy|pongo))\b|\bcomo (lo|la|los|las|se) (controlo|trato|curo|combato|quito|elimino|arreglo|soluciono|maneja|controla|trata|cura|combate|quita|elimina)\b|\b(que|q) (me )?recomienda(s|n)?\b|\b(alguna|que) solucion\b|\bcomo (lo |la )?(soluciono|arreglo|curo)\b/;
+
+/** Palabras de relleno que puede traer un seguimiento sin sujeto sin cambiar de tema. */
+const RELLENO = new Set('pero entonces bueno ok okey ya ahora eso esto esa ese ahi alli aqui mejor ser hacer puede podria pudiera puedo debo deberia tengo hay sera seria tiene pasa pasando paso echo hecho pongo aplico doy cosa caso hago hacemos recomiendas recomienda recomiendan solucion alguna algo entonces osea dime digame sabes sabe crees cree usted tu'.split(' '));
+
+/**
+ * [permitida] dice si una palabra que sobra es del cultivo («¿qué puede ser lo de las hojas?»): se admite. Cualquier otra
+ * palabra que sobre («¿qué puedo hacer con mi novio?») hace que no sea un seguimiento: es otra pregunta.
+ */
+export function seguimientoSinSujeto(mensaje: string, permitida: (palabra: string) => boolean = () => false): SinSujeto | null {
+  const n = normalizar(mensaje);
+  if (!n || n.split(' ').length > 14) return null;
+  const d = DIAGNOSTICO.test(n);
+  const a = ACCION.test(n);
+  if (!d && !a) return null;
+  const resto = n
+    .replace(new RegExp(DIAGNOSTICO.source, 'g'), ' ')
+    .replace(new RegExp(ACCION.source, 'g'), ' ')
+    .split(' ')
+    .filter((w) => w.length > 1 && !esVacia(w) && !RELLENO.has(w) && !/^(que|q|o|y|a|al|lo|la|le|las|los|de|del|me|se)$/.test(w) && !permitida(w));
+  if (resto.length) return null;
+  return d && a ? 'ambos' : d ? 'diagnostico' : 'accion';
+}
+
+/**
+ * El tema de la conversación para un seguimiento sin sujeto: los últimos mensajes del usuario (hasta 3, del más antiguo
+ * al más reciente). Las respuestas cortas a una aclaración («hojas», «están como quemadas») se juntan con la pregunta
+ * del cultivo que las originó, y ahí se para. Null si en esos mensajes no hay nada del cultivo.
+ */
+export function temaDeConversacion(historial: Turno[], delCultivo: (texto: string) => boolean): string | null {
+  const juntos: string[] = [];
+  let hayCultivo = false;
+  for (const t of [...historial].reverse()) {
+    if (t.rol !== 'usuario') continue;
+    if (tipoSeguimiento(t.texto) || /^\s*\d{1,2}\s*$/.test(t.texto)) continue;
+    // Otro seguimiento sin sujeto anterior («¿y qué hago?») no es el tema; «¿qué es la antracnosis?» sí lo es.
+    if (seguimientoSinSujeto(t.texto) && !delCultivo(t.texto)) continue;
+    const corta = normalizar(t.texto).split(' ').length <= 4;
+    const cultivo = delCultivo(t.texto);
+    if (!corta && !cultivo) break; // una pregunta larga de otra cosa: ahí empieza otro tema
+    juntos.unshift(t.texto.trim().replace(/[.?¿!\s]+$/, '').replace(/^¿\s*/, ''));
+    hayCultivo ||= cultivo;
+    if (cultivo && !corta) break; // la pregunta que abrió el tema
+    if (juntos.length >= 3) break;
+  }
+  return hayCultivo ? juntos.join('. ') : null;
 }

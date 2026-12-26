@@ -12,9 +12,9 @@ import { humanizar, pulir } from './humanizador';
 import { AjustesLenguaje, explicarTerminos, sinJerga } from './lenguaje';
 import { Borrador, Fuente, nuevoBorrador, textoBase } from './borrador';
 import { algunoCoincide, comprender, numerosEnLetras, valorConUnidad } from './comprension';
-import { corregirErratas } from './erratas';
+import { corregirErratas, lexicoDominio } from './erratas';
 import { contextoPrevio, loteEnTexto, numeroElegido, opcionesPrevias, recortarHistorial, terminoEnTexto, Turno } from './conversacion';
-import { loteNuevoEnSeguimiento, preguntaDelPorQue, tipoSeguimiento, ultimaPregunta, ultimaPreguntaReal } from './seguimiento';
+import { loteNuevoEnSeguimiento, preguntaDelPorQue, seguimientoSinSujeto, temaDeConversacion, tipoSeguimiento, ultimaPregunta, ultimaPreguntaReal } from './seguimiento';
 import { AjustesIntenciones, clasificarIntencion, Intencion } from './intencion';
 import { limpiarTextoKb } from './kb-consultas';
 import { conArticulo, EntradaPlan, gramatica } from './plan-comun';
@@ -22,6 +22,7 @@ import { menuLote, periodo, planComparacion, planEstadoGeneral, planEstadoLote, 
 import { planQueEstaSeco, planRiesgo, planSensores, planSueloSeco, variablesPedidas } from './plan-sensores';
 import { planFuncionamiento, planGranja } from './plan-granja';
 import { pasoHallazgo, planHallazgo } from './plan-hallazgo';
+import { climaEnPregunta, pideSanitario, planClima } from './plan-clima';
 import { descripcionColoquial, guiado, nombreDesconocido, nombrePopularUsado, planConversacion, planGuia, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planOpciones, planProhibido, planSintomas, planTrazabilidad, restringidosEn } from './plan-tecnico';
 import { construirPeticion } from './prompt';
 import { aclaracionPendiente, AjustesCompuerta, evaluarCompuerta, Rechazo, restoAjeno } from './compuerta';
@@ -141,6 +142,33 @@ export class Orquestador {
     }
 
     const lotes = await this.datos.lotes();
+    // «¿Pero qué puede ser o qué podría hacer?» tras hablar de las hojas: la pregunta no nombra nada y se refiere a lo
+    // que se venía hablando. Se reescribe con el tema de la conversación (la ficha que nombró el usuario o los síntomas
+    // que describió) antes de la compuerta, que si no la rechazaba por no traer términos del cultivo.
+    let sinSujeto = false;
+    const lexico = lexicoDominio(kb);
+    const delDominio = (w: string) => lexico.has(w) || algunoCoincide(w, [...(cfgI.palabras_dominio ?? []), ...(cfgI.palabras_sintoma ?? [])]);
+    const tipoSinSujeto = !seg && n == null && !loteNuevo ? seguimientoSinSujeto(mensaje, delDominio) : null;
+    if (tipoSinSujeto) {
+      const nm = normalizar(mensaje);
+      const propio = !!buscarEntidades(nm, kb.entidades)[0] || !!terminoEnTexto(nm, kb.glosario) || !!loteEnTexto(mensaje, lotes).lote;
+      const delCultivoTxt = (t: string) => {
+        const x = normalizar(t);
+        return !!buscarEntidades(x, kb.entidades)[0] || algunoCoincide(x, cfgI.palabras_dominio ?? []) || algunoCoincide(x, cfgI.palabras_sintoma ?? []);
+      };
+      const tema = propio ? null : temaDeConversacion(historial, delCultivoTxt);
+      if (tema) {
+        const ficha = buscarEntidades(normalizar(tema), kb.entidades)[0] ?? null;
+        const nueva = ficha
+          ? tipoSinSujeto === 'diagnostico'
+            ? `¿Cuáles son los síntomas de ${conArticulo(ficha.nombre)}?`
+            : `Tratamiento de ${conArticulo(ficha.nombre)}`
+          : `${tema}. ¿Qué puede ser?`;
+        extra.seguimiento = { tipo: 'sin_sujeto', como: nueva, pide: tipoSinSujeto };
+        mensaje = nueva;
+        sinSujeto = true;
+      }
+    }
     // Erratas contra el léxico del dominio («climatxas» → «climaticas»); el texto original se conserva.
     const corr = corregirErratas(normalizar(mensaje), kb, lotes.map((l) => l.nombre));
     const p = comprender(corr.correcciones.length ? corr.texto : mensaje, kb.ajustes.comprension);
@@ -193,9 +221,15 @@ export class Orquestador {
     }
     // Compuerta por lista blanca (Fase A de la compuerta): si el mensaje no cae en uno de los cinco casos admitidos,
     // se responde con una frase fija y sin datos. Una oferta («¿Quieres que te cuente más?») no es una aclaración.
+    // «¿Qué enfermedad puede causar si llueve una semana entera?»: clima o época + qué enfermedad o plaga trae, sin ficha
+    // ni lote concreto (esas van por su ficha o por los sensores del lote). Se contesta con las condiciones favorables.
+    const climas = climaEnPregunta(p.normal);
+    // Lo que habla de un sensor o de una lectura («si el sensor de humedad marca 100 %») sigue siendo de sensores.
+    const deSensores = !!valorConUnidad(mensaje) || /\b(sensor\w*|lectura\w*|marca|marcan|marco|medidor\w*|rango\w*)\b/.test(p.normal);
+    const climaSanitario = climas.length > 0 && pideSanitario(p.normal) && !deSensores && !entidad && !enTexto.lote && r.intencion !== 'riesgo' && r.intencion !== 'tendencias';
     const ultimaAsistente = [...historial].reverse().find((t) => t.rol === 'asistente')?.texto ?? '';
     const hallazgoAbierto = pasoHallazgo(historial) > 0;
-    const pendiente = !seg && (aclaracionPendiente(ultimaAsistente) || hallazgoAbierto);
+    const pendiente = !seg && !sinSujeto && (aclaracionPendiente(ultimaAsistente) || hallazgoAbierto);
     const veredicto = evaluarCompuerta(
       {
         kb, p, original: mensaje, r, entidad: !!entidad, termino: !!termino, sintomas, loteEnTexto: !!enTexto.lote,
@@ -205,12 +239,18 @@ export class Orquestador {
         variables: variablesPedidas(p.normal).length > 0, valorConUnidad: !!valorConUnidad(mensaje),
         seguimiento: !!extra.seguimiento || n != null, aclaracionPendiente: pendiente,
         recuperacion: kb.recuperador.buscar(p.expandido, { limite: 1 })[0]?.puntaje ?? 0, nombresLotes: lotes.map((l) => l.nombre),
+        clima: climaSanitario,
       },
       (cfgI as { compuerta?: AjustesCompuerta }).compuerta ?? {},
     );
     extra.compuerta = veredicto.pasa ? veredicto.por : veredicto.motivo;
     if (!veredicto.pasa) return this.cerrar(kb, borradorRechazo(veredicto.motivo, textos, r.inyeccion), mensaje, historial, [], null, t0, extra);
     if (veredicto.intencion) intencion = veredicto.intencion;
+    if (climaSanitario) {
+      const ent0: EntradaPlan = { kb, textos, pregunta: p, intencion: r, entidad: null, termino, lote: null, lotes, historial, datos: null, ahora };
+      extra.compuerta = 'clima';
+      return this.cerrar(kb, planClima(ent0, climas), mensaje, historial, [], null, t0, extra);
+    }
     // «lote 2», «una culebra en el lote 2»: nombra un lote pero no pide nada → antes caía por defecto en el resumen del
     // lote; ahora se pregunta qué quiere saber de ese lote (sin datos).
     const sinPedido = Object.entries(r.puntajes).every(([k, v]) => k === 'fuera_de_dominio' || !v) && !r.aspecto;
@@ -245,7 +285,7 @@ export class Orquestador {
       return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
     }
     // Guía de hallazgo nuevo abierta: el mensaje es la respuesta al paso pendiente (aunque sea corto o con erratas).
-    if (hallazgoAbierto && !seg && p.normal.split(' ').length <= 14 && !(r.intencion && r.intencion !== 'consulta_tecnica' && r.intencion !== 'hallazgo_nuevo' && (r.puntajes[r.intencion] ?? 0) >= 6)) {
+    if (hallazgoAbierto && !seg && !sinSujeto && p.normal.split(' ').length <= 14 && !(r.intencion && r.intencion !== 'consulta_tecnica' && r.intencion !== 'hallazgo_nuevo' && (r.puntajes[r.intencion] ?? 0) >= 6)) {
       const ent0: EntradaPlan = { kb, textos, pregunta: p, intencion: r, entidad, termino, lote: enTexto.lote ?? null, lotes, historial, datos: null, ahora };
       if (pasoHallazgo(historial) === 4) await this.conDatos(ent0, { afectaciones: true, sensores: true });
       return this.cerrar(kb, planHallazgo(ent0), mensaje, historial, [], ent0.datos, t0, extra);
@@ -345,6 +385,10 @@ export class Orquestador {
     // La BD no respondió a tiempo: se dice en cualquier respuesta (no se presenta como si no hubiera registros).
     for (const a of ent.datos?.avisos ?? []) if (/a tiempo/.test(a) && !b.limitaciones.includes(a)) b.limitaciones.push(a);
     if (seg === 'mas_facil') b.datosUsados.sencillo = true;
+    // «¿… o qué podría hacer?» sobre unos síntomas sin ficha confirmada: el manejo depende de cuál sea (no se inventa uno).
+    if (sinSujeto && tipoSinSujeto !== 'diagnostico' && !ent.entidad && !b.fija && b.intencion === 'consulta_tecnica') {
+      b.partes.push('Qué hacer depende de cuál de ellas sea: cuando lo confirmes, te cuento el manejo que tiene la guía para esa enfermedad o plaga.');
+    }
     b.advertencias.unshift(...advertenciasSistema);
     extra.puntajes_intencion = r.puntajes;
     return this.cerrar(kb, b, mensaje, historial, ent.datos?.productosRegistrados ?? [], ent.datos, t0, extra);

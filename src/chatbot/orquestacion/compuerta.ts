@@ -70,6 +70,8 @@ export interface SenalesCompuerta {
   aclaracionPendiente: boolean;
   /** Puntaje de la mejor coincidencia en la base de conocimientos (BM25). */
   recuperacion: number;
+  /** Pregunta qué enfermedad o plaga trae un clima o una época («¿qué sale si llueve una semana?»): es del cultivo. */
+  clima?: boolean;
   nombresLotes: string[];
 }
 
@@ -127,7 +129,7 @@ export function evaluarCompuerta(s: SenalesCompuerta, cfg: AjustesCompuerta): Ve
   const declaracion = (cfg.declaraciones ?? []).some((re) => new RegExp(re).test(n));
   const grosero = algunoCoincide(n, cfg.groserias ?? []);
   // Términos fuertes del cultivo: mandan sobre cualquier otra cosa de la frase.
-  const fuerte = s.entidad || s.loteEnTexto || algunoCoincide(n, s.kb.ajustes.intenciones?.palabras_dominio ?? []);
+  const fuerte = s.entidad || s.loteEnTexto || !!s.clima || algunoCoincide(n, s.kb.ajustes.intenciones?.palabras_dominio ?? []);
   // Señales débiles (un síntoma, una variable, un término del glosario): no ganan a una declaración personal
   // («soy negro», «tengo frío») ni a un insulto.
   const debil = s.termino || s.sintomas || s.variables || s.valorConUnidad || s.recuperacion >= 9;
@@ -158,7 +160,7 @@ export function evaluarCompuerta(s: SenalesCompuerta, cfg: AjustesCompuerta): Ve
     const maximo = Math.max(0, ...Object.entries(s.r.puntajes).filter(([k]) => k !== 'fuera_de_dominio').map(([, v]) => v ?? 0));
     // «Mi planta está mal» tiene su propio flujo guiado (dónde lo ves → qué ves): no es «solo ancla».
     const problema = algunoCoincide(n, ['mal', 'enferm*', 'rar*', 'problema*', 'fea', 'feo', 'triste*', 'marchit*']);
-    const soloAncla = !s.entidad && !s.loteEnTexto && !s.sintomas && !s.r.aspecto && !problema && contenido.length <= 2 && maximo < 3;
+    const soloAncla = !s.entidad && !s.loteEnTexto && !s.clima && !s.sintomas && !s.r.aspecto && !problema && contenido.length <= 2 && maximo < 3;
     if (soloAncla && !s.aclaracionPendiente) return { pasa: false, motivo: 'frontera' };
     return { pasa: true, por: 'dominio' };
   }

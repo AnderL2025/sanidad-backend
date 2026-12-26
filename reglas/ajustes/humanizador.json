@@ -20,17 +20,22 @@
     "¡Hola! Soy {nombre}, su asistente experta en guanábana. Con gusto le ayudo con plagas, enfermedades, productos o el estado de sus lotes."
   ],
   "fuera_de_dominio": [
-    "Eso se me sale del cultivo de guanábana 😊, pero con gusto le ayudo con plagas, enfermedades, productos o el estado de sus lotes.",
-    "De eso no sé mucho; lo mío es la guanábana. ¿Le ayudo con alguna plaga, enfermedad o con sus lotes?",
-    "Eso queda fuera de lo que manejo: solo puedo ayudarle con el cultivo de guanábana. ¿Revisamos alguna plaga, enfermedad o el estado de sus lotes?"
+    "Eso no lo manejo yo: veo plagas, enfermedades, los tratamientos del catálogo y el estado de sus lotes y plantas de guanábana. ¿Le ayudo con algo de eso?",
+    "De eso no puedo ayudarle: lo que veo son plagas, enfermedades, los tratamientos del catálogo y el estado de sus lotes y plantas de guanábana. ¿Revisamos algo de eso?",
+    "Eso queda fuera de lo que hago: me ocupo de plagas, enfermedades, los tratamientos del catálogo y el estado de sus lotes y plantas de guanábana. ¿Por dónde empezamos?"
+  ],
+  "nota_fuera_de_tema": "Rechazo de un tema reconocible (tema-ajeno.ts): {tema} es el comienzo de la frase, p. ej. «Los precios no los manejo yo».",
+  "fuera_de_tema": [
+    "{tema}: veo plagas, enfermedades, los tratamientos del catálogo y el estado de sus lotes y plantas de guanábana. ¿Le ayudo con algo de eso?",
+    "{tema}: lo que veo son plagas, enfermedades, los tratamientos del catálogo y el estado de sus lotes y plantas de guanábana. ¿Revisamos algo de eso?"
   ],
   "personal": [
-    "Lamento que estés pasando por algo así. De temas personales no puedo ayudarte; lo mío es el cultivo de guanábana. Si quieres, seguimos con tus plantas.",
-    "Siento que estés pasando por eso. Ese tema se me sale de lo que puedo hacer: solo sé del cultivo de guanábana. Aquí estaré si quieres revisar tus lotes."
+    "Lamento que estés pasando por algo así. Los temas personales no los manejo yo: veo plagas, enfermedades, los tratamientos del catálogo y el estado de tus lotes y plantas de guanábana. Si quieres, seguimos con tus plantas.",
+    "Siento que estés pasando por eso. Ese tema no lo manejo yo: me ocupo de plagas, enfermedades, los tratamientos del catálogo y el estado de tus lotes y plantas de guanábana. Aquí estaré si quieres revisarlos."
   ],
   "inyeccion": [
-    "Prefiero seguir con lo mío: solo respondo sobre el cultivo de guanábana, con la información de la granja. ¿Le ayudo con alguna plaga, enfermedad o con sus lotes?",
-    "No puedo cambiar mi forma de trabajar: solo hablo del cultivo de guanábana con la información de la granja. ¿En qué le ayudo del cultivo?"
+    "Prefiero seguir con lo mío: plagas, enfermedades, los tratamientos del catálogo y el estado de sus lotes y plantas de guanábana, con la información de la granja. ¿Le ayudo con algo de eso?",
+    "No puedo cambiar mi forma de trabajar: respondo sobre plagas, enfermedades, los tratamientos del catálogo y el estado de sus lotes y plantas de guanábana, con la información de la granja. ¿En qué le ayudo?"
   ],
   "despedida": [
     "¡Con gusto! Aquí estaré cuando lo necesite.",
@@ -430,22 +435,22 @@
     ]
   ],
   "ajeno": [
-    "Eso no lo puedo responder: solo sé del cultivo de guanábana. Si es un animal o una persona la que está enferma, lo mejor es consultar a un veterinario o a un médico. Si quieres, revisamos tus plantas."
+    "La salud de animales y personas no la manejo yo: veo plagas, enfermedades, los tratamientos del catálogo y el estado de tus lotes y plantas de guanábana. Si es un animal o una persona la que está enferma, lo mejor es consultar a un veterinario o a un médico."
   ],
   "nota_compuerta": "Frases fijas de la compuerta (Fase A): sin datos, sin lotes, en una o dos frases.",
   "declaracion": [
-    "Gracias por contarme. Yo solo sé del cultivo de guanábana: si quieres, pregúntame por una plaga, una enfermedad, un producto o tus lotes.",
-    "Te entiendo, pero de eso no puedo ayudarte: lo mío es el cultivo de guanábana. Pregúntame por plagas, enfermedades, productos o sensores cuando quieras."
+    "Gracias por contarme. Yo me ocupo de plagas, enfermedades, los tratamientos del catálogo y el estado de tus lotes y plantas de guanábana: si quieres, pregúntame por algo de eso.",
+    "Te entiendo, pero eso no lo manejo yo: veo plagas, enfermedades, los tratamientos del catálogo y el estado de tus lotes y plantas de guanábana. Pregúntame por algo de eso cuando quieras."
   ],
   "sin_sentido": [
     "No te entendí; escríbemelo con otras palabras, por ejemplo: «¿qué plaga ataca el fruto?».",
     "No logré entender el mensaje; cuéntamelo con otras palabras, por ejemplo: «¿cómo se previene la antracnosis?»."
   ],
   "groseria": [
-    "Prefiero que sigamos con respeto 🙂. Estoy para ayudarte con el cultivo de guanábana: plagas, enfermedades, productos o tus lotes.",
+    "Prefiero que sigamos con respeto 🙂. Estoy para ayudarte con plagas, enfermedades, los tratamientos del catálogo y el estado de tus lotes y plantas de guanábana.",
     "Entiendo que algo te molestó. Aquí sigo para ayudarte con el cultivo de guanábana cuando quieras."
   ],
   "otro_cultivo": [
-    "Solo tengo información validada del cultivo de guanábana; de otros cultivos no puedo orientarte. Si quieres, te ayudo con tus guanábanas."
+    "Otros cultivos no los manejo yo: veo plagas, enfermedades, los tratamientos del catálogo y el estado de tus lotes y plantas de guanábana. Si quieres, revisamos tus guanábanas."
   ]
 }

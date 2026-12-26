@@ -23,6 +23,7 @@ import { planQueEstaSeco, planRiesgo, planSensores, planSueloSeco, variablesPedi
 import { planFuncionamiento, planGranja } from './plan-granja';
 import { pasoHallazgo, planHallazgo } from './plan-hallazgo';
 import { climaEnPregunta, pideSanitario, planClima } from './plan-clima';
+import { temaAjeno } from './tema-ajeno';
 import { descripcionColoquial, guiado, nombreDesconocido, nombrePopularUsado, planConversacion, planGuia, planDesconocido, planEntidad, planGeneral, planGlosario, planIncompleta, planOpciones, planProhibido, planSintomas, planTrazabilidad, restringidosEn } from './plan-tecnico';
 import { construirPeticion } from './prompt';
 import { aclaracionPendiente, AjustesCompuerta, evaluarCompuerta, Rechazo, restoAjeno } from './compuerta';
@@ -217,6 +218,14 @@ export class Orquestador {
     }
     if (!seg && !dominio && !r.inyeccion && algunoCoincide(p.normal, (cfgI as { temas_personales?: string[] }).temas_personales ?? [])) {
       const b = nuevoBorrador('fuera_de_dominio', { fija: true, partes: [textos.fuera_de_dominio], datosUsados: { personal: true, compuerta: 'personal' } });
+      return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
+    }
+    // «¿Cuál es el precio de la guanábana?», «¿a qué sabe?»: nombra la fruta pero no es de lo que manejo. El rechazo dice
+    // el tema que preguntó y el alcance real (antes: «lo mío es la guanábana», o una pregunta para aclarar).
+    const ajeno = !seg && !sinSujeto && !r.inyeccion ? temaAjeno(p.normal, !!entidad || !!sintomas || !!enTexto.lote) : null;
+    if (ajeno) {
+      extra.compuerta = 'tema_ajeno';
+      const b = nuevoBorrador('fuera_de_dominio', { fija: true, partes: [textos.fuera_de_dominio], datosUsados: { tema_ajeno: ajeno } });
       return this.cerrar(kb, b, mensaje, historial, [], null, t0, extra);
     }
     // Compuerta por lista blanca (Fase A de la compuerta): si el mensaje no cae en uno de los cinco casos admitidos,

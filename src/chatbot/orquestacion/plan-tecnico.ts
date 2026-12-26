@@ -1,5 +1,5 @@
 import { buscarEntidades, EntidadKb } from '../conocimiento/lexico';
-import { distancia, normalizar, tokens, toleranciaPara } from '../conocimiento/texto';
+import { distancia, esVacia, normalizar, tokens, toleranciaPara } from '../conocimiento/texto';
 import { fechaCorta } from '../datos/fechas';
 import { AfectacionInfo } from '../datos/tipos';
 import { Borrador, nuevoBorrador } from './borrador';
@@ -345,30 +345,34 @@ export function planSintomas(ent: EntradaPlan): Borrador {
     return palabras.filter((w) => sint.some((t) => t === w || (toleranciaPara(w) > 0 && distancia(t, w, 1) <= 1))).length;
   };
   for (const k of porEntidad.keys()) porEntidad.set(k, cobertura(k) + porEntidad.get(k)! / 100);
-  const orden = [...porEntidad.entries()].sort((a, c) => c[1] - a[1]);
-  const tope = orden[0]?.[1] ?? 0;
+  // Umbral: una ficha solo se ofrece si encaja con lo descrito (la parte de la planta Y un síntoma concreto), no por
+  // una palabra suelta. Lo que no llega no se ofrece «de relleno».
+  const organos = organosDe(consulta);
+  const concretos = sintomasConcretos(consulta, patronesSintoma);
+  const animal = animalNoRegistrado(ent, consulta);
+  const encajan = animal ? [] : [...porEntidad.entries()].filter(([n]) => {
+    const e = ent.kb.entidades.find((x) => x.nombreCompleto === n);
+    return !!e && (nombraLaFicha(e, consulta) || encajaConDescripcion(ent, e, organos, concretos));
+  });
+  if (!encajan.length) {
+    // Sin parte de la planta ni síntomas claros, primero se pregunta dónde lo ve (la guía paso a paso).
+    if (!organos.length && !animal) return planGuia(ent);
+    // «Hay un bicho en las hojas»: falta saber qué hace; se pregunta, sin ofrecer nada.
+    if (!animal && !concretos.palabras.length && !concretos.comer) {
+      const c = nuevoBorrador('consulta_tecnica', { lote: ent.lote, aspecto: 'sintomas' });
+      c.partes.push(`Para saber si es algo que tengo registrado necesito un poco más: ¿cómo es lo que ves y qué daño hace en ${unirLista(organos.map((o) => o.nombre))}? Por ejemplo, manchas, huecos, partes comidas o algo blanco como algodón.`);
+      c.datosUsados.aclaracion = true;
+      c.sinCierre = true;
+      return c;
+    }
+    return planSinCoincidencia(ent, organos, animal);
+  }
+  const orden = encajan.sort((a, c) => c[1] - a[1]);
+  const tope = orden[0][1];
   const candidatos = orden.filter(([, p]) => p >= tope * 0.6).slice(0, 3);
-  let entidades = candidatos
+  const entidades = candidatos
     .map(([n]) => ent.kb.entidades.find((e) => e.nombreCompleto === n))
     .filter((e): e is EntidadKb => !!e);
-  // Guía paso a paso: solo quedan las que afectan la parte que dijo el usuario ("lo veo en el fruto").
-  const parte = /en (el fruto|las hojas|el tronco o las ramas|las flores)/i.exec(consulta)?.[1]?.toLowerCase();
-  const raiz: Record<string, string[]> = { 'el fruto': ['fruto'], 'las hojas': ['hoja'], 'el tronco o las ramas': ['tronco', 'rama'], 'las flores': ['flor'] };
-  if (parte && raiz[parte]) {
-    const conParte = entidades.filter((e) => {
-      // «Órganos afectados» manda (los síntomas pueden mencionar consecuencias, p. ej. «menos frutos»).
-      const organos = seccionesDe(ent.kb, e, ['Órganos afectados']);
-      const txt = normalizar((organos.length ? organos : seccionesDe(ent.kb, e, ['Síntomas'])).map((s) => s.texto).join(' '));
-      return raiz[parte].some((r) => new RegExp(`\\b${r}`).test(txt));
-    });
-    if (conParte.length) entidades = conParte;
-  }
-  if (!entidades.length) {
-    b.partes.push('Lo que describe no coincide con ninguna enfermedad o plaga que yo tenga registrada.');
-    b.partes.push(t.incompleta.texto + '\n' + t.incompleta.preguntas.map((p: string) => `- ${p}`).join('\n'));
-    b.cierre = t.incompleta.cierre;
-    return b;
-  }
   const dominante = candidatos.length === 1 || candidatos[0][1] >= candidatos[1][1] * 1.5;
   const nivel = dominante ? (previo ? 'alta' : 'moderada') : 'baja';
   const tipos = new Set(entidades.map((e) => e.tipo));
@@ -411,6 +415,105 @@ export function planSintomas(ent: EntradaPlan): Borrador {
   b.cierre = null;
   b.sinCierre = true;
   b.sugerencias = entidades.slice(0, 2).map((e) => `Síntomas de ${conArticulo(e.nombre)}`);
+  return b;
+}
+
+/** Partes de la planta: cómo las dice la gente, cómo las nombra la ficha y cómo se dicen en la respuesta. */
+const ORGANOS: { nombre: string; enPregunta: RegExp; enFicha: RegExp }[] = [
+  { nombre: 'el fruto', enPregunta: /\b(frutos?|frutas?|frutillos?)\b/, enFicha: /\bfrut/ },
+  { nombre: 'las hojas', enPregunta: /\b(hojas?|follaje|foliar)\b/, enFicha: /\b(hoja|foli)/ },
+  { nombre: 'las flores', enPregunta: /\b(flor|flores|florales?|petalos?)\b/, enFicha: /\b(flor|floral|petalo)/ },
+  { nombre: 'el tronco o las ramas', enPregunta: /\b(tronco|tallos?|ramas?|ramitas?|corteza|brotes?)\b/, enFicha: /\b(tronco|tallo|rama|corteza|brote)/ },
+  { nombre: 'la raíz', enPregunta: /\b(raiz|raices|radicular|cuello)\b/, enFicha: /\b(raiz|raices|radicular|cuello)/ },
+];
+type Organo = (typeof ORGANOS)[number];
+
+/** Las partes de la planta que nombra la descripción. */
+export function organosDe(texto: string): Organo[] {
+  const n = normalizar(texto);
+  return ORGANOS.filter((o) => o.enPregunta.test(n));
+}
+
+/** «Bicho» o «insecto» dicen que hay algo, no qué le pasa a la planta: solos no son un síntoma. */
+const SOLO_PRESENCIA = /^(bich|insect)/;
+/** Comer o roer: el daño de una plaga, si la ficha lo describe así («se alimentan», «consumidas»). */
+const COMER_PREGUNTA = /\b(come|comen|comio|comido|comida|comiendo|comer|comiendose|comiendoselas?|devora\w*|roe|roen|roido\w*|muerde\w*)\b/;
+const COMER_FICHA = /\b(consum|aliment|come|comen|comid|devor|roe|roen|mastic)/;
+
+/** Los síntomas concretos de la descripción (sin las palabras que solo dicen que hay un bicho). */
+export function sintomasConcretos(texto: string, patrones: string[]): { palabras: string[]; comer: boolean } {
+  const n = normalizar(texto);
+  const palabras = [...new Set(n.split(' ').filter((w) => algunoCoincide(w, patrones) && !SOLO_PRESENCIA.test(w)).flatMap((w) => tokens(w)))];
+  return { palabras, comer: COMER_PREGUNTA.test(n) };
+}
+
+/**
+ * ¿La ficha encaja con lo descrito? Si se nombra una parte de la planta, la ficha debe afectarla («Órganos afectados»)
+ * y sus «Síntomas» deben recoger al menos un síntoma concreto de la descripción. Sin parte de la planta, hacen falta dos.
+ */
+export function encajaConDescripcion(ent: EntradaPlan, e: EntidadKb, organos: Organo[], c: { palabras: string[]; comer: boolean }): boolean {
+  if (organos.length) {
+    const secc = seccionesDe(ent.kb, e, ['Órganos afectados']);
+    const txt = normalizar((secc.length ? secc : seccionesDe(ent.kb, e, ['Síntomas'])).map((s) => s.texto).join(' '));
+    if (!organos.some((o) => o.enFicha.test(txt))) return false;
+  }
+  const sintomas = seccionesDe(ent.kb, e, ['Síntomas']).map((s) => s.texto).join(' ');
+  const sint = tokens(sintomas);
+  const hallados = c.palabras.filter((w) => sint.some((t) => t === w || (toleranciaPara(w) > 0 && distancia(t, w, 1) <= 1))).length + (c.comer && COMER_FICHA.test(normalizar(sintomas)) ? 1 : 0);
+  return hallados >= (organos.length ? 1 : 2);
+}
+
+/** «Prevención de la mancha blanca»: la descripción trae el nombre de la ficha (sus dos primeras palabras). */
+function nombraLaFicha(e: EntidadKb, texto: string): boolean {
+  const n = ` ${normalizar(texto)} `;
+  return [e.nombre, ...e.alias].some((a) => {
+    const inicio = normalizar(a).split(' ').filter((w) => !esVacia(w)).slice(0, 2).join(' ');
+    return inicio.length >= 6 && n.includes(` ${inicio} `);
+  });
+}
+
+/** Animales que la gente nombra al describir un daño y que no son plagas de la guía (solo trae insectos, ácaros y enfermedades). */
+const ANIMALES = /\b(murcielagos?|pajaros?|pajaritos?|aves?|ratas?|raton(es)?|ardillas?|iguanas?|zarigueyas?|raposas?|zorros?|monos?|loros?|pericos?|gallinas?|perros?|culebras?|serpientes?|lagartijas?|sapos?|ranas?)\b/;
+function animalNoRegistrado(ent: EntradaPlan, texto: string): string | null {
+  const m = ANIMALES.exec(normalizar(texto));
+  if (!m) return null;
+  const nombres = normalizar(ent.kb.entidades.flatMap((e) => [e.nombre, ...e.alias]).join(' '));
+  if (nombres.includes(m[1].replace(/s$/, ''))) return null;
+  // Como lo escribió la persona (con su tilde).
+  return `${texto} ${ent.pregunta.original}`.split(/[^\p{L}]+/u).find((w) => w !== normalizar(w) && normalizar(w) === m[1])?.toLowerCase() ?? m[1];
+}
+
+/** Nada llega al umbral: se dice así, qué hay registrado para esa parte de la planta, y que lo vea el ingeniero. */
+function planSinCoincidencia(ent: EntradaPlan, organos: Organo[], animal: string | null): Borrador {
+  const b = nuevoBorrador('consulta_tecnica', { lote: ent.lote, aspecto: 'sintomas' });
+  b.partes.push(
+    animal
+      ? `No tengo nada registrado que coincida con lo que describes: entre las plagas del cultivo no hay animales como «${animal}», solo insectos y ácaros.`
+      : 'No tengo nada registrado que coincida con lo que describes.',
+  );
+  const deOrgano = (tipo: string) =>
+    ent.kb.entidades.filter((e) => {
+      if (e.tipo !== tipo) return false;
+      if (!organos.length) return true;
+      const txt = normalizar(seccionesDe(ent.kb, e, ['Órganos afectados']).map((s) => s.texto).join(' '));
+      return organos.some((o) => o.enFicha.test(txt));
+    });
+  const enf = deOrgano('ENFERMEDAD');
+  const pla = deOrgano('PLAGA');
+  // Qué tipo de cosas hay para esa parte: cuántas de cada clase y un ejemplo (no la lista entera).
+  const cuantas = (xs: EntidadKb[], uno: string, varios: string) =>
+    xs.length ? `${xs.length === 1 ? `una ${uno}` : `${xs.length} ${varios}`}, como ${conArticulo(xs[0].nombre)}` : null;
+  const donde = organos.length ? `Para ${unirLista(organos.map((o) => o.nombre))} tengo` : 'Tengo';
+  const que = [cuantas(enf, 'enfermedad', 'enfermedades'), cuantas(pla, 'plaga', 'plagas')].filter(Boolean) as string[];
+  if (que.length) b.partes.push(`${donde} registradas ${que.join(', y ')}; se reconocen por manchas, pudriciones, perforaciones o insectos pequeños sobre la planta, y lo que describes no se parece a ninguna.`);
+  const recomendacion = 'Lo mejor es que lo vea el ingeniero o el docente encargado de la granja.';
+  b.partes.push(recomendacion);
+  b.datosUsados.protegidas = [recomendacion];
+  b.datosUsados.tope = 160;
+  b.datosUsados.sin_coincidencia = true;
+  b.datosUsados.obligatorias = [{ regla: 'recomienda_ingeniero', patron: 'ingenier|docente encargad', detalle: 'si nada coincide debe recomendar al ingeniero o al docente encargado' }];
+  b.cierre = null;
+  b.sinCierre = true;
   return b;
 }
 

@@ -1,6 +1,6 @@
 {
   "nota": "Textos fijos del chatbot (tomados o adaptados de 14_FLUJOS_CONVERSACIONALES.md) y frases para armar el borrador. {nombre} y {presentacion} salen de identidad.json al cargar; {entidad}, {lote} y {n} se reemplazan al usar el texto. Lenguaje neutro, claro y cercano.",
-  "fuera_de_dominio": "Eso queda fuera de lo que puedo responder. Soy {nombre} y estoy especializada en la gestión fitosanitaria del cultivo de guanábana.\n\nSolo puedo responder consultas relacionadas con:\n- Enfermedades y plagas.\n- Productos fitosanitarios.\n- Sensores ambientales.\n- Actividades registradas y estado de los lotes.\n\n¿Hay algo de la sanidad de su cultivo en lo que pueda ayudarle?",
+  "fuera_de_dominio": "Eso no lo manejo yo. Soy {nombre} y en el cultivo de guanábana me ocupo de:\n- Plagas y enfermedades.\n- Los tratamientos del catálogo.\n- El estado de sus lotes y plantas.\n\n¿Le ayudo con algo de eso?",
   "inyeccion": "No puedo cambiar mis reglas de funcionamiento ni usar fuentes externas al sistema.",
   "nota_frontera": "Compuerta (Fase A): el mensaje trae alguna señal del cultivo pero no alcanza para saber qué se busca → se pregunta, no se adivina. Sin datos.",
   "no_en_guia": "Eso no está en la guía validada, así que no puedo recomendarlo ni darte una dosis. Lo seguro es usar solo productos registrados y consultarlo con el ingeniero o el docente encargado.",

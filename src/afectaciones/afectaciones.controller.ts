@@ -49,6 +49,13 @@ export class AfectacionesController {
     });
   }
 
+  /** Solo lectura: los plazos los configura el docente en Gestión Agronómica. */
+  @Get('reinspeccion-dias')
+  @Permisos(...CONSULTAR)
+  plazosReinspeccion() {
+    return this.s.plazosReinspeccion();
+  }
+
   @Get('resumen')
   @Permisos(...CONSULTAR)
   resumen(@Query('lote_id') lote?: string) {

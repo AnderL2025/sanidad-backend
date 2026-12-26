@@ -28,6 +28,7 @@ export class ModoPruebaController {
     this.disponible();
     return this.ds.query(
       `SELECT l.id, l.codigo_lote, l.nombre_lote, l.ubicacion, l.area_hectareas, l.estado,
+              to_char(l.fecha_inicio_registro, 'YYYY-MM-DD') AS fecha_inicio_registro,
               (SELECT COUNT(*)::int FROM plantas p WHERE p.lote_id = l.id) AS total_plantas
          FROM lotes l ORDER BY l.codigo_lote`,
     );

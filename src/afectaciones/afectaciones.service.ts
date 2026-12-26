@@ -200,6 +200,14 @@ export class AfectacionesService {
     return this.listar({ planta_id: plantaId, lote_id: loteId, estado: ['ABIERTA', 'EN_SEGUIMIENTO'], limite: 500 });
   }
 
+  /**
+   * Plazos de reinspección por severidad (tabla `reinspeccion_dias`). Los administra Gestión Agronómica: aquí solo se
+   * leen, para que la app calcule cuándo toca reinspeccionar sin decidirlo ni guardarlo en su código.
+   */
+  plazosReinspeccion(): Promise<{ severidad: string; dias: number }[]> {
+    return this.ds.query(`SELECT severidad, dias::int AS dias FROM reinspeccion_dias ORDER BY dias`);
+  }
+
   /** Conteos para las listas de la app (los lotes y plantas en sí los entrega el ERP). Excluye las anuladas. */
   async resumen(loteId?: number) {
     const base = `SELECT v.lote_id, v.planta_id, c.tipo, v.estado_afectacion AS estado, v.fecha_deteccion
